@@ -41,3 +41,15 @@ Two rounds with unchanged CI assertions and identical files scored 100 on each s
 Studio was 1,859 bytes. Its blocking times were 54, 2.5 and 0 ms in the first round and 35, 13.5 and 0 ms in the second. Most long tasks were unattributed. A local score does not establish deployed performance.
 
 An exploratory change using the default sans-serif family on new Studio pages measured a 36 ms median. The change was discarded. The underlying cause is still unresolved. Keep the assertion and repeat on controlled hardware.
+
+## Measurement on 0f97183
+
+The three script and transfer checks passed. The nine local Lighthouse mobile simulations produced the following metric medians on static compiler output.
+
+|Starter|Performance|FCP|LCP|CLS|TBT|
+|---|---:|---:|---:|---:|---:|
+|Blank|100|602 ms|602 ms|0|10.5 ms|
+|Journal|100|602 ms|602 ms|0|0 ms|
+|Studio|100|601 ms|601 ms|0|4.5 ms|
+
+Blank and Studio failed the zero median blocking time assertion. Each starter had at least one run with zero blocking time. Lighthouse marked the long tasks unattributable. The cause remains unresolved. No thresholds changed.

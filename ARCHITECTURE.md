@@ -28,10 +28,12 @@ A review includes page versions plus a digest of origin, design revision and sel
 Anonymous contact submissions use an explicit public POST route. Each action identifies the release, page and block. A composite foreign key keeps the submitted answers tied to the exact field names and consent version. Public reads use the cached static response. Only submission and administration touch D1 for form processing.
 
 ## Interaction, reporting and update boundaries
+Linked instances store component references with local overrides. Rendering expands nested definitions with bounded depth and element counts. Cycles and missing references fail validation. The design revision participates in release review, so editing a shared definition invalidates pending reviews and leaves activated files unchanged.
+
 Typed animation settings generate bounded CSS transitions and keyframes. Native details elements handle toggling without scripts. Effects are omitted on the editable canvas and respect reduced motion in preview and exported HTML.
 
 The optional INSIGHTS binding routes successful page reads and form accepts asynchronously to a separate SQLite-backed Durable Object per site. Public delivery does not wait on analytics. The object serializes opt-in changes by revision and increments dimension counters together. Workspace reports page through managed sites. No D1 read is required for view counting.
 
-Author, analytics and design permissions extend a connection with an explicit extra grant. Tokens must carry the corresponding scope. A foreign-keyed request ledger commits a draft and its retry key together. The MCP release check invokes the dashboard compiler without activation.
+Author, analytics, library and design permissions extend a connection with an explicit extra grant. Tokens must carry the corresponding scope. A foreign-keyed request ledger commits a draft and its retry key together. The MCP release check invokes the dashboard compiler without activation.
 
-The updater runs outside the Worker. Signed manifests bind a managed base tree to a target tree and patch. The controller checks an independent public key, expected source, policy, version and local tests before a fast-forward. Hosted automation separates candidate execution from the runner that verifies the exact tested tree and pushes it. See [update policy](UPDATE_POLICY.md).
+Owner-only update notices use a pinned public key. The Worker revalidates cached signatures from private R2 storage and contacts GitHub only when the operator enables online checks. The source installer runs outside the Worker. Signed manifests bind a managed base tree to a target tree and patch. The controller checks an independent public key, expected source, policy, version and local tests before a fast-forward. Hosted automation separates candidate execution from the runner that verifies the exact tested tree and pushes it. See [update policy](UPDATE_POLICY.md).

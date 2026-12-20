@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 22 unit tests and three update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 24 unit tests and three update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate three test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -15,4 +15,4 @@ The SDK and signed local requests exercise MCP draft summaries, posts, metadata,
 
 The main browser run enables the optional analytics binding on an isolated local Worker. The setup race uses the default template with no analytics storage. Both use test data and fresh migrations. Coverage includes keyframes, linked components, concurrent library edits, anonymous counters, page comparisons, CSV exports, consent signals, workspace access and separate MCP grants for library and page edits.
 
-Run `pnpm verify:upgrade` from a Git clone after staging or committing all source files. It copies tracked project paths into two disposable local repositories, signs a version change with an ephemeral key, runs the normal candidate validation, checks the preserved configuration and restores the previous tree. Never use production keys for this test. The hosted scheduled installer template is separate from the Verify workflow.
+Run `pnpm verify:upgrade` from a Git clone after staging or committing all source files. It copies tracked project paths into two disposable local repositories, signs a version change with an ephemeral key, runs the normal candidate validation, checks the preserved configuration and restores the previous tree. Never use production keys for this test. Scheduled notice tests use simulated GitHub responses and temporary keys. They verify the UTC schedule, opt-in, setup prerequisite, metadata-only requests and retention after an invalid signature. The hosted scheduled installer template is separate from the Verify workflow.

@@ -90,3 +90,6 @@ Site managers can filter by published path, compare short windows and download a
 
 ## Signed release notices
 The owner dashboard verifies an uploaded manifest and detached signature offline. Optional manual and daily checks use the same verifier as the Git updater. All four local Playwright scenarios passed with both a temporary pin and the default no-key setup. Verified tampering, wrong source version, non-owner denial, disabled network checks and persistence across reload. Installer tests mock release discovery and check that metadata queries skip the patch. Official keys, hosted downloads and deployed cron execution remain untested.
+
+## Verification after the notice changes
+Local TypeScript, 24 unit tests, three installer tests, four Playwright scenarios, three static starter checks, the production dependency audit, build, Worker dry run and signed upgrade and rollback smoke test passed. The scheduled check tests cover disabled modes, timing, setup and failure retention using simulated GitHub responses. All three Lighthouse mobile scores reached 100. Blank and Studio failed the [zero blocking time assertion](PERFORMANCE_BUDGETS.md). No Cloudflare deployment or official release was attempted.
