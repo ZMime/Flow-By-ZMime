@@ -9,9 +9,12 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "verify:upgrade": "node scripts/verify-upgrade.mjs",
+    "update:flow": "node scripts/updates.mjs",
+    "test:updates": "node --test tests/updates/*.test.mjs",
     "build": "vite build && node scripts/source.mjs",
     "check": "tsc --noEmit",
-    "test": "vitest run tests/unit",
+    "test": "vitest run tests/unit && pnpm test:updates",
     "local": "wrangler d1 migrations apply DB --local",
     "dev": "node scripts/local.mjs && pnpm local && pnpm build && wrangler dev --ip 127.0.0.1",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
@@ -50,6 +53,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "prettier": "^3.7.0",
+    "semver": "^7.7.3",
     "typescript": "^5.9.3",
     "vite": "^7.3.0",
     "vitest": "^4.0.0",

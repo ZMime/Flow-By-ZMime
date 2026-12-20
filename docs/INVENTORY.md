@@ -1038,32 +1038,32 @@ Never hardcode the following in deployments.
 ## 28. Automatic CMS updates
 
 - [ ] GitHub Releases.
-- [ ] Signed release manifests.
-- [ ] Cryptographic signature verification.
-- [ ] Artifact checksums.
-- [ ] Semantic versioning.
-- [ ] Stable release channel.
-- [ ] Beta release channel.
-- [ ] Nightly release channel.
+- [x] Signed release manifests.
+- [x] Cryptographic signature verification.
+- [x] Artifact checksums.
+- [x] Semantic versioning.
+- [x] Stable release channel.
+- [x] Beta release channel.
+- [x] Nightly release channel.
 - [ ] Update notifications.
-- [ ] Scheduled update checks.
-- [ ] Manual updates.
-- [ ] Automatic security updates.
-- [ ] Optional automatic compatible updates.
-- [ ] Update history.
-- [ ] Compatibility reports.
-- [ ] Update locking.
-- [ ] Retry and recovery.
+- [x] Scheduled update checks.
+- [x] Manual updates.
+- [x] Automatic security updates.
+- [x] Optional automatic compatible updates.
+- [x] Update history.
+- [x] Compatibility reports.
+- [x] Update locking.
+- [x] Retry and recovery.
 
 ### Default update mechanism
 
 - [ ] Discover official releases.
-- [ ] Verify signatures.
-- [ ] Download verified release artifacts.
-- [ ] Preserve local installation configuration.
+- [x] Verify signatures.
+- [x] Download verified release artifacts.
+- [x] Preserve local installation configuration.
 - [ ] Preserve resource identifiers.
-- [ ] Validate compatibility.
-- [ ] Create recovery checkpoints.
+- [x] Validate compatibility.
+- [x] Create recovery checkpoints.
 - [ ] Apply safe migrations.
 - [ ] Upload a new Worker version.
 - [ ] Validate deployment.

@@ -14,6 +14,8 @@ const files = globSync([
   "migrations/*.sql",
   "scripts/*.mjs",
   "tests/**/*.ts",
+  "tests/**/*.mjs",
+  "config/flow-updates.yml",
   "*.ts",
   "*.md",
   "public/flow.svg",

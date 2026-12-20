@@ -1,0 +1,99 @@
+# Optional template for a dedicated customer clone. Never install in the upstream release repository.
+name: Flow Update Manager
+on:
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional exact version approved by the deployment owner
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: flow-source-updates
+  cancel-in-progress: false
+jobs:
+  validate:
+    outputs:
+      tree: ${{ steps.candidate.outputs.tree }}
+    if: github.repository != 'ZMime/Flow-By-ZMime' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment: flow-updates
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Verify release and validate the candidate
+        env:
+          FLOW_RELEASE_PUBLIC_KEY: ${{ vars.FLOW_RELEASE_PUBLIC_KEY }}
+          FLOW_CHANNEL: ${{ vars.FLOW_CHANNEL || 'stable' }}
+          FLOW_UPDATE_POLICY: ${{ vars.FLOW_UPDATE_POLICY || 'security' }}
+          FLOW_APPROVE_VERSION: ${{ inputs.version }}
+          APPLY: ${{ vars.FLOW_AUTO_INSTALL }}
+        run: |
+          git config user.name "Flow Update Manager"
+          git config user.email "flow-updates@users.noreply.github.com"
+          if [ "$APPLY" = true ]; then
+            pnpm update:flow apply
+          else
+            pnpm update:flow check
+          fi
+      - id: candidate
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          fi
+  install:
+    needs: validate
+    if: needs.validate.outputs.tree != ''
+    runs-on: ubuntu-latest
+    environment: flow-updates
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Independently verify the signed tree on a fresh runner
+        env:
+          FLOW_RELEASE_PUBLIC_KEY: ${{ vars.FLOW_RELEASE_PUBLIC_KEY }}
+          FLOW_CHANNEL: ${{ vars.FLOW_CHANNEL || 'stable' }}
+          FLOW_UPDATE_POLICY: ${{ vars.FLOW_UPDATE_POLICY || 'security' }}
+          FLOW_APPROVE_VERSION: ${{ inputs.version }}
+          EXPECTED_TREE: ${{ needs.validate.outputs.tree }}
+          APPLY: ${{ vars.FLOW_AUTO_INSTALL }}
+        run: |
+          test "$APPLY" = true
+          git config user.name "Flow Update Manager"
+          git config user.email "flow-updates@users.noreply.github.com"
+          node --input-type=module <<'JS'
+          import { discover,install } from './scripts/updates.mjs';
+          import {readFileSync} from 'node:fs';
+          const {FLOW_RELEASE_PUBLIC_KEY:key,FLOW_CHANNEL:track,FLOW_UPDATE_POLICY:mode,FLOW_APPROVE_VERSION:approve,EXPECTED_TREE}=process.env;
+          const {version}=JSON.parse(readFileSync('package.json'));
+          const release=await discover(version,key,track,undefined,approve);
+          const result=install(process.cwd(),release,key,{apply:true,track,mode,approve},(_,tree)=>{
+            if(tree!==EXPECTED_TREE)throw Error('Candidate changed');
+          });
+          if(!result.installed)throw Error('Release unavailable or no longer eligible');
+          JS
+      - name: Fast-forward source only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"

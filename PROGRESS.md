@@ -69,3 +69,6 @@ The designer, preview and published compiler support a native disclosure and fou
 
 ## Optional analytics
 Local bindings exercised SQLite Durable Object counters with simultaneous setting writes, parallel views, form submissions, privacy signals, cached traffic, cross-site and workspace denial and disabling via the dashboard. TypeScript, 18 unit tests, build and four browser scenarios passed. The default configuration keeps analytics unbound. No external analytics or hosted object was provisioned. Verify retention alarms, capacity and billing before adoption.
+
+## Signed source update automation
+Implemented an external Git installer, release packaging and an opt-in scheduled workflow template. Three Node test cases cover signature, artifact and policy checks, stale or customized source, parallel locks, failure recovery and rollback. A disposable full application upgrade completed its own install, type check, test suite, build, Worker dry run and exact tree rollback. Temporary test keys only. The optional CI template, official key distribution, real release discovery and remote deployment are unverified. Schema changes require operator review.
