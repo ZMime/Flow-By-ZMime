@@ -1,0 +1,1375 @@
+# Acceptance backlog
+
+Each item must work through a supported entry point, reject invalid input and pass regression tests before closure. See PROGRESS.md for partial coverage.
+
+
+## 6. Official Cloudflare template compatibility
+
+- [ ] wrangler.jsonc
+- [ ] Official Wrangler configuration schema
+- [ ] Explicit compatibility date
+- [ ] Supported compatibility flags
+- [ ] Supported resource bindings
+- [ ] Standard build scripts
+- [ ] Standard deployment scripts
+- [ ] D1 migration directory
+- [ ] Workers Static Assets configuration
+- [ ] Automatic resource provisioning where supported
+- [ ] ZMime account IDs.
+- [ ] Customer account IDs.
+- [ ] Production database UUIDs.
+- [ ] Production bucket identifiers.
+- [ ] API tokens.
+- [ ] Secrets.
+- [ ] Production domains.
+
+## 7. Non-technical installation experience
+
+- [ ] User visits Flow website.
+- [ ] User clicks Deploy to Cloudflare.
+- [ ] User signs in or creates a Cloudflare account.
+- [ ] User connects a supported Git provider if required.
+- [ ] Cloudflare provisions required infrastructure.
+- [ ] Flow displays deployment progress.
+- [ ] User opens the generated Flow URL.
+- [ ] User securely creates the first administrator.
+- [ ] User creates their first workspace.
+- [ ] User enters website name.
+- [ ] User selects website type.
+- [ ] User selects a starter template.
+- [ ] User optionally connects a custom domain.
+- [ ] User opens the visual designer.
+- [ ] User publishes their website.
+
+### Installation wizard
+
+- [ ] Welcome screen.
+- [ ] Infrastructure health check.
+- [ ] Database connection verification.
+- [ ] Storage connection verification.
+- [ ] Secure administrator setup.
+- [ ] Workspace creation.
+- [ ] Website creation.
+- [ ] Language selection.
+- [ ] Timezone selection.
+- [ ] Template selection.
+- [ ] Optional custom domain.
+- [ ] Optional MCP connection.
+- [ ] Final setup summary.
+
+## 8. Hosting architecture
+
+- [ ] Workers.
+- [ ] D1 databases.
+- [ ] R2 buckets.
+- [ ] Domains.
+- [ ] Website content.
+- [ ] Website designs.
+- [ ] Application configuration.
+- [ ] Infrastructure billing.
+- [ ] MCP authorizations.
+
+### Default infrastructure
+
+- [ ] One Cloudflare Worker.
+- [ ] One D1 database.
+- [ ] One R2 bucket.
+- [ ] Workers Static Assets.
+- [ ] Cache API.
+
+### Public website delivery
+
+- [ ] Validate its content and design.
+- [ ] Compile the structured document into semantic HTML.
+- [ ] Generate optimized CSS.
+- [ ] Generate minimal JavaScript only when required.
+- [ ] Generate SEO metadata.
+- [ ] Generate sitemap and robots configuration.
+- [ ] Create an immutable website release.
+- [ ] Store published files in R2.
+- [ ] Atomically activate the new release.
+- [ ] Invalidate relevant caches.
+
+## 9. Multi-website and multi-workspace architecture
+
+- [ ] Create multiple workspaces.
+- [ ] Create multiple websites per workspace.
+- [ ] Switch websites.
+- [ ] Clone websites.
+- [ ] Archive websites.
+- [ ] Restore archived websites.
+- [ ] Export websites.
+- [ ] Import websites.
+- [ ] Transfer website ownership.
+- [ ] Invite collaborators.
+- [ ] Assign website-specific permissions.
+- [ ] Monitor website-specific usage.
+- [ ] Pages.
+- [ ] Blog posts.
+- [ ] CMS collections.
+- [ ] Media library.
+- [ ] Design tokens.
+- [ ] Components.
+- [ ] Themes.
+- [ ] Forms.
+- [ ] Domains.
+- [ ] SEO configuration.
+- [ ] Analytics.
+- [ ] Languages.
+- [ ] Publishing history.
+- [ ] Backups.
+- [ ] MCP permissions.
+
+### Hosting modes
+
+- [ ] Shared Worker.
+- [ ] Shared D1.
+- [ ] Shared R2.
+- [ ] Strict logical tenant isolation.
+- [ ] Dedicated Worker per website.
+- [ ] Dedicated D1 database.
+- [ ] Dedicated R2 bucket.
+- [ ] Independent deployment lifecycle.
+- [ ] Centralized agency dashboard.
+
+## 10. Domain management
+
+- [ ] Root domains.
+- [ ] WWW domains.
+- [ ] Subdomains.
+- [ ] Multiple domains per website.
+- [ ] Primary domains.
+- [ ] Domain aliases.
+- [ ] Permanent redirects.
+- [ ] HTTPS enforcement.
+- [ ] SSL status monitoring.
+- [ ] DNS verification.
+- [ ] Domain ownership verification.
+- [ ] Domain connection diagnostics.
+- [ ] Domain removal.
+- [ ] Domain reassignment.
+- [ ] Preview domains.
+- [ ] Staging domains.
+
+### Centralized administration
+
+- [ ] flow.example.com
+- [ ] flow.username.workers.dev
+
+### Automatic domain provisioning
+
+- [ ] Discover authorized zones.
+- [ ] Check zone ownership and status.
+- [ ] Inspect existing DNS records.
+- [ ] Attach Worker Custom Domains.
+- [ ] Verify domain configuration.
+- [ ] Check certificate status.
+- [ ] Disconnect authorized domains.
+- [ ] Detect DNS conflicts.
+
+### Routing
+
+
+## 11. Cloudflare permissions
+
+
+### Initial deployment
+
+
+### Domain management
+
+- [ ] Account identification.
+- [ ] Zone discovery.
+- [ ] Worker domain bindings.
+- [ ] DNS inspection.
+- [ ] DNS modification when explicitly enabled.
+- [ ] Cache invalidation when required.
+
+### Application updates
+
+- [ ] Worker version uploads.
+- [ ] Worker deployments.
+- [ ] Deployment inspection.
+- [ ] D1 migrations where required.
+- [ ] Global API keys.
+- [ ] Super Administrator access.
+- [ ] Billing management.
+- [ ] Account deletion.
+- [ ] Domain registration permissions.
+- [ ] Domain transfer permissions.
+- [ ] Unrelated database access.
+- [ ] Unrelated account access.
+- [ ] API token creation privileges.
+
+## 12. Database architecture
+
+- [ ] installations
+- [ ] users
+- [ ] sessions
+- [ ] accounts
+- [ ] workspaces
+- [ ] workspace_members
+- [ ] sites
+- [ ] site_members
+- [ ] domains
+- [ ] pages
+- [ ] page_versions
+- [ ] page_templates
+- [ ] navigation_menus
+- [ ] collections
+- [ ] collection_fields
+- [ ] collection_items
+- [ ] collection_item_versions
+- [ ] components
+- [ ] component_versions
+- [ ] component_instances
+- [ ] styles
+- [ ] design_tokens
+- [ ] assets
+- [ ] asset_folders
+- [ ] fonts
+- [ ] seo_metadata
+- [ ] redirects
+- [ ] forms
+- [ ] form_fields
+- [ ] form_submissions
+- [ ] locales
+- [ ] translations
+- [ ] publishing_jobs
+- [ ] releases
+- [ ] release_files
+- [ ] scheduled_publications
+- [ ] mcp_connections
+- [ ] oauth_clients
+- [ ] oauth_authorizations
+- [ ] audit_logs
+- [ ] notifications
+- [ ] plugins
+- [ ] plugin_settings
+- [ ] webhooks
+- [ ] backups
+- [ ] update_history
+- [ ] installation_settings
+- [ ] usage_counters
+- [ ] feature_flags
+
+## 13. R2 storage architecture
+
+
+## 14. Visual designer
+
+
+### Designer interface
+
+- [ ] Top toolbar.
+- [ ] Left element panel.
+- [ ] Navigator tree.
+- [ ] Central design canvas.
+- [ ] Right style panel.
+- [ ] Element settings panel.
+- [ ] Pages panel.
+- [ ] CMS collections panel.
+- [ ] Assets panel.
+- [ ] Components panel.
+- [ ] Interactions panel.
+- [ ] Responsive breakpoint controls.
+- [ ] Preview mode.
+- [ ] Publish controls.
+- [ ] Undo and redo.
+- [ ] Search and command palette.
+- [ ] Keyboard shortcuts.
+- [ ] Zoom controls.
+- [ ] Fullscreen mode.
+- [ ] Canvas resizing.
+- [ ] Context menus.
+
+### Canvas engine
+
+- [ ] Drag and drop.
+- [ ] Nested elements.
+- [ ] Element selection.
+- [ ] Multi-selection.
+- [ ] Reordering.
+- [ ] Duplicate elements.
+- [ ] Copy and paste.
+- [ ] Cut and paste.
+- [ ] Delete and restore.
+- [ ] Grouping.
+- [ ] Parent and child selection.
+- [ ] Breadcrumb navigation.
+- [ ] Element highlighting.
+- [ ] Responsive preview.
+- [ ] Inline text editing.
+- [ ] Element locking.
+- [ ] Element visibility.
+- [ ] Component insertion.
+- [ ] CMS data binding.
+
+### HTML elements
+
+- [ ] Sections.
+- [ ] Containers.
+- [ ] Div blocks.
+- [ ] Headings.
+- [ ] Paragraphs.
+- [ ] Rich text.
+- [ ] Links.
+- [ ] Buttons.
+- [ ] Images.
+- [ ] Picture elements.
+- [ ] Videos.
+- [ ] Audio.
+- [ ] Lists.
+- [ ] Tables.
+- [ ] Forms.
+- [ ] Inputs.
+- [ ] Textareas.
+- [ ] Select fields.
+- [ ] Checkboxes.
+- [ ] Radio buttons.
+- [ ] Navigation.
+- [ ] Header.
+- [ ] Footer.
+- [ ] Main.
+- [ ] Article.
+- [ ] Aside.
+- [ ] Figure.
+- [ ] Details and summary.
+- [ ] SVG.
+- [ ] Custom embeds.
+- [ ] CMS collection lists.
+
+### Advanced components
+
+- [ ] Navigation bars.
+- [ ] Dropdown menus.
+- [ ] Tabs.
+- [ ] Accordions.
+- [ ] Sliders.
+- [ ] Carousels.
+- [ ] Modal dialogs.
+- [ ] Lightboxes.
+- [ ] Pricing tables.
+- [ ] Testimonials.
+- [ ] FAQ sections.
+- [ ] Hero sections.
+- [ ] Feature grids.
+- [ ] Call-to-action sections.
+- [ ] Contact sections.
+- [ ] Breadcrumbs.
+- [ ] Pagination.
+- [ ] Search components.
+- [ ] Cookie consent components.
+- [ ] Accessible mobile menus.
+
+### Styling capabilities
+
+- [ ] Display.
+- [ ] Flexbox.
+- [ ] CSS Grid.
+- [ ] Block and inline layout.
+- [ ] Positioning.
+- [ ] Width and height.
+- [ ] Minimum and maximum dimensions.
+- [ ] Margin.
+- [ ] Padding.
+- [ ] Gap.
+- [ ] Alignment.
+- [ ] Overflow.
+- [ ] Typography.
+- [ ] Font families.
+- [ ] Font weights.
+- [ ] Font sizes.
+- [ ] Line height.
+- [ ] Letter spacing.
+- [ ] Text decoration.
+- [ ] Text alignment.
+- [ ] Colors.
+- [ ] Backgrounds.
+- [ ] Gradients.
+- [ ] Borders.
+- [ ] Border radius.
+- [ ] Shadows.
+- [ ] Opacity.
+- [ ] Filters.
+- [ ] Transforms.
+- [ ] Transitions.
+- [ ] Z-index.
+- [ ] Aspect ratio.
+- [ ] Object fit.
+- [ ] CSS variables.
+- [ ] Custom CSS properties.
+- [ ] Supported container queries.
+- [ ] px
+- [ ] rem
+- [ ] em
+- [ ] %
+- [ ] vw
+- [ ] vh
+- [ ] dvh
+- [ ] ch
+- [ ] fr
+- [ ] auto
+- [ ] min-content
+- [ ] max-content
+- [ ] fit-content
+- [ ] clamp()
+- [ ] calc()
+
+### CSS class system
+
+- [ ] Global classes.
+- [ ] Combo classes.
+- [ ] Class inheritance.
+- [ ] Reusable styles.
+- [ ] Class renaming.
+- [ ] Class duplication.
+- [ ] Unused class detection.
+- [ ] Safe class cleanup.
+- [ ] Pseudo-class styling.
+- [ ] Hover.
+- [ ] Focus.
+- [ ] Focus-visible.
+- [ ] Active.
+- [ ] Disabled.
+- [ ] Visited where appropriate.
+- [ ] First-child and last-child.
+- [ ] Before and after pseudo-elements.
+
+### Responsive design
+
+- [ ] Desktop.
+- [ ] Tablet.
+- [ ] Mobile landscape.
+- [ ] Mobile portrait.
+- [ ] Custom breakpoints.
+- [ ] Breakpoint inheritance.
+- [ ] Breakpoint-specific styles.
+- [ ] Responsive visibility.
+- [ ] Fluid typography.
+- [ ] Responsive spacing.
+- [ ] Responsive images.
+- [ ] Device preview.
+
+### Design system
+
+- [ ] Color tokens.
+- [ ] Typography tokens.
+- [ ] Spacing tokens.
+- [ ] Radius tokens.
+- [ ] Shadow tokens.
+- [ ] Custom variables.
+- [ ] Light and dark themes.
+- [ ] Global style management.
+- [ ] Shared workspace design libraries.
+
+### Components
+
+- [ ] Reusable components.
+- [ ] Component properties.
+- [ ] Component slots.
+- [ ] Component variants.
+- [ ] Nested components.
+- [ ] Component overrides.
+- [ ] Detaching instances.
+- [ ] Component version history.
+- [ ] Global headers and footers.
+- [ ] Cross-website component libraries.
+
+### Interactions and animations
+
+- [ ] Hover animations.
+- [ ] Click interactions.
+- [ ] Scroll-triggered animations.
+- [ ] Page-load animations.
+- [ ] Visibility-triggered animations.
+- [ ] CSS transitions.
+- [ ] CSS keyframes.
+- [ ] Transform animations.
+- [ ] Animation timelines.
+- [ ] Reduced-motion preferences.
+
+### Custom code
+
+- [ ] Custom HTML.
+- [ ] Custom CSS.
+- [ ] Custom JavaScript.
+- [ ] Head code.
+- [ ] Body code.
+- [ ] Page-specific code.
+- [ ] Site-wide code.
+
+## 15. Shared document engine
+
+- [ ] Element IDs.
+- [ ] Element types.
+- [ ] Parent-child relationships.
+- [ ] Attributes.
+- [ ] Text content.
+- [ ] Styles.
+- [ ] Responsive overrides.
+- [ ] CSS classes.
+- [ ] Component references.
+- [ ] CMS bindings.
+- [ ] Interactions.
+- [ ] Accessibility properties.
+- [ ] SEO properties.
+- [ ] Visual designer.
+- [ ] REST API.
+- [ ] MCP server.
+- [ ] Publishing engine.
+- [ ] Import/export tools.
+- [ ] Version history.
+- [ ] Template system.
+
+## 16. Content management
+
+
+### Pages
+
+- [ ] Static pages.
+- [ ] Landing pages.
+- [ ] Nested pages.
+- [ ] Drafts.
+- [ ] Scheduled publishing.
+- [ ] Published pages.
+- [ ] Archived pages.
+- [ ] Page duplication.
+- [ ] Page templates.
+- [ ] Page revisions.
+- [ ] Preview links.
+- [ ] Password-protected pages.
+
+### Blog
+
+- [ ] Posts.
+- [ ] Authors.
+- [ ] Categories.
+- [ ] Tags.
+- [ ] Featured images.
+- [ ] Excerpts.
+- [ ] Rich-text content.
+- [ ] Related posts.
+- [ ] Scheduled publishing.
+- [ ] RSS feeds.
+- [ ] Author archives.
+- [ ] Category archives.
+- [ ] Tag archives.
+- [ ] Reading time.
+- [ ] Table of contents.
+- [ ] Pagination.
+
+### Dynamic CMS collections
+
+- [ ] Plain text.
+- [ ] Rich text.
+- [ ] Number.
+- [ ] Boolean.
+- [ ] Date and time.
+- [ ] Email.
+- [ ] URL.
+- [ ] Color.
+- [ ] Image.
+- [ ] Multiple images.
+- [ ] File.
+- [ ] Video.
+- [ ] Select.
+- [ ] Multi-select.
+- [ ] Reference.
+- [ ] Multi-reference.
+- [ ] JSON.
+- [ ] Slug.
+
+## 17. SEO engine
+
+
+### Technical SEO
+
+- [ ] Editable title tags.
+- [ ] Meta descriptions.
+- [ ] Canonical URLs.
+- [ ] Robots meta directives.
+- [ ] XML sitemaps.
+- [ ] Sitemap indexes.
+- [ ] robots.txt.
+- [ ] Open Graph metadata.
+- [ ] Social sharing metadata.
+- [ ] Favicons.
+- [ ] Semantic HTML.
+- [ ] Heading hierarchy.
+- [ ] Image alt text.
+- [ ] Internal links.
+- [ ] Breadcrumbs.
+- [ ] Crawlable pagination.
+- [ ] HTTP status codes.
+- [ ] Custom 404 pages.
+- [ ] Permanent redirects.
+- [ ] Temporary redirects.
+- [ ] HTTPS enforcement.
+- [ ] WWW normalization.
+- [ ] Duplicate content prevention.
+- [ ] Hreflang.
+- [ ] RSS feeds.
+- [ ] Index and noindex controls.
+- [ ] Search Console verification.
+- [ ] Broken link detection.
+- [ ] Redirect chain detection.
+- [ ] Orphan page detection.
+
+### Structured data
+
+- [ ] Organization.
+- [ ] WebSite.
+- [ ] WebPage.
+- [ ] Article.
+- [ ] BlogPosting.
+- [ ] BreadcrumbList.
+- [ ] LocalBusiness.
+- [ ] Person.
+- [ ] Product.
+- [ ] Service.
+- [ ] Event.
+- [ ] FAQPage where appropriate.
+
+### SEO-friendly URLs
+
+- [ ] /about
+- [ ] /services/web-design
+- [ ] /blog/article-name
+- [ ] /category/category-name
+- [ ] /author/author-name
+- [ ] /products/product-name
+- [ ] Human-readable slugs.
+- [ ] Unicode slugs.
+- [ ] Optional transliteration.
+- [ ] Lowercase normalization where appropriate.
+- [ ] Hyphen separation.
+- [ ] Duplicate slug prevention.
+- [ ] Reserved route protection.
+- [ ] Nested URL paths.
+- [ ] Slug history.
+- [ ] Automatic redirect suggestions.
+- [ ] Custom collection URL patterns.
+
+### SEO audit
+
+- [ ] Missing metadata.
+- [ ] Duplicate metadata.
+- [ ] Invalid canonical URLs.
+- [ ] Broken links.
+- [ ] Missing image alt text.
+- [ ] Heading structure.
+- [ ] Indexability.
+- [ ] Sitemap errors.
+- [ ] Redirect issues.
+- [ ] Structured data errors.
+- [ ] Internal linking opportunities.
+
+## 18. Performance engine
+
+
+### Target performance budgets
+
+- [ ] Lighthouse performance score: 95–100.
+- [ ] Total Blocking Time: 0 ms.
+- [ ] Largest Contentful Paint: 1.5 seconds or less.
+- [ ] First Contentful Paint: 1 second or less.
+- [ ] Cumulative Layout Shift: 0.
+- [ ] Interaction to Next Paint: 100 ms or less.
+- [ ] Time to First Byte: 200 ms or less where network conditions permit.
+- [ ] Initial JavaScript: 0–10 KB where feasible.
+- [ ] Initial page transfer: 200 KB or less for suitable templates.
+
+### Optimization requirements
+
+- [ ] Static-first rendering.
+- [ ] Critical CSS.
+- [ ] Unused CSS elimination.
+- [ ] CSS deduplication.
+- [ ] CSS minification.
+- [ ] JavaScript minification.
+- [ ] Deferred non-critical JavaScript.
+- [ ] No unnecessary render-blocking scripts.
+- [ ] Responsive images.
+- [ ] srcset and sizes.
+- [ ] WebP and AVIF support.
+- [ ] Lazy loading below the fold.
+- [ ] Correct LCP image prioritization.
+- [ ] Image width and height attributes.
+- [ ] Font subsetting where supported.
+- [ ] Font-display optimization.
+- [ ] Local font hosting.
+- [ ] Selective preloading.
+- [ ] Content-hashed assets.
+- [ ] Immutable asset caching.
+- [ ] Brotli and gzip where supported.
+- [ ] Reduced third-party script usage.
+- [ ] Minimal DOM complexity.
+- [ ] Edge caching.
+
+### Performance Guard
+
+- [ ] JavaScript size.
+- [ ] CSS size.
+- [ ] Image sizes.
+- [ ] Font sizes.
+- [ ] DOM complexity.
+- [ ] Render-blocking resources.
+- [ ] Third-party scripts.
+- [ ] Accessibility issues.
+- [ ] Layout shift risks.
+
+## 19. Accessibility
+
+- [ ] Keyboard navigation.
+- [ ] Visible focus indicators.
+- [ ] Accessible forms.
+- [ ] Accessible dialogs.
+- [ ] Appropriate ARIA attributes.
+- [ ] Semantic landmarks.
+- [ ] Screen-reader compatibility.
+- [ ] Color contrast validation.
+- [ ] Reduced-motion support.
+- [ ] Accessible menus.
+- [ ] Accessible tabs.
+- [ ] Accessible accordions.
+- [ ] Skip navigation links.
+- [ ] Accessible error messages.
+
+## 20. Native MCP integration
+
+- [ ] ChatGPT.
+- [ ] Codex.
+- [ ] Claude.
+- [ ] Claude Code.
+- [ ] Other standards-compatible MCP clients.
+
+### Authentication
+
+- [ ] OAuth discovery.
+- [ ] PKCE where applicable.
+- [ ] Scoped access tokens.
+- [ ] Token expiration.
+- [ ] Refresh token rotation.
+- [ ] Token revocation.
+- [ ] Client authorization.
+- [ ] Resource and audience validation.
+- [ ] Workspace permissions.
+- [ ] Site permissions.
+- [ ] Audit logs.
+
+### MCP permission presets
+
+- [ ] Read content.
+- [ ] Inspect design.
+- [ ] Audit SEO.
+- [ ] Read performance reports.
+- [ ] Create drafts.
+- [ ] Modify pages.
+- [ ] Manage content.
+- [ ] Modify design.
+- [ ] Manage media.
+- [ ] Prepare SEO changes.
+- [ ] Publish authorized changes.
+- [ ] Schedule publishing.
+- [ ] Roll back website releases.
+
+### MCP tools
+
+
+**Workspace and websites**
+
+- [ ] list_workspaces
+- [ ] list_sites
+- [ ] get_site
+- [ ] create_site
+- [ ] clone_site
+- [ ] get_site_usage
+- [ ] export_site
+
+**Pages**
+
+- [ ] list_pages
+- [ ] get_page
+- [ ] create_page
+- [ ] update_page
+- [ ] duplicate_page
+- [ ] archive_page
+- [ ] get_page_history
+- [ ] restore_page_version
+
+**Visual design**
+
+- [ ] get_document
+- [ ] create_element
+- [ ] update_element
+- [ ] move_element
+- [ ] duplicate_element
+- [ ] remove_element
+- [ ] update_styles
+- [ ] update_responsive_styles
+- [ ] create_component
+- [ ] update_component
+- [ ] insert_component
+- [ ] update_design_tokens
+- [ ] apply_document_patch
+
+**CMS**
+
+- [ ] list_collections
+- [ ] create_collection
+- [ ] update_collection
+- [ ] list_collection_items
+- [ ] create_collection_item
+- [ ] update_collection_item
+- [ ] import_collection_items
+
+**Blog**
+
+- [ ] list_posts
+- [ ] create_post
+- [ ] update_post
+- [ ] schedule_post
+- [ ] manage_categories
+- [ ] manage_tags
+
+**SEO**
+
+- [ ] audit_site_seo
+- [ ] audit_page_seo
+- [ ] get_seo_metadata
+- [ ] update_seo_metadata
+- [ ] inspect_internal_links
+- [ ] suggest_redirects
+- [ ] create_redirect
+- [ ] validate_structured_data
+
+**Media**
+
+- [ ] list_assets
+- [ ] upload_asset
+- [ ] update_asset_metadata
+- [ ] optimize_asset
+- [ ] find_unused_assets
+
+**Performance**
+
+- [ ] get_performance_report
+- [ ] inspect_page_weight
+- [ ] audit_performance
+- [ ] suggest_optimizations
+
+**Publishing**
+
+- [ ] create_preview
+- [ ] validate_release
+- [ ] publish_site
+- [ ] publish_page
+- [ ] list_releases
+- [ ] rollback_release
+
+**Analytics**
+
+- [ ] get_site_analytics
+- [ ] get_page_analytics
+- [ ] get_form_statistics
+
+**Domains**
+
+- [ ] list_domains
+- [ ] get_domain_status
+- [ ] diagnose_domain
+
+### MCP safety
+
+- [ ] Strict input validation.
+- [ ] Output size limits.
+- [ ] Pagination.
+- [ ] Rate limiting.
+- [ ] Idempotency.
+- [ ] Optimistic concurrency.
+- [ ] Site-specific authorization.
+- [ ] Change previews.
+- [ ] Dry-run operations.
+- [ ] Explicit publishing approval where required.
+- [ ] Destructive action approval.
+- [ ] Audit trails.
+- [ ] Version history.
+- [ ] Rollback.
+
+## 21. REST API and developer SDK
+
+- [ ] OpenAPI documentation.
+- [ ] Authentication.
+- [ ] Scoped API credentials.
+- [ ] Pagination.
+- [ ] Filtering.
+- [ ] Sorting.
+- [ ] Rate limiting.
+- [ ] Consistent error responses.
+- [ ] Idempotency.
+- [ ] Webhooks.
+- [ ] API versioning.
+
+## 22. Authentication and authorization
+
+- [ ] Email and password.
+- [ ] Secure password reset.
+- [ ] Email verification where configured.
+- [ ] Two-factor authentication.
+- [ ] Passkeys where supported.
+- [ ] Session management.
+- [ ] Session revocation.
+- [ ] Invitation links.
+- [ ] Recovery codes.
+- [ ] Optional OAuth login.
+- [ ] Brute-force protection.
+- [ ] Turnstile integration.
+
+### Roles
+
+- [ ] Installation Owner.
+- [ ] Super Admin.
+- [ ] Workspace Owner.
+- [ ] Workspace Admin.
+- [ ] Site Admin.
+- [ ] Designer.
+- [ ] Content Editor.
+- [ ] SEO Manager.
+- [ ] Publisher.
+- [ ] Client.
+- [ ] Viewer.
+
+## 23. Forms
+
+- [ ] Contact forms.
+- [ ] Lead generation forms.
+- [ ] Newsletter forms.
+- [ ] Custom fields.
+- [ ] Required field validation.
+- [ ] Conditional logic.
+- [ ] Success messages.
+- [ ] Redirects after submission.
+- [ ] Form submission storage.
+- [ ] CSV export.
+- [ ] Webhooks.
+- [ ] Email notifications through optional providers.
+- [ ] Turnstile.
+- [ ] Rate limiting.
+- [ ] Spam protection.
+- [ ] Consent checkboxes.
+- [ ] Data retention policies.
+
+## 24. Media management
+
+- [ ] Drag-and-drop uploads.
+- [ ] Media folders.
+- [ ] Search.
+- [ ] Filters.
+- [ ] File metadata.
+- [ ] Image alt text.
+- [ ] Image dimensions.
+- [ ] Image replacement.
+- [ ] File usage tracking.
+- [ ] Responsive image variants.
+- [ ] Image cropping.
+- [ ] Focal point selection.
+- [ ] Image compression.
+- [ ] WebP and AVIF generation where supported.
+- [ ] SVG sanitization.
+- [ ] Font management.
+- [ ] Document management.
+- [ ] Bulk operations.
+
+## 25. Templates and component libraries
+
+- [ ] Business website.
+- [ ] Digital agency.
+- [ ] SaaS landing page.
+- [ ] Personal blog.
+- [ ] News publication.
+- [ ] Portfolio.
+- [ ] Local business.
+- [ ] Professional services.
+- [ ] Product landing page.
+- [ ] Coming soon page.
+- [ ] Blank website.
+- [ ] Template import.
+- [ ] Template export.
+- [ ] Template versioning.
+- [ ] Custom templates.
+- [ ] Workspace templates.
+- [ ] Component libraries.
+- [ ] Shared design systems.
+
+## 26. Localization
+
+- [ ] Multiple website languages.
+- [ ] Translated pages.
+- [ ] Translated CMS content.
+- [ ] Language-specific slugs.
+- [ ] Language-specific SEO metadata.
+- [ ] Hreflang.
+- [ ] Language switchers.
+- [ ] Default locale.
+- [ ] Locale fallback.
+- [ ] RTL layouts.
+- [ ] Locale-specific sitemaps.
+- [ ] Translation status.
+
+## 27. Publishing and version control
+
+- [ ] Draft.
+- [ ] Preview.
+- [ ] Staging.
+- [ ] Production.
+- [ ] Scheduled publishing.
+- [ ] Unpublishing.
+- [ ] Release history.
+- [ ] Release comparison.
+- [ ] Atomic activation.
+- [ ] Rollback.
+- [ ] Per-page publishing.
+- [ ] Full-site publishing.
+- [ ] Bulk website publishing.
+
+## 28. Automatic CMS updates
+
+- [ ] GitHub Releases.
+- [ ] Signed release manifests.
+- [ ] Cryptographic signature verification.
+- [ ] Artifact checksums.
+- [ ] Semantic versioning.
+- [ ] Stable release channel.
+- [ ] Beta release channel.
+- [ ] Nightly release channel.
+- [ ] Update notifications.
+- [ ] Scheduled update checks.
+- [ ] Manual updates.
+- [ ] Automatic security updates.
+- [ ] Optional automatic compatible updates.
+- [ ] Update history.
+- [ ] Compatibility reports.
+- [ ] Update locking.
+- [ ] Retry and recovery.
+
+### Default update mechanism
+
+- [ ] Discover official releases.
+- [ ] Verify signatures.
+- [ ] Download verified release artifacts.
+- [ ] Preserve local installation configuration.
+- [ ] Preserve resource identifiers.
+- [ ] Validate compatibility.
+- [ ] Create recovery checkpoints.
+- [ ] Apply safe migrations.
+- [ ] Upload a new Worker version.
+- [ ] Validate deployment.
+- [ ] Activate the new version.
+- [ ] Monitor health.
+- [ ] Roll back code if required.
+
+### Update policies
+
+
+## 29. Mandatory data preservation
+
+- [ ] D1 database identifiers.
+- [ ] R2 bucket identifiers.
+- [ ] Existing Worker resource bindings.
+- [ ] Custom domains.
+- [ ] DNS records.
+- [ ] SSL configuration.
+- [ ] User accounts.
+- [ ] Authentication configuration.
+- [ ] Website content.
+- [ ] Blog posts.
+- [ ] CMS collections.
+- [ ] Media.
+- [ ] Website designs.
+- [ ] Custom CSS.
+- [ ] Custom JavaScript.
+- [ ] Templates.
+- [ ] Components.
+- [ ] SEO metadata.
+- [ ] Redirects.
+- [ ] Form submissions.
+- [ ] MCP authorizations.
+- [ ] Analytics configuration.
+- [ ] Website release history.
+- [ ] User settings.
+- [ ] Backups.
+
+## 30. Database migration policy
+
+- [ ] Create new tables.
+- [ ] Add compatible columns.
+- [ ] Add validated indexes.
+- [ ] Backfill new fields safely.
+- [ ] Renaming columns.
+- [ ] Changing column types.
+- [ ] Rebuilding tables.
+- [ ] Changing relationships.
+- [ ] Large data migrations.
+
+## 31. Backup and recovery
+
+- [ ] Automatic daily recovery checkpoints.
+- [ ] Pre-update backups.
+- [ ] Manual backups.
+- [ ] Site-specific backups.
+- [ ] Workspace backups.
+- [ ] Full installation exports.
+- [ ] Database recovery.
+- [ ] Media manifests.
+- [ ] Published release backups.
+- [ ] Configurable retention.
+- [ ] Backup integrity checks.
+- [ ] Restore previews.
+- [ ] Selective restoration.
+- [ ] Backup download.
+- [ ] Optional external backup destinations.
+
+## 32. Agency features
+
+- [ ] Multi-workspace dashboard.
+- [ ] Multi-website dashboard.
+- [ ] Website cloning.
+- [ ] Client invitations.
+- [ ] Client permissions.
+- [ ] White labeling.
+- [ ] Shared templates.
+- [ ] Shared component libraries.
+- [ ] Shared design systems.
+- [ ] Website ownership transfer.
+- [ ] Portable website exports.
+- [ ] Bulk SEO audits.
+- [ ] Bulk publishing.
+- [ ] Per-site usage reporting.
+- [ ] Independent website backups.
+- [ ] Client activity logs.
+
+## 33. Analytics
+
+- [ ] Page views.
+- [ ] Visitors where measurable.
+- [ ] Popular pages.
+- [ ] Referrers.
+- [ ] Traffic sources.
+- [ ] Device categories.
+- [ ] Geographic summaries where available.
+- [ ] Form conversions.
+- [ ] Website performance metrics.
+- [ ] Per-site reports.
+- [ ] Workspace reports.
+- [ ] Cloudflare Web Analytics.
+- [ ] Google Analytics.
+- [ ] Google Search Console.
+- [ ] Other compatible analytics providers.
+
+## 34. Plugin and extension architecture
+
+- [ ] Versioned plugin manifests.
+- [ ] Declared permissions.
+- [ ] Plugin compatibility checks.
+- [ ] Extension lifecycle.
+- [ ] Custom designer components.
+- [ ] Custom CMS field types.
+- [ ] Dashboard extensions.
+- [ ] Publishing hooks.
+- [ ] SEO extensions.
+- [ ] MCP tool extensions.
+- [ ] Webhook integrations.
+
+## 35. Import and export
+
+- [ ] Full website export.
+- [ ] Workspace export.
+- [ ] Static HTML/CSS/JS export.
+- [ ] JSON document export.
+- [ ] CMS CSV export.
+- [ ] Media export.
+- [ ] Template export.
+- [ ] WordPress content import.
+- [ ] HTML import where practical.
+- [ ] JSON import.
+- [ ] CSV import.
+
+## 36. Security requirements
+
+- [ ] XSS.
+- [ ] CSRF.
+- [ ] SQL injection.
+- [ ] SSRF.
+- [ ] Authentication bypass.
+- [ ] Broken access control.
+- [ ] Cross-tenant data leakage.
+- [ ] Session fixation.
+- [ ] Credential exposure.
+- [ ] Malicious file uploads.
+- [ ] Unsafe SVG.
+- [ ] Path traversal.
+- [ ] Cache poisoning.
+- [ ] Hostname spoofing.
+- [ ] Open redirects.
+- [ ] Supply-chain attacks.
+- [ ] OAuth token misuse.
+- [ ] MCP prompt injection.
+- [ ] Replay attacks.
+- [ ] Rate-limit abuse.
+- [ ] Secure cookies.
+- [ ] Appropriate SameSite policies.
+- [ ] Content Security Policy.
+- [ ] Security headers.
+- [ ] Strict input validation.
+- [ ] Parameterized database queries.
+- [ ] Secret management.
+- [ ] Dependency scanning.
+- [ ] Audit logs.
+- [ ] Permission enforcement.
+- [ ] Safe error responses.
+
+## 37. Infrastructure monitoring
+
+- [ ] Worker status.
+- [ ] Database status.
+- [ ] Storage status.
+- [ ] Domain status.
+- [ ] SSL status.
+- [ ] Deployment status.
+- [ ] Backup status.
+- [ ] Update status.
+- [ ] Resource usage.
+- [ ] Relevant Cloudflare limits.
+- [ ] Recent errors.
+- [ ] Approaching free-tier limits.
+- [ ] Database capacity.
+- [ ] Storage usage.
+- [ ] CPU limitations.
+- [ ] Expired credentials.
+- [ ] Failed backups.
+- [ ] Failed deployments.
+- [ ] DNS conflicts.
+- [ ] Failed publishing jobs.
+
+## 38. Administration interface
+
+- [ ] Overview.
+- [ ] Workspaces.
+- [ ] Websites.
+- [ ] Designer.
+- [ ] Pages.
+- [ ] Blog.
+- [ ] CMS Collections.
+- [ ] Media.
+- [ ] Components.
+- [ ] Forms.
+- [ ] SEO.
+- [ ] Performance.
+- [ ] Analytics.
+- [ ] Domains.
+- [ ] Localization.
+- [ ] MCP Connections.
+- [ ] Users.
+- [ ] Plugins.
+- [ ] Templates.
+- [ ] Backups.
+- [ ] Updates.
+- [ ] Infrastructure.
+- [ ] Settings.
+- [ ] Global search.
+- [ ] Command palette.
+- [ ] Notifications.
+- [ ] Activity history.
+- [ ] Contextual help.
+- [ ] Guided onboarding.
+- [ ] Empty states.
+- [ ] Loading states.
+- [ ] Error states.
+- [ ] Confirmation dialogs.
+- [ ] Keyboard shortcuts.
+- [ ] Accessible interactions.
+
+## 39. Non-technical user experience requirements
+
+- [ ] Install Flow.
+- [ ] Create an administrator account.
+- [ ] Create a website.
+- [ ] Choose a template.
+- [ ] Edit text and images.
+- [ ] Change colors and fonts.
+- [ ] Add pages.
+- [ ] Write blog posts.
+- [ ] Configure SEO.
+- [ ] Publish a website.
+- [ ] Connect a custom domain.
+- [ ] Create another website.
+- [ ] Invite a collaborator.
+- [ ] Connect an MCP client.
+- [ ] Install a compatible CMS update.
+- [ ] Create a backup.
+- [ ] Restore a previous website release.
+- [ ] Export their website.
+- [ ] What happened.
+- [ ] Why it happened.
+- [ ] How to fix it.
+- [ ] Whether user data is safe.
+
+## 40. Testing requirements
+
+- [ ] Unit tests.
+- [ ] Integration tests.
+- [ ] API tests.
+- [ ] End-to-end tests.
+- [ ] Authentication tests.
+- [ ] Authorization tests.
+- [ ] Tenant isolation tests.
+- [ ] MCP compatibility tests.
+- [ ] Database migration tests.
+- [ ] Backup and restore tests.
+- [ ] Update and rollback tests.
+- [ ] Publishing tests.
+- [ ] Domain routing tests.
+- [ ] Cache isolation tests.
+- [ ] Accessibility tests.
+- [ ] Performance tests.
+- [ ] Security tests.
+- [ ] Fresh deployment into a new Cloudflare account.
+- [ ] Installation by a non-technical user.
+- [ ] Interrupted installation and recovery.
+- [ ] Unauthorized initial administrator claim.
+- [ ] Creation of multiple websites.
+- [ ] Multiple websites with identical page slugs.
+- [ ] Multiple custom domains.
+- [ ] Domain conflicts.
+- [ ] Cross-tenant access attempts.
+- [ ] Website publication.
+- [ ] Failed publication recovery.
+- [ ] MCP connection.
+- [ ] MCP permission enforcement.
+- [ ] CMS upgrade with populated databases.
+- [ ] CMS upgrade with multiple websites.
+- [ ] CMS upgrade with custom templates.
+- [ ] CMS upgrade with existing domains.
+- [ ] Failed CMS upgrade and code rollback.
+- [ ] Backup restoration.
+- [ ] Individual website restoration.
+- [ ] Free-tier resource exhaustion.
+- [ ] Unavailable ZMime release service.
+- [ ] Invalid release signature.
+- [ ] Expired Cloudflare credentials.
+- [ ] Published website operation during CMS updates.
+
+## 41. Performance acceptance criteria
+
+- [ ] Contain semantic server-generated HTML.
+- [ ] Be readable without JavaScript where functionality permits.
+- [ ] Avoid loading the React administration runtime.
+- [ ] Avoid unnecessary render-blocking resources.
+- [ ] Meet defined performance budgets under documented test conditions.
+- [ ] Provide correct image dimensions.
+- [ ] Support responsive images.
+- [ ] Provide correct metadata.
+- [ ] Provide valid HTTP status codes.
+- [ ] Support keyboard navigation.
+- [ ] Avoid unexpected layout shifts.
