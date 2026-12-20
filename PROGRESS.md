@@ -49,3 +49,6 @@ Added private staging, per-page revision comparison, scheduled site activation w
 
 ## Contact forms and submissions
 Local checks, all sixteen unit tests, the production build and three browser scenarios passed with eight migrations. Verified concurrent draft edits, designer field insertion and undo, JavaScript-disabled public submission, validation, stale releases, rollback, role and site boundaries, throttling, CSV handling and deletion. The static export points back to the live page. Messages require manual retention management. Conditional flows, Turnstile, provider notifications and webhooks are open.
+
+## Designer loading
+The initial designer JavaScript chunk went from 501.8 KB to 87.63 KB minified in the local Vite build. The 414.16 KB rich-text editor chunk loads on first use. The admin entry is separate. Strict checks, sixteen unit tests and all three local browser scenarios passed including Tiptap editing and publication.
