@@ -1,3 +1,5 @@
+import { initial, library } from "../../packages/engine/design";
+import { validateLinks } from "./design";
 import { Hono } from "hono";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -21,6 +23,7 @@ const image = z.object({
 });
 const snapshot = z.object({
   format: z.literal(1),
+  design: library.optional(),
   site: siteInput,
   source: z.uuid(),
   pages: z
@@ -78,11 +81,25 @@ function validate(json: string, site?: string) {
   for (const p of data.pages)
     if (Buffer.byteLength(JSON.stringify(p)) > 256000)
       fail(400, "A page exceeds the editor limit.");
+  const design = data.design ?? initial.data;
+  const blocks = [
+    ...data.pages.flatMap((p) => p.document.blocks),
+    ...design.components.flatMap((c) => c.blocks),
+  ];
+  validateLinks(
+    blocks,
+    design,
+    new Map(Array.from(schemas, ([id, f]) => [id, f.length])),
+  );
+  if (blocks.some((b) => b.image && !included.has(b.image)))
+    fail(409, "Missing component image.");
+  if (Buffer.byteLength(JSON.stringify(design)) > 255000)
+    fail(400, "Design library too large.");
   return data;
 }
 async function capture(c: C, s: Site) {
   // A D1 batch reads one consistent snapshot. Media keys are content-addressed.
-  const [pages, assets, collections, items] = await c.env.DB.batch<
+  const [pages, assets, collections, items, design] = await c.env.DB.batch<
     Record<string, unknown>
   >([
     query(
@@ -102,9 +119,10 @@ async function capture(c: C, s: Site) {
     ),
     query(
       c,
-      "SELECT collection,data FROM collection_items WHERE site=? LIMIT 41",
+      "SELECT collection,data FROM collection_items WHERE site=? ORDER BY rowid LIMIT 41",
       s.id,
     ),
+    query(c, "SELECT data FROM site_design WHERE site=?", s.id),
   ]);
   if (
     pages.results.length > 25 ||
@@ -128,6 +146,9 @@ async function capture(c: C, s: Site) {
   const { name, kind, template, locale, timezone } = s;
   const obj = {
     format: 1,
+    design: design.results.length
+      ? JSON.parse(String(design.results[0].data))
+      : undefined,
     source: s.id,
     site: { name, kind, template, locale, timezone },
     pages: pages.results.map((row) =>
@@ -267,7 +288,7 @@ async function restore(
       );
   }
   for (const col of data.collections) {
-    const cid = crypto.randomUUID();
+    const cid = col.id;
     q.push(
       query(
         c,
@@ -290,6 +311,17 @@ async function restore(
         ),
       );
   }
+  if (data.design)
+    q.push(
+      query(
+        c,
+        "INSERT INTO site_design VALUES(?,1,?,?,?)",
+        id,
+        JSON.stringify(data.design),
+        user,
+        Date.now(),
+      ),
+    );
   q.push(audit(c, action, workspace, id));
   await c.env.DB.batch(q);
   return c.json({ id }, 201);

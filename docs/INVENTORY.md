@@ -304,8 +304,8 @@ Never hardcode the following in deployments.
 - [ ] Inline text editing.
 - [ ] Element locking.
 - [ ] Element visibility.
-- [ ] Component insertion.
-- [ ] CMS data binding.
+- [x] Component insertion.
+- [x] CMS data binding.
 
 ### HTML elements
 
@@ -423,7 +423,7 @@ Never hardcode the following in deployments.
 - [ ] Global classes.
 - [ ] Combo classes.
 - [ ] Class inheritance.
-- [ ] Reusable styles.
+- [x] Reusable styles.
 - [ ] Class renaming.
 - [ ] Class duplication.
 - [ ] Unused class detection.
@@ -455,7 +455,7 @@ Never hardcode the following in deployments.
 
 ### Design system
 
-- [ ] Color tokens.
+- [x] Color tokens.
 - [ ] Typography tokens.
 - [ ] Spacing tokens.
 - [ ] Radius tokens.

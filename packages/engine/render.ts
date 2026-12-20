@@ -1,3 +1,4 @@
+import { stylesFor, initial, type Context } from "./design";
 import { draft, type Asset, type Block, type Draft, type Style } from "./index";
 export const escape = (v: string) =>
   v
@@ -24,6 +25,7 @@ export function render(
   media: string,
   assets: Asset[],
   selected?: string,
+  context: Context = { library: initial.data, records: {} },
 ) {
   const page = draft.parse(input),
     { blocks, noindex, description } = page.document;
@@ -31,8 +33,9 @@ export function render(
     "*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}h1,h2,h3{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}p{margin:.6em 0}img{height:auto;max-width:100%}a{color:inherit}";
   for (const key of ["style", "tablet", "mobile"] as const) {
     const styles = blocks
-      .filter((b) => Object.keys(b[key]).length)
-      .map((b) => "#b" + b.id + "{" + rules(b[key]) + "}")
+      .map((b) => ({ id: b.id, style: stylesFor(b, key, context.library) }))
+      .filter((b) => Object.keys(b.style).length)
+      .map((b) => "#b" + b.id + "{" + rules(b.style) + "}")
       .join("");
     if (styles)
       css +=
@@ -59,6 +62,33 @@ export function render(
   function html(b: Block): string {
     const attrs = ' id="b' + b.id + '"',
       tag = b.tag === "rich" ? "div" : b.tag;
+    if (tag === "collection") {
+      const binding = b.binding;
+      const rows = binding
+        ? (context.records[binding.collection] ?? []).slice(0, binding.limit)
+        : [];
+      const values = rows
+        .map(
+          (row) =>
+            "<li>" +
+            binding!.fields
+              .map((n) => escape(String(row.data[n] ?? "")))
+              .join(" · ") +
+            "</li>",
+        )
+        .join("");
+      return (
+        "<div" +
+        attrs +
+        ">" +
+        (values
+          ? "<ul>" + values + "</ul>"
+          : selected !== undefined
+            ? "Choose a collection with items"
+            : "") +
+        "</div>"
+      );
+    }
     if (tag === "img") {
       const a = assets.find((a) => a.id === b.image);
       return a

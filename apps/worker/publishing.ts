@@ -1,3 +1,5 @@
+import { checkLinks, designFor, getRecords } from "./design";
+import { digest } from "../../packages/auth";
 import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
@@ -84,18 +86,18 @@ export async function publicRoute(c: C) {
   });
 }
 async function snapshot(c: C, s: Site) {
-  const records = (
+  const pageRows = (
     await query(
       c,
       "SELECT id,title,kind,slug,document,version,archived,updated FROM pages WHERE site=? AND archived=0 ORDER BY slug LIMIT 26",
       s.id,
     ).all<Parameters<typeof decode>[0]>()
   ).results;
-  if (!records.length || records[0].slug !== "")
+  if (!pageRows.length || pageRows[0].slug !== "")
     fail(409, "Create a home page with an empty path first.");
-  if (records.length > 25)
+  if (pageRows.length > 25)
     fail(400, "Publish up to 25 pages per site in this preview.");
-  const pages = records.map(decode);
+  const pages = pageRows.map(decode);
   const assets = (
     await query(
       c,
@@ -103,17 +105,25 @@ async function snapshot(c: C, s: Site) {
       s.id,
     ).all<Asset>()
   ).results;
+  const design = await designFor(c, s.id);
+  const blocks = pages.flatMap((p) => p.document.blocks);
+  await checkLinks(c, s.id, blocks, design.data);
+  const records = await getRecords(c, s.id, blocks);
   const media = new Set<string>();
   const base = siteURL(c, s.id),
     warnings: string[] = [],
     files = new Map<string, string>();
   let bytes = 0;
   const add = (name: string, value: string) => {
+    if (bytes + value.length > 7500000)
+      fail(400, "Generated pages exceed the 7.5 MB preview budget.");
     files.set(name, value);
     bytes += new TextEncoder().encode(value).length;
   };
   for (const p of pages) {
     for (const block of p.document.blocks) {
+      if (block.tag === "collection" && !block.binding)
+        fail(400, "Select a collection on " + p.title + " before publishing.");
       if (block.tag === "img") {
         if (!block.image || !assets.some((a) => a.id === block.image))
           fail(
@@ -137,6 +147,8 @@ async function snapshot(c: C, s: Site) {
       base,
       base + "_media/",
       assets,
+      undefined,
+      { library: design.data, records },
     );
     const pageBytes =
       new TextEncoder().encode(html).length +
@@ -170,7 +182,10 @@ async function snapshot(c: C, s: Site) {
       base,
       bytes,
       warnings,
-      versions: pages.map((p) => p.id + ":" + p.version),
+      versions: [
+        ...pages.map((p) => p.id + ":" + p.version),
+        digest(JSON.stringify([base, design.version, records])),
+      ],
       count: pages.length,
     },
   };
@@ -219,7 +234,7 @@ const expected = z.string().max(128).nullable();
 publishing.post("/publish", async (c) => {
   const s = await access(c, "publish");
   const input = z
-    .strictObject({ etag: expected, versions: z.array(z.string()).max(25) })
+    .strictObject({ etag: expected, versions: z.array(z.string()).max(26) })
     .parse(await c.req.json());
   const { media, files, report } = await snapshot(c, s);
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))

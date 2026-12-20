@@ -37,3 +37,6 @@ The production build, Worker dry run and three template size and script checks p
 
 ## Portable snapshots and cloning
 Added JSON import preview and direct cloning across authorized workspaces. Each copy starts private without grants, members or releases. The original snapshot limits still apply. Local build, strict TypeScript and all three Playwright scenarios passed. Tested a downloadable backup in Chrome, content counts, media restoration, denied guest actions, malformed collection data, duplicate paths, edited files and preservation of the original public bytes.
+
+## Designer and CMS binding
+Local strict checks, ten unit tests, Vite build and all three Playwright scenarios passed with migration 0006. Exercised saving and applying a token and style, inserting a component and undoing it, choosing fields, blocking stale publication after a record change, escaped publication, cloning the design library, cross-site denial and optimistic conflict handling. Components insert as detached copies. Global class deletion, live synchronized instances and conditional layouts remain open. Versioned design data is included in new snapshot files. Older files still import.

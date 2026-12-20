@@ -15,6 +15,7 @@ export const tags = [
   "a",
   "img",
   "rich",
+  "collection",
 ] as const;
 export const containers: readonly string[] = tags.slice(0, 7);
 const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
@@ -88,6 +89,14 @@ export const block = z.strictObject({
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
   rich: rich.optional(),
+  classes: z.array(z.uuid()).max(5).optional(),
+  binding: z
+    .strictObject({
+      collection: z.uuid(),
+      fields: z.array(z.number().int().min(0).max(19)).min(1).max(6),
+      limit: z.number().int().min(1).max(12),
+    })
+    .optional(),
   style,
   tablet: style,
   mobile: style,
@@ -101,6 +110,7 @@ export const doc = z
     blocks: z.array(block).max(150),
   })
   .refine((d) => {
+    if (d.blocks.filter((b) => b.tag === "collection").length > 4) return false;
     const parents = new Map<string, number>();
     const ids = new Set<string>();
     for (const b of d.blocks) {

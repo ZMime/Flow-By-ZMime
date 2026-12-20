@@ -433,13 +433,11 @@ test("installation, recovery and tenant boundaries", async ({
   expect(await get("sites/" + clone.id + "/members")).toEqual([]);
   await page.goto("/");
   await button("Import website");
-  await page
-    .getByLabel("Flow backup")
-    .setInputFiles({
-      name: "flow.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(saved)),
-    });
+  await page.getByLabel("Flow backup").setInputFiles({
+    name: "flow.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(saved)),
+  });
   await expect(page.getByRole("status")).toContainText("2 pages and posts");
   await fill("New website name", "Reimported");
   await button("Import as new website");
@@ -454,6 +452,79 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(200);
   expect(await (await p.get(live)).text()).toBe(html);
+  const base = "sites/" + imported.id + "/";
+  await page.locator("button.listing").first().click();
+  await button("+ New color");
+  await fill("Library name", "Iris");
+  await button("Save to library");
+  await expect(page.getByRole("button", { name: "Iris" })).toBeVisible();
+  await button("+ Save style");
+  await fill("Library name", "Cover");
+  await page.getByLabel("Background token").selectOption({ label: "Iris" });
+  await button("Save to library");
+  await expect(
+    page.getByRole("button", { name: "Cover", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await button("+ Save selection");
+  await fill("Library name", "Hero");
+  await button("Save to library");
+  await button("Insert Hero");
+  await expect(page.frameLocator("iframe").locator("h1")).toHaveCount(2);
+  await button("Undo");
+  await page.getByLabel("Element type").selectOption("collection");
+  await button("Add element");
+  await page
+    .getByRole("combobox", { name: "Collection", exact: true })
+    .selectOption({ label: "Reviews" });
+  await expect(page.frameLocator("iframe").locator("li")).toHaveText("4");
+  await button("Save draft");
+  await expect(page.getByText("v2", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "output/playwright/library.png" });
+  await button("Close designer");
+  const lib = await get(base + "design");
+  expect(lib.version).toBe(3);
+  expect((await g(pub + "design", lib)).status()).toBe(404);
+  expect((await post(base + "design", { ...lib, version: 1 })).status()).toBe(
+    409,
+  );
+  const earlier = await get(base + "report");
+  expect(
+    (await post(base + "collections/" + collection, { data: [5] })).ok(),
+  ).toBeTruthy();
+  expect(
+    (
+      await post(base + "publish", { versions: earlier.versions, etag: null })
+    ).status(),
+  ).toBe(409);
+  const latest = await get(base + "report");
+  expect(
+    (
+      await post(base + "publish", { versions: latest.versions, etag: null })
+    ).ok(),
+  ).toBeTruthy();
+  const bound = await (await p.get("/s/" + imported.id + "/")).text();
+  expect(bound).toContain("<li>5</li><li>4</li>");
+  expect(bound).toContain("#6038db");
+  const originalHome = (await get(base + "pages"))[0];
+  const loaded = await get(base + "pages/" + originalHome.id);
+  expect(
+    (
+      await post("sites/" + b + "/pages", {
+        kind: "page",
+        slug: "foreign",
+        title: "Foreign",
+        document: loaded.document,
+      })
+    ).status(),
+  ).toBe(400);
+  const linkedCopy = await (
+    await post(base + "clone", { workspace, name: "Design copy" })
+  ).json();
+  expect((await get("sites/" + linkedCopy.id + "/design")).data).toEqual(
+    lib.data,
+  );
+  expect((await get("sites/" + linkedCopy.id + "/report")).count).toBe(2);
+  await page.goto("/");
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

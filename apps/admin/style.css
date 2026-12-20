@@ -604,3 +604,12 @@ input[type="checkbox"] {
   display: inline-block;
   margin: 0 8px;
 }
+.desk .spread .row {
+  flex-wrap: wrap;
+}
+.desk .spread .row button {
+  font-size: 14px;
+}
+.dialog input[type="color"] {
+  height: 52px;
+}

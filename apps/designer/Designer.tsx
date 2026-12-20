@@ -1,3 +1,11 @@
+import { LibraryPanel, Binding } from "./Library";
+import {
+  initial,
+  instantiate,
+  type Design,
+  type Collection,
+  type RecordsByCollection,
+} from "../../packages/engine/design";
 import { useEffect, useState, useRef } from "react";
 import { useStore } from "zustand";
 import {
@@ -225,6 +233,9 @@ export default function Designer({
   page: Page;
   close: () => void;
 }) {
+  const [design, setDesign] = useState<Design>(initial),
+    [collections, setCollections] = useState<Collection[]>([]),
+    [records, setRecords] = useState<RecordsByCollection>({});
   const [store] = useState(() => history(page));
   const state = useStore(store),
     d = state.present,
@@ -256,7 +267,15 @@ export default function Designer({
   );
   const refresh = async () => A(await api(base + "media"));
   useEffect(() => {
-    void run(refresh);
+    void run(async () => {
+      const [lib, options] = await Promise.all([
+        api<Design>(base + "design"),
+        api<Collection[]>(base + "collections"),
+        refresh(),
+      ]);
+      setDesign(lib);
+      setCollections(options);
+    });
   }, []);
   useEffect(() => {
     const protect = (e: BeforeUnloadEvent) => {
@@ -265,6 +284,26 @@ export default function Designer({
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty]);
+  const sources = Array.from(
+    new Set(blocks.flatMap((b) => (b.binding ? [b.binding.collection] : []))),
+  ).join(",");
+  useEffect(() => {
+    let active = true;
+    for (const id of sources.split(",").filter(Boolean)) {
+      if (!records[id])
+        void api<RecordsByCollection[string]>(base + "collections/" + id)
+          .then((items) => {
+            if (active) setRecords((prev) => ({ ...prev, [id]: items }));
+          })
+          .catch(() => {
+            if (active)
+              W("Collection could not load. Reopen the draft to retry.");
+          });
+    }
+    return () => {
+      active = false;
+    };
+  }, [sources, base]);
   function edit(fn: (v: Draft) => void) {
     if (!editable) return;
     try {
@@ -346,6 +385,7 @@ export default function Designer({
     location.origin + "/api/v1/" + base + "media/",
     assets,
     view ? undefined : selected,
+    { library: design.data, records },
   );
   return (
     <div className="designer">
@@ -444,7 +484,8 @@ export default function Designer({
                 onClick={() => {
                   const el = element(
                     tag,
-                    containers.includes(tag) || ["img", "rich"].includes(tag)
+                    containers.includes(tag) ||
+                      ["img", "rich", "collection"].includes(tag)
                       ? ""
                       : "New text",
                     {},
@@ -488,6 +529,24 @@ export default function Designer({
               Drag siblings to reorder. Add inside a selected section or choose
               a parent in Settings.
             </p>
+            <LibraryPanel
+              base={base}
+              design={design}
+              set={setDesign}
+              block={b}
+              blocks={blocks}
+              patch={update}
+              insert={(items) => {
+                const copies = instantiate(
+                  items,
+                  b && containers.includes(b.tag) ? b.id : (b?.parent ?? null),
+                );
+                edit((v) => {
+                  v.document.blocks.push(...copies);
+                });
+                S(copies[0].id);
+              }}
+            />
           </aside>
         )}
         <div className="canvas">
@@ -553,7 +612,9 @@ export default function Designer({
                     </button>
                   </div>
                 </div>
-                {b.tag === "rich" ? (
+                {b.tag === "collection" ? (
+                  <Binding block={b} options={collections} patch={update} />
+                ) : b.tag === "rich" ? (
                   <Rich key={b.id + ":" + version} block={b} update={update} />
                 ) : (
                   <label>

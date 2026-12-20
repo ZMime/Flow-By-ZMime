@@ -1,3 +1,4 @@
+import { checkLinks } from "./design";
 import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
@@ -26,6 +27,7 @@ export function insertPage(
   );
 }
 export async function checkAssets(c: C, site: string, d: Doc) {
+  await checkLinks(c, site, d.blocks);
   const ids = [...new Set(d.blocks.flatMap((b) => (b.image ? [b.image] : [])))];
   if (ids.length > 30) fail(400, "Use up to 30 different images per page.");
   if (
@@ -344,10 +346,10 @@ export function parseItem(schema: z.infer<typeof fields>, values: unknown) {
     if (!f.required && value === null) return null;
     return {
       text: z.string().trim().min(1).max(3000),
-      email: z.email(),
+      email: z.email().max(254),
       number: z.number(),
       boolean: z.boolean(),
-      url: z.url({ protocol: /^https$/ }),
+      url: z.url({ protocol: /^https$/ }).max(3000),
     }[f.type].parse(value);
   });
 }

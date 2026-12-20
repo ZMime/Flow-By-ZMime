@@ -131,3 +131,25 @@
     display: block;
   }
 }
+.library h3 {
+  margin: 18px 6px 6px;
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 650;
+}
+.library button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.library i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.library .row {
+  justify-content: space-between;
+}
+.library p {
+  font-size: 12px;
+}

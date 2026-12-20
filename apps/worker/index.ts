@@ -1,3 +1,4 @@
+import { designs } from "./design";
 import { backups, importSite } from "./backups";
 import { connections, mcp, discovery } from "./mcp";
 import { publishing, publicRoute } from "./publishing";
@@ -475,6 +476,7 @@ app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   return mcp(c);
 });
 api.route("/sites/:id", connections);
+api.route("/sites/:id", designs);
 api.route("/sites/:id", backups);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);

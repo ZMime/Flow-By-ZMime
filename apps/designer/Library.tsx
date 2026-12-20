@@ -1,0 +1,319 @@
+import { useState } from "react";
+import { Modal, api, useTask, Submit } from "../admin/ui";
+import type { Block } from "../../packages/engine";
+import {
+  componentTree,
+  type Library,
+  type Design,
+  type Collection,
+} from "../../packages/engine/design";
+
+export function Binding({
+  block,
+  options,
+  patch,
+}: {
+  block: Block;
+  options: Collection[];
+  patch: (b: Partial<Block>) => void;
+}) {
+  const value = block.binding;
+  const source = options.find((c) => c.id === value?.collection);
+  return (
+    <>
+      <label>
+        Collection
+        <select
+          value={value?.collection ?? ""}
+          onChange={(e) =>
+            patch({
+              binding: e.target.value
+                ? { collection: e.target.value, fields: [0], limit: 5 }
+                : undefined,
+            })
+          }
+        >
+          <option value="">Select collection</option>
+          {options.map((c) => (
+            <option value={c.id} key={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!options.length && (
+        <p>Create a collection in the website dashboard first.</p>
+      )}
+      {value && source && (
+        <>
+          <fieldset>
+            <legend>Public fields</legend>
+            {source.fields.map((field, n) => {
+              const checked = value.fields.includes(n);
+              return (
+                <label key={n}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={
+                      checked
+                        ? value.fields.length === 1
+                        : value.fields.length >= 6
+                    }
+                    onChange={() =>
+                      patch({
+                        binding: {
+                          ...value,
+                          fields: checked
+                            ? value.fields.filter((i) => i !== n)
+                            : [...value.fields, n],
+                        },
+                      })
+                    }
+                  />
+                  {field.label}
+                </label>
+              );
+            })}
+          </fieldset>
+          <label>
+            Latest entries
+            <select
+              value={value.limit}
+              onChange={(e) =>
+                patch({ binding: { ...value, limit: Number(e.target.value) } })
+              }
+            >
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={i}>{i + 1}</option>
+              ))}
+            </select>
+          </label>
+          <p>
+            Only selected fields will appear on the published website. Check
+            that they are safe to share.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+type Props = {
+  base: string;
+  design: Design;
+  set: (d: Design) => void;
+  block?: Block;
+  blocks: Block[];
+  insert: (blocks: Block[]) => void;
+  patch: (b: Partial<Block>) => void;
+};
+export function LibraryPanel({
+  base,
+  design,
+  set,
+  block,
+  blocks,
+  insert,
+  patch,
+}: Props) {
+  const { run, busy, error } = useTask();
+  const [dialog, show] = useState<
+    "Color token" | "Shared style" | "Component"
+  >();
+  const [id, select] = useState("");
+  const lib = design.data;
+  const token = lib.tokens.find((t) => t.id === id),
+    style = lib.classes.find((s) => s.id === id);
+  function open(key: typeof dialog, current = "") {
+    select(current);
+    show(key);
+  }
+  async function save(data: Library) {
+    const result = await api<Design>(base + "design", {
+      version: design.version,
+      data,
+    });
+    set(result);
+    show(undefined);
+  }
+  return (
+    <details className="library" open>
+      <summary>Site library</summary>
+      <p>
+        Changes to the library are saved separately. Publish to update the live
+        website.
+      </p>
+      <h3>Colors</h3>
+      {lib.tokens.map((t) => (
+        <button key={t.id} onClick={() => open("Color token", t.id)}>
+          <i style={{ background: t.color }} />
+          {t.name}
+        </button>
+      ))}
+      <button onClick={() => open("Color token")}>+ New color</button>
+      <h3>Shared styles</h3>
+      {lib.classes.map((t) => {
+        const applied = block?.classes?.includes(t.id);
+        return (
+          <div className="row" key={t.id}>
+            <button
+              aria-pressed={!!applied}
+              disabled={!block}
+              onClick={() =>
+                patch({
+                  classes: applied
+                    ? block?.classes?.filter((v) => v !== t.id)
+                    : [...(block?.classes ?? []), t.id],
+                })
+              }
+            >
+              {t.name}
+            </button>
+            <button onClick={() => open("Shared style", t.id)}>Edit</button>
+          </div>
+        );
+      })}
+      {block && (
+        <>
+          <button onClick={() => open("Shared style")}>+ Save style</button>
+          {!!block.classes?.length && (
+            <button
+              onClick={() => patch({ style: {}, tablet: {}, mobile: {} })}
+            >
+              Clear local overrides
+            </button>
+          )}
+        </>
+      )}
+      <h3>Components</h3>
+      {lib.components.map((t) => (
+        <button key={t.id} onClick={() => insert(t.blocks)}>
+          Insert {t.name}
+        </button>
+      ))}
+      {block && (
+        <button onClick={() => open("Component")}>+ Save selection</button>
+      )}
+      {dialog && (
+        <Modal title={dialog} close={() => show(undefined)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              const name = String(f.get("name")).trim(),
+                key = id || crypto.randomUUID();
+              void run(async () => {
+                if (dialog === "Color token") {
+                  const value = {
+                    id: key,
+                    name,
+                    color: String(f.get("color")),
+                  };
+                  await save({
+                    ...lib,
+                    tokens: token
+                      ? lib.tokens.map((t) => (t.id === id ? value : t))
+                      : [...lib.tokens, value],
+                  });
+                } else if (dialog === "Shared style") {
+                  const source = style && !f.has("capture") ? style : block;
+                  if (!source) return;
+                  const value = {
+                    id: key,
+                    name,
+                    style: source.style,
+                    tablet: source.tablet,
+                    mobile: source.mobile,
+                    colorToken: String(f.get("colorToken")) || undefined,
+                    backgroundToken:
+                      String(f.get("backgroundToken")) || undefined,
+                  };
+                  await save({
+                    ...lib,
+                    classes: style
+                      ? lib.classes.map((t) => (t.id === id ? value : t))
+                      : [...lib.classes, value],
+                  });
+                  if (!style && block)
+                    patch({
+                      classes: [...(block.classes ?? []), key],
+                      style: {},
+                      tablet: {},
+                      mobile: {},
+                    });
+                } else if (block) {
+                  await save({
+                    ...lib,
+                    components: [
+                      ...lib.components,
+                      { id: key, name, blocks: componentTree(blocks, block) },
+                    ],
+                  });
+                }
+              });
+            }}
+          >
+            <label>
+              Library name
+              <input
+                required
+                maxLength={80}
+                name="name"
+                defaultValue={token?.name ?? style?.name}
+              />
+            </label>
+            {dialog === "Color token" && (
+              <label>
+                Color value
+                <input
+                  type="color"
+                  name="color"
+                  defaultValue={token?.color ?? "#6038db"}
+                />
+              </label>
+            )}
+            {dialog === "Component" && (
+              <p>
+                Save this element and its children. Inserted copies can be
+                edited independently.
+              </p>
+            )}
+            {dialog === "Shared style" && (
+              <>
+                <p>
+                  {style
+                    ? "Edits affect all elements using this style."
+                    : "Convert the selection’s local styles into a shared style. Later local edits override it."}
+                </p>
+                {style && block && (
+                  <label>
+                    <input type="checkbox" name="capture" />
+                    Replace style with selected element’s local settings
+                  </label>
+                )}
+                {(["colorToken", "backgroundToken"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "colorToken"
+                      ? "Text color token"
+                      : "Background token"}
+                    <select name={k} defaultValue={style?.[k] ?? ""}>
+                      <option value="">Use style color</option>
+                      {lib.tokens.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </>
+            )}
+            {error}
+            <Submit busy={busy}>Save to library</Submit>
+          </form>
+        </Modal>
+      )}
+    </details>
+  );
+}
