@@ -7,3 +7,5 @@ Added structured editing, page versions, posts, media, collections, immutable pu
 Added website import and cloning, a versioned design library, collection bindings, inline editing, page duplication, article metadata, redirects, RSS, private staging, scheduled activation, revision comparison, static ZIP export and contact forms with a manager inbox. Apply additive migrations 0006 through 0009 when upgrading from the earlier preview. Review the new Cron Trigger before deploying.
 
 The designer now loads Tiptap on demand. Eight additional MCP tools cover draft review and style editing. Existing text grants do not grant design access.
+
+Added CSS motion timelines and disclosures, optional first-party analytics, an independently signed Git updater and seven new MCP tools. Migration 0010 is required for the new grant model. No deployment privileges are added to the Worker. Automatic source updates and analytics both require operator setup.

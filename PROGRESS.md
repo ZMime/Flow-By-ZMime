@@ -1,12 +1,9 @@
 # Development record
 
 ## Current preview
-The repository includes migrations through 0009. This is an incremental preview, with local test evidence below. Cloudflare deployment and live checks remain with the owner. The [feature inventory](docs/INVENTORY.md) tracks remaining requirements. Earlier entries record the state at each milestone.
+Migrations now reach 0010. New capabilities include CSS timelines and native disclosures, opt-in site and workspace reports, a signed Git source updater and twenty MCP tools. Local checks covered both the default Worker and an isolated Worker with analytics enabled. The owner retains Cloudflare deployment and testing.
 
-The current pass adds portable site copies, a shared design library, collection bindings, inline editing, blog and SEO improvements, staged and scheduled releases, ZIP export, native forms and scoped MCP styling. The local production build and Worker dry run passed. The production dependency audit reported no known advisories. All 16 unit tests, three Playwright scenarios, three template checks and nine Lighthouse runs completed. The configured median assertions passed for each starter. See [performance results](PERFORMANCE_BUDGETS.md) for variability.
-
-Remaining work includes advanced interactions and reusable live component instances, analytics, automated update verification and recovery, broader MCP workflows, managed provider setup, remote provisioning and isolation checks, real domain trials, field measurements and independent security review.
-
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes multi-step animation sequences, live component instances, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
@@ -75,3 +72,6 @@ Implemented an external Git installer, release packaging and an opt-in scheduled
 
 ## MCP workflow grants
 Migration 0010 adds separate author and analytics grants with per-connection draft request deduplication. Tested scope separation, cross-site rejection, simultaneous create retries, request conflicts, preview, post path, SEO version conflict, release validation without publication, aggregate-only reports and revocation. Local TypeScript, build and four Playwright scenarios passed. Hosted clients and the rest of the target tool inventory are outstanding.
+
+## Verification after the workflow changes
+Strict checking, 18 Vitest unit tests, three update-manager tests, four Playwright scenarios, three starter checks, the production build, the Worker dry run and the production dependency audit passed locally. The default setup race also verifies that analytics is unavailable without the optional binding. Both nine-run Lighthouse measurements missed the Studio zero blocking time threshold while all three performance scores were 100. See [the lab log](PERFORMANCE_BUDGETS.md). CI and installer action references are pinned. The scheduled update workflow is distributed as an opt-in template only.

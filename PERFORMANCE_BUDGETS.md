@@ -24,3 +24,20 @@ The same Lighthouse CI settings and Chrome version passed all configured asserti
 |Studio|100|601 ms|601 ms|0|0 ms|
 
 One Blank run measured 41 ms blocking time and one Studio run measured 11 ms. All other runs measured zero. The median passed the unchanged budget. These lab results remain variable and provide no deployed edge or field measurements.
+
+## Measurement on 650cb0b
+
+Two rounds with unchanged CI assertions and identical files scored 100 on each starter. Each round measured three simulated mobile loads per page. Neither round passed the zero median blocking time requirement on Studio. Blank and Journal passed on median. Each row gives independent metric medians. These runs used local static HTML with no interactions or scripts, no Worker and no live network.
+
+|Starter|Round|Performance|FCP|LCP|CLS|TBT|
+|---|---|---:|---:|---:|---:|---:|
+|Blank|1|100|607 ms|607 ms|0|0 ms|
+|Journal|1|100|602 ms|602 ms|0|0 ms|
+|Studio|1|100|601 ms|601 ms|0|2.5 ms|
+|Blank|2|100|602 ms|602 ms|0|0 ms|
+|Journal|2|100|609 ms|609 ms|0|0 ms|
+|Studio|2|100|603 ms|603 ms|0|13.5 ms|
+
+Studio was 1,859 bytes. Its blocking times were 54, 2.5 and 0 ms in the first round and 35, 13.5 and 0 ms in the second. Most long tasks were unattributed. A local score does not establish deployed performance.
+
+An exploratory change using the default sans-serif family on new Studio pages measured a 36 ms median. The change was discarded. The underlying cause is still unresolved. Keep the assertion and repeat on controlled hardware.
