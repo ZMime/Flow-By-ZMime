@@ -10,3 +10,5 @@ For a fresh remote trial, first select an authorized isolated account and approv
 - pnpm performance uses the shared compiler to generate three test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
 Local browser coverage includes controlled imports, cloned libraries, stale design and collection conflicts, article markup, redirect behavior, ZIP extraction, staging, scheduling and cancellation. Use the test-only local Wrangler trigger for schedules. Contact form tests run with JavaScript disabled on the public website and check consent, spam, email validation, stale release rejection, role isolation, CSV escaping, manual deletion, rollback and throttling.
+
+The SDK and signed local requests exercise MCP draft summaries, posts, metadata, site SEO, internal links and revision history. Style tests check the separate grant and scope, preview, stale version, validated patches, mobile overrides, revocation and live output isolation.

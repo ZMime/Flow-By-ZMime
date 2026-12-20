@@ -782,7 +782,7 @@ Never hardcode the following in deployments.
 **Workspace and websites**
 
 - [ ] list_workspaces
-- [ ] list_sites
+- [x] list_sites
 - [ ] get_site
 - [ ] create_site
 - [ ] clone_site
@@ -792,24 +792,24 @@ Never hardcode the following in deployments.
 **Pages**
 
 - [x] list_pages
-- [ ] get_page
+- [x] get_page
 - [ ] create_page
 - [ ] update_page
 - [ ] duplicate_page
 - [ ] archive_page
-- [ ] get_page_history
+- [x] get_page_history
 - [ ] restore_page_version
 
 **Visual design**
 
-- [ ] get_document
+- [x] get_document
 - [ ] create_element
-- [ ] update_element
+- [x] update_element
 - [ ] move_element
 - [ ] duplicate_element
 - [ ] remove_element
-- [ ] update_styles
-- [ ] update_responsive_styles
+- [x] update_styles
+- [x] update_responsive_styles
 - [ ] create_component
 - [ ] update_component
 - [ ] insert_component
@@ -828,7 +828,7 @@ Never hardcode the following in deployments.
 
 **Blog**
 
-- [ ] list_posts
+- [x] list_posts
 - [ ] create_post
 - [ ] update_post
 - [ ] schedule_post
@@ -837,11 +837,11 @@ Never hardcode the following in deployments.
 
 **SEO**
 
-- [ ] audit_site_seo
-- [ ] audit_page_seo
-- [ ] get_seo_metadata
+- [x] audit_site_seo
+- [x] audit_page_seo
+- [x] get_seo_metadata
 - [ ] update_seo_metadata
-- [ ] inspect_internal_links
+- [x] inspect_internal_links
 - [ ] suggest_redirects
 - [ ] create_redirect
 - [ ] validate_structured_data
@@ -885,14 +885,14 @@ Never hardcode the following in deployments.
 ### MCP safety
 
 - [ ] Strict input validation.
-- [ ] Output size limits.
+- [x] Output size limits.
 - [ ] Pagination.
 - [ ] Rate limiting.
 - [ ] Idempotency.
-- [ ] Optimistic concurrency.
-- [ ] Site-specific authorization.
-- [ ] Change previews.
-- [ ] Dry-run operations.
+- [x] Optimistic concurrency.
+- [x] Site-specific authorization.
+- [x] Change previews.
+- [x] Dry-run operations.
 - [ ] Explicit publishing approval where required.
 - [ ] Destructive action approval.
 - [ ] Audit trails.

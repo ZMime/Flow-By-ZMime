@@ -331,6 +331,35 @@ test("installation, recovery and tenant boundaries", async ({
     arguments: { site: a, page: home.id },
   });
   expect(JSON.stringify(documentResult.content)).toContain("Changed");
+  const draftRequest = { site: a, page: home.id };
+  for (const name of [
+    "get_page",
+    "get_seo_metadata",
+    "get_page_history",
+    "audit_page_seo",
+  ]) {
+    const result = await client.callTool({ name, arguments: draftRequest });
+    expect(result.isError, name).toBeFalsy();
+    expect(
+      (await client.callTool({ name, arguments: { ...draftRequest, site: b } }))
+        .isError,
+      name,
+    ).toBe(true);
+  }
+  for (const name of [
+    "list_posts",
+    "inspect_internal_links",
+    "audit_site_seo",
+  ]) {
+    const result = await client.callTool({ name, arguments: { site: a } });
+    expect(result.isError, name).toBeFalsy();
+    if (name === "list_posts")
+      expect(JSON.stringify(result.content)).toContain("blog/news");
+    expect(
+      (await client.callTool({ name, arguments: { site: b } })).isError,
+      name,
+    ).toBe(true);
+  }
   await client.close();
 
   const list = await (await rpc(reader, "list_pages", { site: a })).json();
@@ -362,10 +391,81 @@ test("installation, recovery and tenant boundaries", async ({
     ).result.content[0].text,
   ).toContain('"version":6');
   expect((await get(pageURL)).document.blocks[2].text).toBe("Assisted edit");
+  const designToken = await jwt("flow:read flow:design");
+  const styling = {
+    site: a,
+    page: home.id,
+    element: document.blocks[2].id,
+    version: 6,
+    patch: { fontSize: 22 },
+  };
+  const call = async (token: string, name: string, args: object) =>
+    (await (await rpc(token, name, args)).json()).result;
+  expect((await call(designToken, "update_styles", styling)).isError).toBe(
+    true,
+  );
   expect(
     (await post(pub + "connections/revoke", { id: grant.id })).ok(),
   ).toBeTruthy();
   expect((await rpc(writer, "list_sites", {})).status()).toBe(403);
+  const designGrant = await (
+    await post(pub + "connections", {
+      subject: "agent",
+      client: "test",
+      permission: "design",
+    })
+  ).json();
+  expect((await get(pub + "connections")).list[0].permission).toBe("design");
+  expect((await call(writer, "update_styles", styling)).isError).toBe(true);
+  expect(
+    (
+      await call(writer, "update_element", {
+        ...edit,
+        version: 6,
+        dryRun: false,
+      })
+    ).isError,
+  ).toBe(true);
+  expect(
+    (
+      await call(designToken, "update_styles", {
+        ...styling,
+        patch: { backgroundImage: "url(x)" },
+      })
+    ).isError,
+  ).toBe(true);
+  expect(
+    (await call(designToken, "update_styles", { ...styling, site: b })).isError,
+  ).toBe(true);
+  expect(
+    (await call(designToken, "update_styles", styling)).content[0].text,
+  ).toContain("previous");
+  expect((await get(pageURL)).version).toBe(6);
+  const applyStyle = { ...styling, dryRun: false };
+  expect(
+    (await call(designToken, "update_styles", applyStyle)).isError,
+  ).toBeFalsy();
+  expect((await call(designToken, "update_styles", applyStyle)).isError).toBe(
+    true,
+  );
+  expect(
+    (
+      await call(designToken, "update_responsive_styles", {
+        ...applyStyle,
+        version: 7,
+        breakpoint: "mobile",
+        patch: { fontSize: 16 },
+      })
+    ).isError,
+  ).toBeFalsy();
+  const styled = (await get(pageURL)).document.blocks[2];
+  expect(styled.style.fontSize).toBe(22);
+  expect(styled.mobile.fontSize).toBe(16);
+  expect(await (await p.get(live)).text()).toBe(html);
+  expect(
+    (await post(pub + "connections/revoke", { id: designGrant.id })).ok(),
+  ).toBe(true);
+  expect((await rpc(designToken, "list_sites", {})).status()).toBe(403);
   const png =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
   expect(

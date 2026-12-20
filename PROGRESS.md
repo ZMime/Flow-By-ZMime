@@ -1,5 +1,13 @@
 # Development record
 
+## Current preview
+The repository includes migrations through 0009. This is an incremental preview, with local test evidence below. Cloudflare deployment and live checks remain with the owner. The [feature inventory](docs/INVENTORY.md) tracks remaining requirements. Earlier entries record the state at each milestone.
+
+The current pass adds portable site copies, a shared design library, collection bindings, inline editing, blog and SEO improvements, staged and scheduled releases, ZIP export, native forms and scoped MCP styling. The local production build and Worker dry run passed. The production dependency audit reported no known advisories. All 16 unit tests, three Playwright scenarios, three template checks and nine Lighthouse runs completed. The configured median assertions passed for each starter. See [performance results](PERFORMANCE_BUDGETS.md) for variability.
+
+Remaining work includes advanced interactions and reusable live component instances, analytics, automated update verification and recovery, broader MCP workflows, managed provider setup, remote provisioning and isolation checks, real domain trials, field measurements and independent security review.
+
+
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
 
@@ -52,3 +60,6 @@ Local checks, all sixteen unit tests, the production build and three browser sce
 
 ## Designer loading
 The initial designer JavaScript chunk went from 501.8 KB to 87.63 KB minified in the local Vite build. The 414.16 KB rich-text editor chunk loads on first use. The admin entry is separate. Strict checks, sixteen unit tests and all three local browser scenarios passed including Tiptap editing and publication.
+
+## MCP draft tools
+Added eight tools and migration 0009. Design access is independent of text access. Tested browser-driven setup and real SDK calls against the local Worker with generated keys. Verified active site grants, draft discovery, history, metadata and link checks, style previews, base and mobile changes, stale writes, invalid style rejection, cross-site denial, unchanged published bytes and revocation. External OAuth and full client trials remain pending.

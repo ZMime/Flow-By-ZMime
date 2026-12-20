@@ -12,3 +12,15 @@ Lighthouse CI 0.18.0 with Lighthouse 13.9.0, HeadlessChrome 159, default mobile 
 |Studio|100|604 ms|604 ms|0|45 ms|
 
 **The zero blocking time budget failed.** Reproductions varied. An earlier isolated run recorded 0 ms for Blank and Studio and 3.5 ms for Journal. Switching the new Journal template from Georgia to the default serif did not resolve that variance. The test pages have no scripts. Lighthouse reported unattributed long tasks, so there is no verified cause. Keep the assertion and investigate on controlled hardware before production. No field INP or edge TTFB conclusion is possible from these runs.
+
+## Local lab run on 347dfde
+
+The same Lighthouse CI settings and Chrome version passed all configured assertions on nine static starter runs. Each row shows the median of three local runs.
+
+|Starter|Performance|FCP|LCP|CLS|TBT|
+|---|---:|---:|---:|---:|---:|
+|Blank|100|602 ms|602 ms|0|0 ms|
+|Journal|100|602 ms|602 ms|0|0 ms|
+|Studio|100|601 ms|601 ms|0|0 ms|
+
+One Blank run measured 41 ms blocking time and one Studio run measured 11 ms. All other runs measured zero. The median passed the unchanged budget. These lab results remain variable and provide no deployed edge or field measurements.

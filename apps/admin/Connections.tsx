@@ -73,6 +73,9 @@ export function Connections({ site }: { site: string }) {
                 <select name="permission">
                   <option value="read">Read drafts</option>
                   <option value="edit">Read and edit draft text</option>
+                  <option value="design">
+                    Read drafts and edit element styles
+                  </option>
                 </select>
               </label>
               <Submit busy={busy}>Grant site access</Submit>
