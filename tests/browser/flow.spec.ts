@@ -1155,6 +1155,119 @@ test("installation, recovery and tenant boundaries", async ({
   expect((await p.get(addr + "orchard")).status()).toBe(404);
   await removeGrant(authorGrant);
   expect((await rpc(author, "create_page", proposed)).status()).toBe(403);
+  const libraryKey = await jwt("flow:read flow:library");
+  const libraryGrant = await newGrant("library");
+  const info = () => call(libraryKey, "get_design_library", { site: b });
+  expect((await call(reader, "get_design_library", { site: b })).isError).toBe(
+    true,
+  );
+  expect(
+    (await call(libraryKey, "get_design_library", { site: a })).isError,
+  ).toBe(true);
+  expect(untrusted(await info()).version).toBe(0);
+  const treeId = crypto.randomUUID(),
+    sourcePage = await get(formSite + "pages/" + created.id);
+  const capture = {
+    site: b,
+    page: created.id,
+    element: sourcePage.document.blocks[0].id,
+    component: treeId,
+    name: "Banner",
+    version: 2,
+    libraryVersion: 0,
+  };
+  expect(
+    untrusted(await call(libraryKey, "create_component", capture)).next.name,
+  ).toBe("Banner");
+  expect(
+    (await call(libraryKey, "create_component", { ...capture, dryRun: false }))
+      .isError,
+  ).toBe(true);
+  expect(untrusted(await info()).version).toBe(0);
+  const persist = { dryRun: false, confirmSharedChange: true };
+  expect(
+    untrusted(
+      await call(libraryKey, "create_component", { ...capture, ...persist }),
+    ).libraryVersion,
+  ).toBe(1);
+  expect(
+    untrusted(
+      await call(libraryKey, "get_component", { site: b, component: treeId }),
+    ).component.blocks[0].text,
+  ).toBe(proposed.title);
+  const updateLib = {
+    ...capture,
+    libraryVersion: 1,
+    name: "Heading",
+    ...persist,
+  };
+  const updates = await Promise.all([
+    call(libraryKey, "update_component", updateLib),
+    call(libraryKey, "update_component", updateLib),
+  ]);
+  expect(updates.filter((r) => r.isError)).toHaveLength(1);
+  const tokenChange = {
+    site: b,
+    libraryVersion: 2,
+    token: crypto.randomUUID(),
+    name: "Dusk",
+    color: "#332266",
+    ...persist,
+  };
+  expect(
+    (
+      await call(libraryKey, "update_design_tokens", {
+        ...tokenChange,
+        color: "red",
+      })
+    ).isError,
+  ).toBe(true);
+  expect(
+    untrusted(await call(libraryKey, "update_design_tokens", tokenChange))
+      .libraryVersion,
+  ).toBe(3);
+  const place = {
+    site: b,
+    component: treeId,
+    page: postDraft.id,
+    libraryVersion: 3,
+    version: 1,
+  };
+  expect(
+    untrusted(await call(libraryKey, "insert_component", place)).mode,
+  ).toBe("link");
+  expect(
+    (
+      await call(libraryKey, "insert_component", {
+        ...place,
+        libraryVersion: 2,
+        dryRun: false,
+      })
+    ).isError,
+  ).toBe(true);
+  expect(
+    untrusted(
+      await call(libraryKey, "insert_component", { ...place, dryRun: false }),
+    ).version,
+  ).toBe(2);
+  expect(
+    untrusted(
+      await call(libraryKey, "insert_component", {
+        ...place,
+        version: 2,
+        mode: "copy",
+        dryRun: false,
+      }),
+    ).version,
+  ).toBe(3);
+  const added = (await get(formSite + "pages/" + postDraft.id)).document.blocks;
+  expect(added.at(-2).instance.component).toBe(treeId);
+  expect(added.at(-1).text).toBe(proposed.title);
+  expect((await p.get(addr + "blog/orchard")).status()).toBe(404);
+  await removeGrant(libraryGrant);
+  expect(
+    (await rpc(libraryKey, "get_design_library", { site: b })).status(),
+  ).toBe(403);
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

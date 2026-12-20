@@ -115,12 +115,21 @@ designs.get("/design/versions/:version", async (c) => {
   return c.json({ version, data: library.parse(JSON.parse(row)) });
 });
 designs.post("/design", async (c) => {
-  const s = await access(c, "edit"),
-    user = login(c).id;
+  const s = await access(c, "edit");
+  return c.json(await saveDesign(c, s.id, await c.req.json()));
+});
+export async function saveDesign(
+  c: C,
+  site: string,
+  body: unknown,
+  preview = false,
+  source?: { page: string; version: number },
+) {
+  const user = login(c).id;
   const { version, data } = z
     .strictObject({ version: z.number().int().nonnegative(), data: library })
-    .parse(await c.req.json());
-  const current = await designFor(c, s.id);
+    .parse(body);
+  const current = await designFor(c, site);
   if (current.version !== version)
     fail(409, "The design library changed. Reload before editing.");
   if (
@@ -136,7 +145,7 @@ designs.post("/design", async (c) => {
   )
     fail(400, "Keep existing components so linked pages can still render.");
   const blocks = data.components.flatMap((item) => item.blocks);
-  await checkLinks(c, s.id, blocks, data);
+  await checkLinks(c, site, blocks, data);
   const images = [
     ...new Set(blocks.flatMap((b) => (b.image ? [b.image] : []))),
   ];
@@ -145,33 +154,49 @@ designs.post("/design", async (c) => {
     (await query(
       c,
       "SELECT count(*) n FROM assets WHERE site=? AND id IN (SELECT value FROM json_each(?))",
-      s.id,
+      site,
       JSON.stringify(images),
     ).first<number>("n")) !== images.length
   )
     fail(400, "Select images belonging to this site.");
   const text = JSON.stringify(data);
+  if (new TextEncoder().encode(text).length > 250000)
+    fail(400, "The library exceeds the 250 KB limit.");
+  if (preview) return { version, data };
+  const condition =
+    "(? IS NULL OR EXISTS(SELECT 1 FROM pages WHERE site=? AND id=? AND version=? AND archived=0))";
+  const guard = [
+    source?.page ?? null,
+    site,
+    source?.page ?? null,
+    source?.version ?? null,
+  ];
   const result = await (
     version === 0
       ? query(
           c,
-          "INSERT INTO site_design VALUES(?,1,?,?,?) ON CONFLICT(site) DO NOTHING",
-          s.id,
+          "INSERT INTO site_design SELECT ?,1,?,?,? WHERE " +
+            condition +
+            " ON CONFLICT(site) DO NOTHING",
+          site,
           text,
           user,
           Date.now(),
+          ...guard,
         )
       : query(
           c,
-          "UPDATE site_design SET data=?,version=version+1,author=?,updated=? WHERE site=? AND version=?",
+          "UPDATE site_design SET data=?,version=version+1,author=?,updated=? WHERE site=? AND version=? AND " +
+            condition,
           text,
           user,
           Date.now(),
-          s.id,
+          site,
           version,
+          ...guard,
         )
   ).run();
   if (!result.meta.changes)
-    fail(409, "Another designer saved first. Reload the library.");
-  return c.json({ version: version + 1, data });
-});
+    fail(409, "The library or source draft changed. Reload and review again.");
+  return { version: version + 1, data };
+}

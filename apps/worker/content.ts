@@ -134,11 +134,12 @@ export async function savePage(
   site: string,
   id: string,
   p: Draft & { archived: boolean; version: number },
+  libraryVersion?: number,
 ) {
   await checkAssets(c, site, p.document);
   const res = await query(
     c,
-    "UPDATE pages SET title=?,slug=?,document=?,archived=?,version=version+1,author=?,updated=? WHERE site=? AND id=? AND version=? AND kind=? AND (slug<>'' OR (?='' AND ?=0))",
+    "UPDATE pages SET title=?,slug=?,document=?,archived=?,version=version+1,author=?,updated=? WHERE site=? AND id=? AND version=? AND kind=? AND (slug<>'' OR (?='' AND ?=0)) AND (? IS NULL OR (SELECT version FROM site_design WHERE site=pages.site)=?)",
     p.title,
     p.slug,
     JSON.stringify(p.document),
@@ -151,6 +152,8 @@ export async function savePage(
     p.kind,
     p.slug,
     Number(p.archived),
+    libraryVersion ?? null,
+    libraryVersion ?? null,
   ).run();
   if (!res.meta.changes)
     fail(

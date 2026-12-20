@@ -81,3 +81,6 @@ Added up to five editable intermediate keyframes per effect. Existing single eff
 
 ## Linked site components
 Added nested linked components, text and root style overrides, detachment, editing and restoration from a library revision. The saved page contains references. Publication resolves the current library before collection, image, form and SEO checks. TypeScript, 21 Vitest cases, three installer tests, the production build and four Playwright scenarios passed. Verified stale reviews, concurrent library writes, missing references, cycle rejection, undo, history access and unchanged public bytes until publication. Property schemas, variants, slots and cross-workspace libraries remain open.
+
+## Library workflow access
+Added migration 0011 and six MCP tools under a distinct library grant. Existing permissions stay unchanged. Local strict checks, unit and installer tests, build and all browser scenarios passed. Tested explicit shared-write confirmation fields, missing scope, foreign access, competing component edits, invalid colors, linked and copied insertion, stale library versions and revocation. External provider testing remains with the operator.

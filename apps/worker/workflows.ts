@@ -1,3 +1,4 @@
+import { libraryWorkflows } from "./libraryWorkflows";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { metrics } from "./analytics";
@@ -7,19 +8,23 @@ import { name, type Site } from "../../packages/core";
 import { draft, element, doc } from "../../packages/engine";
 import { insertPage, readPage, savePage, checkAssets } from "./content";
 import { query, login, type C } from "./service";
-export type Capability = "author" | "analytics" | "read" | "edit" | "design";
-type Permit = (
+export type Capability =
+  "library" | "author" | "analytics" | "read" | "edit" | "design";
+export type Permit = (
   site: string,
   action: string,
   permission: Capability,
 ) => Promise<Site & { grant: string }>;
-type Output = (v: unknown) => { content: { type: "text"; text: string }[] };
+export type Output = (v: unknown) => {
+  content: { type: "text"; text: string }[];
+};
 export function workflows(
   c: C,
   server: McpServer,
   permit: Permit,
   output: Output,
 ) {
+  libraryWorkflows(c, server, permit, output);
   const site = z.uuid(),
     page = z.uuid(),
     days = z.number().int().min(1).max(30).default(7);

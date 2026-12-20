@@ -202,8 +202,8 @@ api.get("/state", async (c) => {
     database:
       (await query(
         c,
-        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups','site_design','release_contents','scheduled_publications','release_forms','form_submissions','mcp_design_grants','mcp_workflow_grants','mcp_draft_requests')",
-      ).first<number>("n")) === 13,
+        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups','site_design','release_contents','scheduled_publications','release_forms','form_submissions','mcp_design_grants','mcp_workflow_grants','mcp_draft_requests','mcp_library_grants')",
+      ).first<number>("n")) === 14,
     ready: z.string().min(32).max(256).safeParse(c.env.FLOW_SETUP_KEY).success,
     storage: await storage(c),
     user,

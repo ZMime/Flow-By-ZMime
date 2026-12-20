@@ -810,10 +810,10 @@ Never hardcode the following in deployments.
 - [ ] remove_element
 - [x] update_styles
 - [x] update_responsive_styles
-- [ ] create_component
-- [ ] update_component
-- [ ] insert_component
-- [ ] update_design_tokens
+- [x] create_component
+- [x] update_component
+- [x] insert_component
+- [x] update_design_tokens
 - [ ] apply_document_patch
 
 **CMS**
