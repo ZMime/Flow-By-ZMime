@@ -1045,7 +1045,7 @@ Never hardcode the following in deployments.
 - [x] Stable release channel.
 - [x] Beta release channel.
 - [x] Nightly release channel.
-- [ ] Update notifications.
+- [x] Update notifications. Owner dashboard with pinned-key verification and optional daily checks.
 - [x] Scheduled update checks.
 - [x] Manual updates.
 - [x] Automatic security updates.

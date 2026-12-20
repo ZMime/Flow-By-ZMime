@@ -1,9 +1,9 @@
 # Development record
 
 ## Current preview
-Migrations now reach 0010. New capabilities include CSS timelines and native disclosures, opt-in site and workspace reports, a signed Git source updater and twenty MCP tools. Local checks covered both the default Worker and an isolated Worker with analytics enabled. The owner retains Cloudflare deployment and testing.
+Migration 0011 adds dedicated library permissions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 26 MCP tools. The owner retains Cloudflare deployment and testing.
 
-[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes multi-step animation sequences, live component instances, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
@@ -87,3 +87,6 @@ Added migration 0011 and six MCP tools under a distinct library grant. Existing 
 
 ## Detailed traffic reports
 Site managers can filter by published path, compare short windows and download aggregate CSV reports. Verified path persistence, invalid path rejection, CSV scope and absence of private fields, leap-day rows and unavailable comparisons outside retention. Local production build, strict checking, 22 Vitest checks, three installer cases and all four Playwright scenarios passed.
+
+## Signed release notices
+The owner dashboard verifies an uploaded manifest and detached signature offline. Optional manual and daily checks use the same verifier as the Git updater. All four local Playwright scenarios passed with both a temporary pin and the default no-key setup. Verified tampering, wrong source version, non-owner denial, disabled network checks and persistence across reload. Installer tests mock release discovery and check that metadata queries skip the patch. Official keys, hosted downloads and deployed cron execution remain untested.

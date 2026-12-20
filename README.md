@@ -29,4 +29,4 @@ Licensed under [AGPL-3.0-or-later](LICENSE). Modified network deployments must o
 - Review saved drafts, stage a release privately or schedule activation. Scheduled publishing uses a five-minute Cron Trigger. Static ZIP downloads link to live forms.
 - For an existing preview, preserve all bindings and apply migrations through 0011. See the [upgrade notes](DEPLOYMENT.md).
 - Custom domains require manual operator configuration. Full design systems and managed OAuth onboarding remain on the [backlog](docs/INVENTORY.md).
-- [Signed updates](UPDATE_POLICY.md) use an independent Git checkout and pinned release key. No release keys are bundled. [Analytics](DEPLOYMENT.md#optional-analytics) requires an opt-in storage binding and a per-site switch.
+- [Signed updates](UPDATE_POLICY.md) use an independent Git checkout and pinned release key. No release keys are bundled. Owners can verify notices offline or opt in to network checks in [Worker settings](DEPLOYMENT.md). [Analytics](DEPLOYMENT.md#optional-analytics) requires an opt-in storage binding and a per-site switch.

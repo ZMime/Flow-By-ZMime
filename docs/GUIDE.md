@@ -63,3 +63,6 @@ Views count successful HTML GET requests. Reloads can count twice. Known bots, p
 Choose a path in Popular pages to inspect its source and device breakdown. Changing the date window retains that path. Choose All pages to clear it. Today and seven-day reports show the preceding period when expanded. Both windows are UTC, and today is incomplete. A zero indicates no recorded traffic, including periods when measurement was disabled.
 
 Download analytics CSV includes the selected filter, daily counts, current and available prior totals, and ranked dimensions. Each dimension is a separate breakdown of the same views. Do not sum across groups. Only site managers can export. The CSV contains no message fields.
+
+## Verify an update notice
+The installation owner can open Updates in the sidebar. With a trusted public key configured, choose the original flow.json manifest and matching flow.sig signature, then Verify release notice. The sidebar shows a verified version after a successful check. The optional GitHub check works when the operator enables it. Consult the installation owner’s [update policy](../UPDATE_POLICY.md) before installing. A verified notice alone does not change the CMS or any website.

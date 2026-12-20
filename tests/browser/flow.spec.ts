@@ -1,3 +1,4 @@
+import { sign } from "node:crypto";
 import { element } from "../../packages/engine";
 import { unzipSync, strFromU8 } from "fflate";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -1292,6 +1293,71 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await rpc(libraryKey, "get_design_library", { site: b })).status(),
   ).toBe(403);
+  const notifications = await get("updates/status");
+  expect(notifications.configured).toBe(true);
+  expect(notifications.mode).toBe("offline");
+  expect((await post("updates/check", {})).status()).toBe(409);
+  expect((await guest.request.get(path + "updates/status")).status()).toBe(404);
+  const metadata = {
+    format: 1,
+    project: "ZMime/Flow-By-ZMime",
+    from: notifications.version,
+    version: "123.0.1",
+    security: true,
+    channel: "stable",
+    target: "a".repeat(64),
+    sha256: "b".repeat(64),
+    base: "c".repeat(64),
+    bytes: 321,
+    issued: Date.now(),
+    expires: Date.now() + 86400000,
+  };
+  const data = Buffer.from(JSON.stringify(metadata));
+  const signature = sign(null, data, process.env.QA_RELEASE_KEY!);
+  const pair = {
+    data: data.toString("base64"),
+    signature: signature.toString("base64"),
+  };
+  expect((await g("updates/inspect", pair)).status()).toBe(404);
+  expect(
+    (
+      await post("updates/inspect", {
+        ...pair,
+        data: Buffer.from("tampered").toString("base64"),
+      })
+    ).status(),
+  ).toBe(400);
+  const wrong = Buffer.from(JSON.stringify({ ...metadata, from: "0.0.0" }));
+  expect(
+    (
+      await post("updates/inspect", {
+        data: wrong.toString("base64"),
+        signature: sign(null, wrong, process.env.QA_RELEASE_KEY!).toString(
+          "base64",
+        ),
+      })
+    ).status(),
+  ).toBe(400);
+  await button("Close");
+  await button("Updates");
+  await page.getByLabel("Manifest · flow.json").setInputFiles({
+    name: "flow.json",
+    mimeType: "application/json",
+    buffer: data,
+  });
+  await page.getByLabel("Signature · flow.sig").setInputFiles({
+    name: "flow.sig",
+    mimeType: "application/octet-stream",
+    buffer: signature,
+  });
+  await button("Verify release notice");
+  await expect(page.getByText("Security update · 123.0.1")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Update 123.0.1" }),
+  ).toBeVisible();
+  expect((await get("updates/status")).release.sha256).toBe(metadata.sha256);
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

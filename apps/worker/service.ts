@@ -14,6 +14,9 @@ export type Bindings = {
   FLOW_SETUP_KEY?: string;
   FLOW_ADMIN_HOST?: string;
   FLOW_DOMAINS?: string;
+  FLOW_RELEASE_PUBLIC_KEY?: string;
+  FLOW_RELEASE_CHECKS?: string;
+  FLOW_CHANNEL?: string;
 };
 export type App = {
   Bindings: Bindings;

@@ -1,4 +1,5 @@
 import { Analytics } from "./Analytics";
+import { Updates } from "./Updates";
 import Transfer from "./Transfer";
 import { Inbox } from "./Inbox";
 import { Backups } from "./Backups";
@@ -89,6 +90,7 @@ export default function Dashboard({ state, load }: Props) {
             New workspace
           </button>
         </nav>
+        {state.installationOwner && <Updates />}
         <button className="account" onClick={() => M("Account")}>
           <span>{state.user!.name[0]}</span>
           {state.user!.name}

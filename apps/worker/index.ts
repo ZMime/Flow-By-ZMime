@@ -1,5 +1,6 @@
 export { SiteInsights } from "./insights";
 import { analytics } from "./analytics";
+import { notices, dailyCheck } from "./notices";
 import { submissions } from "./forms";
 import { designs } from "./design";
 import { backups, importSite } from "./backups";
@@ -198,6 +199,13 @@ api.get("/state", async (c) => {
   const user = c.get("user");
   return c.json({
     installed: !!c.get("origin"),
+    installationOwner:
+      !!user &&
+      !!(await query(
+        c,
+        "SELECT 1 FROM installations WHERE owner=?",
+        user.id,
+      ).first()),
     host: new URL(c.req.url).host,
     database:
       (await query(
@@ -456,6 +464,7 @@ app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   await throttle(c, "mcp", 120);
   return mcp(c);
 });
+api.route("/", notices);
 api.route("/", analytics);
 api.route("/sites/:id", submissions);
 api.route("/sites/:id", connections);
@@ -469,5 +478,10 @@ import { runScheduled } from "./releases";
 import type { Bindings } from "./service";
 export default {
   fetch: app.fetch,
-  scheduled: async (_: ScheduledController, env: Bindings) => runScheduled(env),
+  scheduled: async (event: ScheduledController, env: Bindings) => {
+    await Promise.all([
+      runScheduled(env),
+      dailyCheck(env, event.scheduledTime),
+    ]);
+  },
 };

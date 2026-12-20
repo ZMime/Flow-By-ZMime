@@ -114,6 +114,12 @@ test("authenticates the manifest before fetching assets and rejects replay or ta
   );
   assert.ok(!fetched.some((p) => p.endsWith(".patch")));
   assert.deepEqual(await discover("1.0.0", publicKey, "stable", read), r);
+  fetched.length = 0;
+  assert.deepEqual(
+    await discover("1.0.0", publicKey, "stable", read, undefined, true),
+    { data: r.data, signature: r.signature },
+  );
+  assert.ok(!fetched.some((path) => path.endsWith(".patch")));
 });
 test("checks and installs only compatible releases, keeps bindings, recovers and blocks an automatic retry", () => {
   const { user, release } = fixture();

@@ -24,6 +24,9 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
   expect(results.map((r) => r.status()).sort()).toEqual([201, 409]);
   const { sites } = await (await request.get("/api/v1/state")).json();
   expect(sites).toHaveLength(1);
+  expect(
+    (await (await request.get("/api/v1/updates/status")).json()).configured,
+  ).toBe(false);
   const analytics = "/api/v1/sites/" + sites[0].id + "/analytics";
   expect(await (await request.get(analytics)).json()).toEqual({
     available: false,

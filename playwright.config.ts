@@ -4,6 +4,15 @@ import { randomUUID } from "node:crypto";
 const folder = ".wrangler/qa/" + randomUUID();
 const baseURL = "http://127.0.0.1:8974";
 process.env.QA_KEY ??= randomUUID();
+if (!process.env.QA_RELEASE_KEY) {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  process.env.QA_RELEASE_KEY = privateKey
+    .export({ format: "pem", type: "pkcs8" })
+    .toString();
+  process.env.QA_RELEASE_PIN = publicKey
+    .export({ format: "pem", type: "spki" })
+    .toString();
+}
 if (!process.env.QA_PUBLIC) {
   const { privateKey, publicKey } = generateKeyPairSync("ec", {
     namedCurve: "P-256",
