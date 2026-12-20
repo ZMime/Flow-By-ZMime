@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { can, type Site, type User } from "../../packages/core";
 import type { Context } from "hono";
 export type Bindings = {
+  INSIGHTS?: DurableObjectNamespace<import("./insights").SiteInsights>;
   DB: D1Database;
   BUCKET: R2Bucket;
   ASSETS: Fetcher;

@@ -23,7 +23,7 @@ export default defineConfig({
     channel: process.env.CI ? undefined : "chrome",
   },
   webServer: {
-    command: `pnpm local --persist-to ${folder} && pnpm exec wrangler dev --test-scheduled --local --ip 127.0.0.1 --port 8974 --persist-to ${folder} --var FLOW_MCP_ISSUER:https://issuer.example.org --var 'FLOW_MCP_JWKS:${process.env.QA_PUBLIC}' --var FLOW_SETUP_KEY:${process.env.QA_KEY}`,
+    command: `node scripts/qa-config.mjs && pnpm local --persist-to ${folder} && pnpm exec wrangler dev --config .flow-qa.json --test-scheduled --local --ip 127.0.0.1 --port 8974 --persist-to ${folder} --var FLOW_MCP_ISSUER:https://issuer.example.org --var 'FLOW_MCP_JWKS:${process.env.QA_PUBLIC}' --var FLOW_SETUP_KEY:${process.env.QA_KEY}`,
     url: baseURL,
     timeout: 60000,
   },

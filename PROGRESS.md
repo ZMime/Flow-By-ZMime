@@ -66,3 +66,6 @@ Added eight tools and migration 0009. Design access is independent of text acces
 
 ## CSS interactions
 The designer, preview and published compiler support a native disclosure and four motion triggers with adjustable timing. TypeScript, 17 unit tests, build and four Playwright scenarios passed locally, including keyboard activation, focus, reduced motion, timeline parsing and preview undo. No script is required. Cross-browser testing and multi-step sequences remain open.
+
+## Optional analytics
+Local bindings exercised SQLite Durable Object counters with simultaneous setting writes, parallel views, form submissions, privacy signals, cached traffic, cross-site and workspace denial and disabling via the dashboard. TypeScript, 18 unit tests, build and four browser scenarios passed. The default configuration keeps analytics unbound. No external analytics or hosted object was provisioned. Verify retention alarms, capacity and billing before adoption.

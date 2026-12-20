@@ -1153,17 +1153,17 @@ Never hardcode the following in deployments.
 
 ## 33. Analytics
 
-- [ ] Page views.
+- [x] Page views.
 - [ ] Visitors where measurable.
-- [ ] Popular pages.
-- [ ] Referrers.
-- [ ] Traffic sources.
-- [ ] Device categories.
-- [ ] Geographic summaries where available.
-- [ ] Form conversions.
+- [x] Popular pages.
+- [x] Referrers.
+- [x] Traffic sources.
+- [x] Device categories.
+- [x] Geographic summaries where available.
+- [x] Form conversions.
 - [ ] Website performance metrics.
-- [ ] Per-site reports.
-- [ ] Workspace reports.
+- [x] Per-site reports.
+- [x] Workspace reports.
 - [ ] Cloudflare Web Analytics.
 - [ ] Google Analytics.
 - [ ] Google Search Console.

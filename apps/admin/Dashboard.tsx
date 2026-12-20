@@ -1,3 +1,4 @@
+import { Analytics } from "./Analytics";
 import Transfer from "./Transfer";
 import { Inbox } from "./Inbox";
 import { Backups } from "./Backups";
@@ -138,6 +139,7 @@ export default function Dashboard({ state, load }: Props) {
                       site={current}
                       done={openCopy}
                     />
+                    <Analytics site={current.id} key={"stats" + current.id} />
                     <Inbox key={"inbox" + current.id} site={current.id} />
                     <Backups site={current.id} reload={load} />
                     <Connections site={current.id} />
@@ -171,6 +173,7 @@ export default function Dashboard({ state, load }: Props) {
               </h1>
               {!archive && (
                 <div className="row">
+                  {w && <Analytics workspace={w} key={w} />}
                   {!!state.workspaces.length && (
                     <Transfer
                       workspace={w}

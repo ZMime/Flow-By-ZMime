@@ -1,3 +1,4 @@
+import { measure } from "./analytics";
 import { Hono } from "hono";
 import { z } from "zod";
 import { contact, type Contact } from "../../packages/engine";
@@ -102,6 +103,7 @@ export async function receive(
     Date.now(),
     JSON.stringify(values),
   ).run();
+  measure(c, site, row.slug);
   return reply(f.success, 200);
 }
 export const submissions = new Hono<App>();

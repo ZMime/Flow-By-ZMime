@@ -22,6 +22,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
 import { decode } from "./content";
+import { measure } from "./analytics";
 import { receive } from "./forms";
 import {
   formReady,
@@ -54,6 +55,7 @@ function siteURL(c: C, id: string) {
     : new URL(c.req.url).origin + "/s/" + id + "/";
 }
 export async function publicRoute(c: C) {
+  const started = Date.now();
   const url = new URL(c.req.url);
   const mapped = Object.entries(domainMap(c)).find(
     ([key]) => key === url.host,
@@ -128,6 +130,8 @@ export async function publicRoute(c: C) {
     });
     c.executionCtx.waitUntil(cache.put(key, response.clone()).catch(() => {}));
   }
+  if (c.req.method === "GET" && !png && !xml && !txt)
+    measure(c, id, path, started);
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-cache");
   return new Response(c.req.method === "HEAD" ? null : response.body, {

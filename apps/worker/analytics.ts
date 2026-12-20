@@ -1,0 +1,84 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { classify } from "../../packages/core/analytics";
+import { access, query, login, audit, fail, type C, type App } from "./service";
+export function metrics(c: C, site: string) {
+  const store = c.env.INSIGHTS;
+  if (!store) fail(409, "The operator has not enabled analytics storage.");
+  return store.get(store.idFromName(site));
+}
+export function measure(c: C, site: string, path: string, started?: number) {
+  if (!c.env.INSIGHTS) return;
+  const group = classify(c.req.raw.headers, new URL(c.req.url).origin);
+  if (!group) return;
+  const country = String(c.req.raw.cf?.country || "");
+  c.executionCtx.waitUntil(
+    (async () => {
+      await metrics(c, site).record({
+        ...group,
+        country: /^[A-Z]{2}$/.test(country) ? country : "Unknown",
+        elapsed: started === undefined ? 0 : Math.max(0, Date.now() - started),
+        form: started === undefined,
+        path: "/" + path,
+      });
+    })().catch(() => {}),
+  );
+}
+export const analytics = new Hono<App>();
+const windowSize = z.coerce.number().int().min(1).max(30).default(7);
+analytics.get("/sites/:id/analytics", async (c) => {
+  const s = await access(c, "manage");
+  c.header("Cache-Control", "private, no-store");
+  if (!c.env.INSIGHTS) return c.json({ available: false });
+  const days = windowSize.parse(c.req.query("days"));
+  const data = await metrics(c, s.id).report(days);
+  return c.json({ available: true, ...data });
+});
+analytics.post("/sites/:id/analytics", async (c) => {
+  const s = await access(c, "manage");
+  const { enabled, version } = z
+    .strictObject({
+      enabled: z.boolean(),
+      version: z.number().int().nonnegative(),
+    })
+    .parse(await c.req.json());
+  await audit(c, "analytics.request." + enabled, s.workspace, s.id).run();
+  if (!(await metrics(c, s.id).configure(enabled, version)))
+    fail(409, "Analytics settings changed. Reopen the report.");
+  return c.json({ enabled });
+});
+analytics.get("/workspaces/:workspace/analytics", async (c) => {
+  const w = z.uuid().parse(c.req.param("workspace"));
+  const role = await query(
+    c,
+    "SELECT role FROM workspace_members WHERE workspace=? AND user=?",
+    w,
+    login(c).id,
+  ).first<string>("role");
+  if (!role || !["admin", "owner"].includes(role))
+    fail(404, "Workspace unavailable.");
+  c.header("Cache-Control", "private, no-store");
+  if (!c.env.INSIGHTS) return c.json({ available: false });
+  const days = windowSize.parse(c.req.query("days"));
+  const offset = z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .default(0)
+    .parse(c.req.query("offset"));
+  const list = (
+    await query(
+      c,
+      "SELECT id,name FROM sites WHERE workspace=? AND archived=0 ORDER BY name,id LIMIT 11 OFFSET ?",
+      w,
+      offset,
+    ).all<{ id: string; name: string }>()
+  ).results;
+  const sites = await Promise.all(
+    list.slice(0, 10).map(async (site) => {
+      const { views, forms, enabled } = await metrics(c, site.id).report(days);
+      return { ...site, views, forms, enabled };
+    }),
+  );
+  return c.json({ available: true, days, sites, more: list.length > 10 });
+});

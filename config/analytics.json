@@ -1,0 +1,4 @@
+{
+  "durable_objects": { "bindings": [{ "name": "INSIGHTS", "class_name": "SiteInsights" }] },
+  "migrations": [{ "tag": "flow-insights-v1", "new_sqlite_classes": ["SiteInsights"] }]
+}

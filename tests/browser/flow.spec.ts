@@ -811,7 +811,23 @@ test("installation, recovery and tenant boundaries", async ({
   const liveForm = await post(formSite + "publish", { versions, etag: null });
   expect(liveForm.status()).toBe(201);
   const releaseID = (await liveForm.json()).id;
-  const visitor = await browser.newPage({ javaScriptEnabled: false });
+  const stats = formSite + "analytics";
+  expect((await get(stats)).enabled).toBe(false);
+  expect((await guest.request.get(path + pub + "analytics")).status()).toBe(
+    404,
+  );
+  expect(
+    (await g(pub + "analytics", { version: 0, enabled: true })).status(),
+  ).toBe(404);
+  const switches = await Promise.all([
+    post(stats, { version: 0, enabled: true }),
+    post(stats, { version: 0, enabled: true }),
+  ]);
+  expect(switches.map((r) => r.status()).sort()).toEqual([200, 409]);
+  const visitor = await browser.newPage({
+    javaScriptEnabled: false,
+    userAgent: "Mozilla Desktop",
+  });
   await visitor.goto(baseURL + "/s/" + b + "/");
   const action = (await visitor.locator("form").getAttribute("action"))!;
   const form = { f0: "Lin", f1: "lin@example.com", f2: "=1+2", consent: "on" };
@@ -839,6 +855,33 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(visitor.getByText("Thank you.", { exact: false })).toBeVisible();
   await visitor.getByText("Return to page").click();
   await expect(visitor.locator("form")).toBeVisible();
+  const addr = baseURL + "/s/" + b + "/";
+  const h = {
+    "User-Agent": "iPhone Mobile",
+    Referer: "https://www.google.com/search?q=secret",
+  };
+  await Promise.all([
+    p.get(addr, { headers: h }),
+    p.get(addr, { headers: h }),
+    p.get(addr, { headers: { ...h, DNT: "1" } }),
+    p.get(addr + "missing", { headers: h }),
+    p.head(addr, { headers: h }),
+  ]);
+  await expect.poll(async () => (await get(stats)).views).toBe(4);
+  const totals = await get(stats);
+  expect(totals.forms).toBe(1);
+  expect(totals.referrers).toContainEqual({
+    label: "google.com",
+    views: 2,
+    forms: 0,
+  });
+  expect(JSON.stringify(totals)).not.toContain("secret");
+  expect((await get(pub + "analytics")).views).toBe(0);
+  const scope = "workspaces/" + workspace + "/analytics";
+  expect((await guest.request.get(path + scope)).status()).toBe(404);
+  expect(
+    (await get(scope)).sites.find((s: { id: string }) => s.id === b).views,
+  ).toBe(4);
   const inbox = formSite + "submissions";
   expect((await guest.request.get(path + pub + "submissions")).status()).toBe(
     404,
@@ -875,6 +918,16 @@ test("installation, recovery and tenant boundaries", async ({
   expect((await post(pub + entry, {})).status()).toBe(404);
   await page.goto("/");
   await page.getByText("Inbox example", { exact: true }).click();
+  await button("Analytics");
+  await expect(page.getByText("Popular pages")).toBeVisible();
+  await page.screenshot({ path: "output/playwright/analytics.png" });
+  await button("Disable analytics");
+  await expect(
+    page.getByRole("button", { name: "Enable analytics" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await p.get(addr, { headers: h });
+  expect((await get(stats)).views).toBe(4);
   await button("Submissions");
   await page.locator("summary").filter({ hasText: "Contact us" }).click();
   await expect(page.getByText(form.f1, { exact: true })).toBeVisible();

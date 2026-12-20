@@ -1,3 +1,5 @@
+export { SiteInsights } from "./insights";
+import { analytics } from "./analytics";
 import { submissions } from "./forms";
 import { designs } from "./design";
 import { backups, importSite } from "./backups";
@@ -454,6 +456,7 @@ app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   await throttle(c, "mcp", 120);
   return mcp(c);
 });
+api.route("/", analytics);
 api.route("/sites/:id", submissions);
 api.route("/sites/:id", connections);
 api.route("/sites/:id", designs);

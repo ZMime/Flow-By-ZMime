@@ -648,3 +648,46 @@ input[type="checkbox"] {
   margin-top: 4px;
   line-height: 1.5;
 }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 20px 0;
+  font-size: 12px;
+}
+.metrics div {
+  background: var(--muted);
+  padding: 12px;
+  border-radius: 10px;
+}
+.metrics strong {
+  display: block;
+  font-size: clamp(17px, 3vw, 23px);
+  margin-bottom: 6px;
+}
+.trend {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 100px;
+  margin: 12px 0;
+}
+.trend span {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  background: #8060ed;
+}
+.ranking {
+  margin-top: 20px;
+}
+.ranking .spread {
+  margin: 12px 0 2px;
+  overflow-wrap: anywhere;
+}
+.ranking meter {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: #6740e5;
+}

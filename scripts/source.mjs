@@ -4,6 +4,7 @@ import { globSync } from "node:fs";
 // Include only source paths. Never include local state, runtime secrets or provisioned configuration.
 const files = globSync([
   "landing/index.html",
+  "config/analytics.json",
   "lighthouserc.json",
   "docs/*.md",
   "apps/**/*.ts",
