@@ -26,11 +26,15 @@ export function render(
   assets: Asset[],
   selected?: string,
   context: Context = { library: initial.data, records: {} },
+  submitBase?: string,
 ) {
   const page = draft.parse(input),
     { blocks, noindex, description } = page.document;
   let css =
     "*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}h1,h2,h3{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}p{margin:.6em 0}img{height:auto;max-width:100%}a{color:inherit}";
+  if (blocks.some((b) => b.tag === "form"))
+    css +=
+      "form{max-width:36rem}form label{display:block;margin:.8rem 0}form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form input:not([type=checkbox]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
   for (const key of ["style", "tablet", "mobile"] as const) {
     const styles = blocks
       .map((b) => ({ id: b.id, style: stylesFor(b, key, context.library) }))
@@ -62,6 +66,45 @@ export function render(
   function html(b: Block): string {
     const attrs = ' id="b' + b.id + '"',
       tag = b.tag === "rich" ? "div" : b.tag;
+    if (tag === "form" && b.form) {
+      const f = b.form;
+      const fields = f.fields
+        .map(({ label, type, required }, i) => {
+          const attr = ' name="f' + i + '"' + (required ? " required" : "");
+          const control =
+            type === "textarea"
+              ? '<textarea rows="4" maxlength="2000"' + attr + "></textarea>"
+              : '<input type="' + type + '" maxlength="254"' + attr + ">";
+          return (
+            "<label>" +
+            escape(label) +
+            (required ? " *" : "") +
+            control +
+            "</label>"
+          );
+        })
+        .join("");
+      return (
+        "<form" +
+        attrs +
+        ' aria-label="' +
+        escape(f.title) +
+        '" method="post"' +
+        (submitBase ? ' action="' + escape(submitBase + b.id) + '"' : "") +
+        "><h2>" +
+        escape(f.title) +
+        "</h2>" +
+        fields +
+        '<label hidden style="display:none" aria-hidden="true">Leave blank<input name="website" autocomplete="off" tabindex="-1"></label>' +
+        '<label><input type="checkbox" name="consent" required> ' +
+        escape(f.consent) +
+        ' *</label><button type="submit"' +
+        (submitBase ? "" : " disabled") +
+        ">" +
+        escape(f.submit) +
+        "</button></form>"
+      );
+    }
     if (tag === "collection") {
       const binding = b.binding;
       const rows = binding

@@ -1,3 +1,4 @@
+import { element } from "../../packages/engine";
 import { unzipSync, strFromU8 } from "fflate";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -73,7 +74,11 @@ test("installation, recovery and tenant boundaries", async ({
   const a = (await state()).sites[0].id;
   const workspace = (await (await post("workspaces", { name: "Other" })).json())
     .id;
-  const b = (await (await post("sites", { ...site, workspace })).json()).id;
+  const b = (
+    await (
+      await post("sites", { ...site, name: "Inbox example", workspace })
+    ).json()
+  ).id;
   expect((await state()).sites).toHaveLength(2);
   const guest = await browser.newContext({ baseURL });
   const g = (url: string, data: unknown) =>
@@ -494,6 +499,15 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Insert Hero");
   await expect(page.frameLocator("iframe").locator("h1")).toHaveCount(2);
   await button("Undo");
+  await page.getByLabel("Element type").selectOption("form");
+  await button("Add element");
+  await button("Add field");
+  await expect(page.getByLabel("Label", { exact: true })).toHaveCount(4);
+  await expect(
+    page.frameLocator("iframe").getByRole("button", { name: "Send message" }),
+  ).toBeDisabled();
+  await button("Undo");
+  await button("Undo");
   await page.getByLabel("Element type").selectOption("collection");
   await button("Add element");
   await page
@@ -661,6 +675,118 @@ test("installation, recovery and tenant boundaries", async ({
     )
     .toBe("conflict");
   expect((await get(releaseApi)).active).toBe(activeID);
+  const formSite = "sites/" + b + "/",
+    formPage = formSite + "pages/" + (await get(formSite + "pages"))[0].id;
+  const original = await get(formPage);
+  const contact = element("form");
+  const writeContact = () =>
+    post(formPage, {
+      kind: original.kind,
+      slug: "",
+      title: original.title,
+      document: {
+        ...original.document,
+        blocks: [...original.document.blocks, contact],
+      },
+      version: original.version,
+      archived: false,
+    });
+  const writes = await Promise.all([writeContact(), writeContact()]);
+  expect(writes.map((r) => r.status()).sort()).toEqual([200, 409]);
+  const versions = (await get(formSite + "report")).versions;
+  const liveForm = await post(formSite + "publish", { versions, etag: null });
+  expect(liveForm.status()).toBe(201);
+  const releaseID = (await liveForm.json()).id;
+  const visitor = await browser.newPage({ javaScriptEnabled: false });
+  await visitor.goto(baseURL + "/s/" + b + "/");
+  const action = (await visitor.locator("form").getAttribute("action"))!;
+  const form = { f0: "Lin", f1: "lin@example.com", f2: "=1+2", consent: "on" };
+  const invalidCases: Record<string, string>[] = [
+    { f1: "bad" },
+    { consent: "" },
+    { f0: " " },
+    { website: "spam" },
+    { extra: "bad" },
+  ];
+  for (const invalid of invalidCases) {
+    expect(
+      (
+        await visitor.request.post(action, {
+          form: { ...form, ...invalid },
+        })
+      ).status(),
+    ).toBe(400);
+  }
+  await visitor.getByLabel("Name *").fill(form.f0);
+  await visitor.getByLabel("Email *").fill(form.f1);
+  await visitor.getByLabel("Message *").fill(form.f2);
+  await visitor.getByRole("checkbox").check();
+  await visitor.getByRole("button", { name: "Send message" }).click();
+  await expect(visitor.getByText("Thank you.", { exact: false })).toBeVisible();
+  await visitor.getByText("Return to page").click();
+  await expect(visitor.locator("form")).toBeVisible();
+  const inbox = formSite + "submissions";
+  expect((await guest.request.get(path + pub + "submissions")).status()).toBe(
+    404,
+  );
+  expect((await guest.request.get(path + inbox + "?format=csv")).status()).toBe(
+    404,
+  );
+  expect((await get(pub + "submissions")).items).toHaveLength(0);
+  const messages = (await get(inbox)).items;
+  expect(messages).toHaveLength(1);
+  expect(messages[0].fields[1]).toEqual(["Email", form.f1]);
+  expect(await (await p.get(path + inbox + "?format=csv")).text()).toContain(
+    "'=1+2",
+  );
+  const formZip = unzipSync(
+    await (
+      await p.get(path + formSite + "releases/" + releaseID + "/export")
+    ).body(),
+  );
+  expect(strFromU8(formZip["index.html"])).toContain(
+    "Open this form on the live website",
+  );
+  expect(strFromU8(formZip["index.html"])).not.toContain("<form ");
+  expect(
+    (
+      await post(formSite + "publish", {
+        versions,
+        etag: (await get(formSite + "releases")).etag,
+      })
+    ).status(),
+  ).toBe(201);
+  expect((await visitor.request.post(action, { form })).status()).toBe(409);
+  const entry = "submissions/" + messages[0].id + "/delete";
+  expect((await post(pub + entry, {})).status()).toBe(404);
+  await page.goto("/");
+  await page.getByText("Inbox example", { exact: true }).click();
+  await button("Submissions");
+  await page.locator("summary").filter({ hasText: "Contact us" }).click();
+  await expect(page.getByText(form.f1, { exact: true })).toBeVisible();
+  await page.screenshot({ path: "output/playwright/inbox.png" });
+  await button("Delete message");
+  await button("Permanently delete");
+  await expect(page.getByText("No messages on this page.")).toBeVisible();
+  expect((await post(formSite + entry, {})).status()).toBe(404);
+  expect((await get(inbox)).items).toHaveLength(0);
+  expect(
+    (
+      await post(formSite + "activate", {
+        id: releaseID,
+        etag: (await get(formSite + "releases")).etag,
+      })
+    ).ok(),
+  ).toBe(true);
+  expect((await visitor.request.post(action, { form })).status()).toBe(200);
+  let status = 400;
+  for (let attempt = 0; attempt < 14 && status === 400; attempt++)
+    status = (
+      await visitor.request.post(action, { form: { ...form, website: "bot" } })
+    ).status();
+  expect(status).toBe(429);
+  expect((await get(inbox)).items).toHaveLength(1);
+  await visitor.close();
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

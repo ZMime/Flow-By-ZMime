@@ -22,7 +22,13 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
 import { decode } from "./content";
-import { audit as inspect, type Asset, type Page } from "../../packages/engine";
+import { receive } from "./forms";
+import {
+  formReady,
+  audit as inspect,
+  type Asset,
+  type Page,
+} from "../../packages/engine";
 import { escape, render } from "../../packages/engine/render";
 import type { Site } from "../../packages/core";
 
@@ -56,11 +62,29 @@ export async function publicRoute(c: C) {
   if (!mapped && !match) return null;
   const id = mapped ?? match![1],
     path = mapped ? url.pathname.slice(1) : match![2];
-  if (!uuid.safeParse(id).success || !["GET", "HEAD"].includes(c.req.method))
+  if (
+    !uuid.safeParse(id).success ||
+    !["GET", "HEAD", "POST"].includes(c.req.method)
+  )
     return c.notFound();
   const { value } = await active(c, id);
   if (!value?.id || (!mapped && value.origin !== url.origin))
     return c.notFound();
+  if (c.req.method === "POST") {
+    const parts = path.split("/");
+    if (
+      parts.length !== 4 ||
+      parts[0] !== "_submit" ||
+      !parts.slice(1).every((id) => uuid.safeParse(id).success)
+    )
+      return c.notFound();
+    if (parts[1] !== value.id)
+      return c.text(
+        "This form has changed. Refresh the page and try again.",
+        409,
+      );
+    return receive(c, id, value.id, parts[2], parts[3]);
+  }
   const redirect = value.routes?.find((r) => r.from === path);
   if (redirect) {
     const target = new URL(url.origin);
@@ -95,7 +119,10 @@ export async function publicRoute(c: C) {
         "Cache-Control": "public, max-age=86400",
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy":
-          "sandbox; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+          obj.customMetadata?.forms === "yes"
+            ? "sandbox allow-forms; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action " +
+              new URL(obj.customMetadata.base).origin
+            : "sandbox; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         "Referrer-Policy": "no-referrer",
       },
     });
@@ -107,7 +134,7 @@ export async function publicRoute(c: C) {
     headers,
   });
 }
-async function snapshot(c: C, s: Site) {
+async function snapshot(c: C, s: Site, release: string = crypto.randomUUID()) {
   const pageRows = (
     await query(
       c,
@@ -135,6 +162,13 @@ async function snapshot(c: C, s: Site) {
   ).results;
   const design = await designFor(c, s.id);
   const blocks = pages.flatMap((p) => p.document.blocks);
+  const forms = blocks.filter((b) => b.form);
+  if (forms.length > 10) fail(400, "Use at most ten forms per site.");
+  if (forms.some((b) => !formReady(b.form!)))
+    fail(
+      400,
+      "Complete form settings and use distinct field names before publishing.",
+    );
   await checkLinks(c, s.id, blocks, design.data);
   const records = await getRecords(c, s.id, blocks);
   const media = new Set<string>();
@@ -181,6 +215,7 @@ async function snapshot(c: C, s: Site) {
       assets,
       undefined,
       { library: design.data, records },
+      base + "_submit/" + release + "/" + p.id + "/",
     );
     const pageBytes =
       new TextEncoder().encode(html).length +
@@ -288,11 +323,11 @@ publishing.post("/publish", async (c) => {
       input.due > Date.now() + 366 * 86400000)
   )
     fail(400, "Choose a future time within one year.");
-  const { media, files, report, routes, pages } = await snapshot(c, s);
+  const id = crypto.randomUUID();
+  const { media, files, report, routes, pages } = await snapshot(c, s, id);
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
     fail(409, "A draft changed. Review the current pages before publishing.");
-  const id = crypto.randomUUID(),
-    dir = prefix(s.id, id);
+  const dir = prefix(s.id, id);
   const manifest: Manifest = {
     routes,
     files: Array.from(files, ([key, value]) => ({
@@ -306,7 +341,14 @@ publishing.post("/publish", async (c) => {
       version,
     })),
   };
-  for (const [name, value] of files) await c.env.BUCKET.put(dir + name, value);
+  for (const [name, value] of files)
+    await c.env.BUCKET.put(
+      dir + name,
+      value,
+      value.includes("<form ")
+        ? { customMetadata: { forms: "yes", base: report.base } }
+        : undefined,
+    );
   for (const asset of media) {
     const src = await c.env.BUCKET.get(root(s.id) + "media/" + asset);
     if (!src)
@@ -338,6 +380,22 @@ publishing.post("/publish", async (c) => {
       s.id,
       id,
       JSON.stringify(manifest),
+    ),
+    ...pages.flatMap((p) =>
+      p.document.blocks
+        .filter((b) => b.form)
+        .map((b) =>
+          query(
+            c,
+            "INSERT INTO release_forms VALUES(?,?,?,?,?,?)",
+            s.id,
+            id,
+            p.id,
+            b.id,
+            p.slug,
+            JSON.stringify(b.form),
+          ),
+        ),
     ),
     ...(input.mode === "schedule"
       ? [

@@ -46,3 +46,6 @@ Local TypeScript, production build, thirteen unit tests and the complete three-s
 
 ## Release controls
 Added private staging, per-page revision comparison, scheduled site activation with cancellation and static ZIP export. Fresh local migrations through 0007 and both Playwright runs passed with fflate 0.8.4. Covered authorization, conflict on a changed pointer, activation via a simulated Cron Trigger, ZIP contents and cancellation. Production dependency audit passed. Actual trigger timing, plan limits and cross-region consistency need live tests.
+
+## Contact forms and submissions
+Local checks, all sixteen unit tests, the production build and three browser scenarios passed with eight migrations. Verified concurrent draft edits, designer field insertion and undo, JavaScript-disabled public submission, validation, stale releases, rollback, role and site boundaries, throttling, CSV handling and deletion. The static export points back to the live page. Messages require manual retention management. Conditional flows, Turnstile, provider notifications and webhooks are open.

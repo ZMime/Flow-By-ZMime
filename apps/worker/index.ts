@@ -1,3 +1,4 @@
+import { submissions } from "./forms";
 import { designs } from "./design";
 import { backups, importSite } from "./backups";
 import { connections, mcp, discovery } from "./mcp";
@@ -16,6 +17,7 @@ import {
   login,
   query,
   sitesFor,
+  throttle,
   type App,
   type C,
 } from "./service";
@@ -95,29 +97,6 @@ function site(c: C, w: string, id: string, s: SiteInput, user: string) {
     audit(c, "site.created", w, id, user),
     insertPage(c, id, starter(s), user),
   ];
-}
-async function throttle(c: C, bucket: string, max: number) {
-  const now = Date.now(),
-    key = digest(
-      bucket +
-        ":" +
-        (c.req.header("cf-connecting-ip") || "local") +
-        ":" +
-        Math.floor(now / 600000),
-    );
-  const count = await query(
-    c,
-    "INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count",
-    key,
-    now + 600000,
-  ).first<number>("count");
-  if (!count || count > max)
-    fail(429, "Too many attempts. Wait ten minutes and try again.");
-  if (count === 1)
-    await c.env.DB.batch([
-      query(c, "DELETE FROM attempts WHERE until<?", now),
-      query(c, "DELETE FROM sessions WHERE expires<?", now),
-    ]);
 }
 async function storage(c: C) {
   try {
@@ -221,8 +200,8 @@ api.get("/state", async (c) => {
     database:
       (await query(
         c,
-        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups')",
-      ).first<number>("n")) === 5,
+        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups','site_design','release_contents','scheduled_publications','release_forms','form_submissions')",
+      ).first<number>("n")) === 10,
     ready: z.string().min(32).max(256).safeParse(c.env.FLOW_SETUP_KEY).success,
     storage: await storage(c),
     user,
@@ -475,6 +454,7 @@ app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   await throttle(c, "mcp", 120);
   return mcp(c);
 });
+api.route("/sites/:id", submissions);
 api.route("/sites/:id", connections);
 api.route("/sites/:id", designs);
 api.route("/sites/:id", backups);

@@ -234,7 +234,7 @@ Never hardcode the following in deployments.
 - [ ] redirects
 - [ ] forms
 - [ ] form_fields
-- [ ] form_submissions
+- [x] form_submissions
 - [ ] locales
 - [ ] translations
 - [ ] publishing_jobs
@@ -944,22 +944,22 @@ Never hardcode the following in deployments.
 
 ## 23. Forms
 
-- [ ] Contact forms.
+- [x] Contact forms.
 - [ ] Lead generation forms.
 - [ ] Newsletter forms.
-- [ ] Custom fields.
-- [ ] Required field validation.
+- [x] Custom fields.
+- [x] Required field validation.
 - [ ] Conditional logic.
-- [ ] Success messages.
+- [x] Success messages.
 - [ ] Redirects after submission.
-- [ ] Form submission storage.
-- [ ] CSV export.
+- [x] Form submission storage.
+- [x] CSV export.
 - [ ] Webhooks.
 - [ ] Email notifications through optional providers.
 - [ ] Turnstile.
-- [ ] Rate limiting.
+- [x] Rate limiting.
 - [ ] Spam protection.
-- [ ] Consent checkboxes.
+- [x] Consent checkboxes.
 - [ ] Data retention policies.
 
 ## 24. Media management

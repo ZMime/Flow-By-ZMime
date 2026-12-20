@@ -1,0 +1,195 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { contact, type Contact } from "../../packages/engine";
+import { escape } from "../../packages/engine/render";
+import {
+  access,
+  query,
+  throttle,
+  audit,
+  fail,
+  type App,
+  type C,
+} from "./service";
+
+export function validateForm(f: Contact, data: URLSearchParams) {
+  const names = ["website", "consent", ...f.fields.map((_, i) => "f" + i)];
+  if (
+    data.get("website") ||
+    data.get("consent") !== "on" ||
+    Array.from(data.keys()).some(
+      (k) => !names.includes(k) || data.getAll(k).length !== 1,
+    )
+  )
+    return null;
+  const answers: string[] = [];
+  for (const [i, field] of f.fields.entries()) {
+    const value = (data.get("f" + i) ?? "").trim();
+    if (
+      (field.required && !value) ||
+      value.includes("\0") ||
+      value.length > (field.type === "textarea" ? 2000 : 254)
+    )
+      return null;
+    if (
+      value &&
+      ((field.type === "email" && !z.email().safeParse(value).success) ||
+        (field.type === "checkbox" && value !== "on"))
+    )
+      return null;
+    answers.push(value);
+  }
+  return answers;
+}
+export async function receive(
+  c: C,
+  site: string,
+  release: string,
+  page: string,
+  block: string,
+) {
+  if (
+    c.req.header("content-type")?.split(";")[0].trim().toLowerCase() !==
+    "application/x-www-form-urlencoded"
+  )
+    return c.text("Invalid form encoding.", 415);
+  const size = Number(c.req.header("content-length"));
+  if (!Number.isInteger(size) || size <= 0 || size > 32768)
+    return c.text("Use a smaller message.", 413);
+  await throttle(c, "form:" + site, 12);
+  const row = await query(
+    c,
+    "SELECT definition,slug FROM release_forms WHERE site=? AND release=? AND page=? AND block=?",
+    site,
+    release,
+    page,
+    block,
+  ).first<{ definition: string; slug: string }>();
+  if (!row) return c.notFound();
+  const f = contact.parse(JSON.parse(row.definition));
+  const values = validateForm(f, new URLSearchParams(await c.req.text()));
+  c.header("Cache-Control", "no-store");
+  c.header(
+    "Content-Security-Policy",
+    "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  );
+  const reply = (message: string, status: 200 | 400) =>
+    c.html(
+      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+        escape(f.title) +
+        '</title><main style="max-width:35rem;margin:10vh auto;padding:1rem;font:18px/1.6 system-ui"><h1>' +
+        escape(f.title) +
+        "</h1><p>" +
+        escape(message) +
+        '</p><a href="../../../' +
+        escape(row.slug) +
+        '">Return to page</a></main></html>',
+      status,
+    );
+  if (!values)
+    return reply(
+      "Check required fields, your email address and consent, then try again.",
+      400,
+    );
+  await query(
+    c,
+    "INSERT INTO form_submissions VALUES(?,?,?,?,?,?,?)",
+    site,
+    crypto.randomUUID(),
+    release,
+    page,
+    block,
+    Date.now(),
+    JSON.stringify(values),
+  ).run();
+  return reply(f.success, 200);
+}
+export const submissions = new Hono<App>();
+export function csvCell(input: string) {
+  const safe =
+    /^[\s\u0000-\u001f]*[=+@\-＝＋＠－]/u.test(input) || /^[\t\r\n]/.test(input)
+      ? "'" + input
+      : input;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+submissions.get("/submissions", async (c) => {
+  const s = await access(c, "manage");
+  const before = z.uuid().optional().parse(c.req.query("before"));
+  const args = before ? [s.id, s.id, before] : [s.id];
+  const rows = (
+    await query(
+      c,
+      "SELECT a.id,a.submitted,a.answers,a.release,f.slug,f.definition FROM form_submissions a JOIN release_forms f USING(site,release,page,block) WHERE a.site=? " +
+        (before
+          ? "AND (a.submitted,a.id)<(SELECT submitted,id FROM form_submissions WHERE site=? AND id=?) "
+          : "") +
+        "ORDER BY a.submitted DESC,a.id DESC LIMIT 51",
+      ...args,
+    ).all<{
+      id: string;
+      submitted: number;
+      answers: string;
+      release: string;
+      slug: string;
+      definition: string;
+    }>()
+  ).results;
+  const items = rows.slice(0, 50).map((r) => {
+    const f = contact.parse(JSON.parse(r.definition)),
+      answers = z.array(z.string()).parse(JSON.parse(r.answers));
+    return {
+      id: r.id,
+      submitted: r.submitted,
+      release: r.release,
+      slug: r.slug,
+      title: f.title,
+      consent: f.consent,
+      fields: f.fields.map((field, i) => [field.label, answers[i]]),
+    };
+  });
+  c.header("Cache-Control", "private, no-store");
+  if (c.req.query("format") === "csv") {
+    const lines = [
+      [
+        "Received (UTC)",
+        "Release",
+        "Page",
+        "Form",
+        "Consent accepted",
+        ...Array.from({ length: 8 }, (_, i) => [
+          "Label " + (i + 1),
+          "Answer " + (i + 1),
+        ]).flat(),
+      ],
+      ...items.map((x) => [
+        new Date(x.submitted).toISOString(),
+        x.release,
+        "/" + x.slug,
+        x.title,
+        x.consent,
+        ...x.fields.flat(),
+        ...Array((8 - x.fields.length) * 2).fill(""),
+      ]),
+    ];
+    await audit(c, "submissions.export", s.workspace, s.id).run();
+    return c.body(
+      "\ufeff" + lines.map((row) => row.map(csvCell).join(",")).join("\r\n"),
+      200,
+      {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="submissions.csv"',
+      },
+    );
+  }
+  return c.json({ items, more: rows.length > 50 });
+});
+submissions.post("/submissions/:entry/delete", async (c) => {
+  const s = await access(c, "manage"),
+    id = z.uuid().parse(c.req.param("entry"));
+  const [result] = await c.env.DB.batch([
+    query(c, "DELETE FROM form_submissions WHERE site=? AND id=?", s.id, id),
+    audit(c, "submission.delete.request." + id, s.workspace, s.id),
+  ]);
+  if (result.meta.changes !== 1) fail(404, "Submission unavailable.");
+  return c.json({ deleted: true });
+});

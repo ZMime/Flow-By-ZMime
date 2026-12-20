@@ -21,3 +21,8 @@ The same renderer generates the sandboxed designer iframe and standalone pages. 
 The MCP resource server accepts only externally signed access tokens. Individual D1 grants bind issuer, subject, client, granting account and site. Changing a draft uses the same version check and document service as the editor. Role, release and infrastructure management are omitted from the MCP surface.
 
 Backups batch reads of current pages, media descriptors, collections and items, then copy content-addressed image bytes into a versioned JSON envelope. Verify before recording success and again before restoration. Write images into a new site prefix before committing a new private site and its content in one database batch. No activation follows a restore.
+
+## Release-specific inputs
+A review includes page versions plus a digest of origin, design revision and selected collection data. Publishing compiles bounded HTML, CSS, RSS, robots and sitemap output and records an immutable file manifest in D1. Versioned redirect rules switch with the R2 pointer. Staging skips activation. The scheduled handler checks permissions again and uses a conditional pointer write against the observed ETag. Failed activations can leave private release files. Operators should account for retained R2 storage.
+
+Anonymous contact submissions use an explicit public POST route. Each action identifies the release, page and block. A composite foreign key keeps the submitted answers tied to the exact field names and consent version. Public reads use the cached static response. Only submission and administration touch D1 for form processing.

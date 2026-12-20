@@ -1,0 +1,64 @@
+import { expect, it } from "vitest";
+import { csvCell, validateForm } from "../../apps/worker/forms";
+import { element, formReady, starter } from "../../packages/engine";
+import { render } from "../../packages/engine/render";
+
+it("rejects incomplete or duplicate fields before activation", () => {
+  const f = element("form").form!;
+  expect(formReady(f)).toBe(true);
+  f.fields[1].label = " NAME ";
+  expect(formReady(f)).toBe(false);
+  expect(formReady({ ...element("form").form!, submit: " " })).toBe(false);
+});
+it("requires independent consent and rejects duplicate, fabricated and oversized answers", () => {
+  const f = element("form").form!;
+  f.fields.push({
+    label: "Respond by email",
+    type: "checkbox",
+    required: false,
+  });
+  const data = new URLSearchParams({
+    f0: " Lin ",
+    f1: "lin@example.com",
+    f2: "Hello",
+    consent: "on",
+  });
+  expect(validateForm(f, data)).toEqual([
+    "Lin",
+    "lin@example.com",
+    "Hello",
+    "",
+  ]);
+  for (const [key, value] of [
+    ["f3", "untrue"],
+    ["f1", "lin"],
+    ["f2", "a".repeat(2001)],
+    ["consent", "off"],
+    ["website", "spam"],
+    ["f4", "on"],
+  ]) {
+    const invalid = new URLSearchParams(data);
+    invalid.set(key, value);
+    expect(validateForm(f, invalid)).toBeNull();
+  }
+  data.append("f1", "extra@example.com");
+  expect(validateForm(f, data)).toBeNull();
+});
+it("escapes configured forms and neutralizes spreadsheet formulas", () => {
+  const page = starter({
+    name: "Garden",
+    kind: "Blog",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+  });
+  const block = element("form");
+  block.form!.title = '"><script>alert(1)</script>';
+  page.document.blocks.push(block);
+  const html = render(page, "en", "https://example.org/", "_media/", []);
+  expect(html).not.toContain("<script>");
+  expect(html).toContain("&lt;script&gt;");
+  expect(html).toContain('type="submit" disabled');
+  expect(csvCell('  =cmd("x")')).toBe('"\'  =cmd(""x"")"');
+  expect(csvCell("Lin, Kim")).toBe('"Lin, Kim"');
+});

@@ -16,6 +16,7 @@ export const tags = [
   "img",
   "rich",
   "collection",
+  "form",
 ] as const;
 export const containers: readonly string[] = tags.slice(0, 7);
 const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
@@ -78,6 +79,43 @@ const rich = z.strictObject({
     )
     .max(200),
 });
+export const fieldTypes = [
+  "text",
+  "email",
+  "tel",
+  "textarea",
+  "checkbox",
+] as const;
+export const contact = z.strictObject({
+  title: z.string().max(80),
+  submit: z.string().max(48),
+  success: z.string().max(400),
+  consent: z.string().max(320),
+  fields: z
+    .array(
+      z.strictObject({
+        label: z.string().max(80),
+        type: z.enum(fieldTypes),
+        required: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(8),
+});
+export type Contact = z.infer<typeof contact>;
+export function formReady(form: Contact) {
+  return (
+    [
+      form.title,
+      form.submit,
+      form.success,
+      form.consent,
+      ...form.fields.map((f) => f.label),
+    ].every((v) => v.trim()) &&
+    new Set(form.fields.map((f) => f.label.toLowerCase().trim())).size ===
+      form.fields.length
+  );
+}
 export const block = z.strictObject({
   id: z.uuid(),
   parent: z.uuid().nullable(),
@@ -89,6 +127,7 @@ export const block = z.strictObject({
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
   rich: rich.optional(),
+  form: contact.optional(),
   classes: z.array(z.uuid()).max(5).optional(),
   binding: z
     .strictObject({
@@ -131,6 +170,7 @@ export const doc = z
     const parents = new Map<string, number>();
     const ids = new Set<string>();
     for (const b of d.blocks) {
+      if ((b.tag === "form") !== !!b.form) return false;
       const depth = b.parent === null ? 0 : (parents.get(b.parent) ?? 99) + 1;
       if (ids.has(b.id) || depth > 8) return false;
       ids.add(b.id);
@@ -170,6 +210,22 @@ export function element(
     id: crypto.randomUUID(),
     parent,
     tag,
+    ...(tag === "form"
+      ? {
+          form: contact.parse({
+            title: "Contact us",
+            submit: "Send message",
+            success: "Thank you. Your message has been received.",
+            consent:
+              "I agree to the use of my information to respond to this enquiry.",
+            fields: [
+              { label: "Name", type: "text", required: true },
+              { label: "Email", type: "email", required: true },
+              { label: "Message", type: "textarea", required: true },
+            ],
+          }),
+        }
+      : {}),
     text,
     style,
     tablet: {},

@@ -1,3 +1,4 @@
+import { FormBuilder } from "./FormBuilder";
 import { LibraryPanel, Binding } from "./Library";
 import {
   initial,
@@ -491,7 +492,7 @@ export default function Designer({
                   const el = element(
                     tag,
                     containers.includes(tag) ||
-                      ["img", "rich", "collection"].includes(tag)
+                      ["img", "rich", "collection", "form"].includes(tag)
                       ? ""
                       : "New text",
                     {},
@@ -664,7 +665,12 @@ export default function Designer({
                     </button>
                   </div>
                 </div>
-                {b.tag === "collection" ? (
+                {b.tag === "form" && b.form ? (
+                  <FormBuilder
+                    form={b.form}
+                    change={(form) => update({ form })}
+                  />
+                ) : b.tag === "collection" ? (
                   <Binding block={b} options={collections} patch={update} />
                 ) : b.tag === "rich" ? (
                   <Rich key={b.id + ":" + version} block={b} update={update} />

@@ -624,3 +624,27 @@ input[type="checkbox"] {
 .editor-grid .spread span {
   overflow-wrap: anywhere;
 }
+
+.submission summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.submission dl {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 16px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  border-radius: 10px;
+}
+.submission dt {
+  font-size: 0.84rem;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+.submission dd {
+  margin-top: 4px;
+  line-height: 1.5;
+}

@@ -182,6 +182,7 @@ export default function Publish({ site }: { site: Site }) {
       )}
       {past && (
         <Modal title="Website releases" close={() => H(false)}>
+          {allowed && <p>Static ZIP files link forms to the live website.</p>}
           {!state?.releases.length && <p>No releases yet.</p>}
           {state?.releases.map((r) => (
             <div className="listing" key={r.id}>

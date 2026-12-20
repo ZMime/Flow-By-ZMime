@@ -1,3 +1,4 @@
+import { digest } from "../../packages/auth";
 import { HTTPException } from "hono/http-exception";
 import { drizzle } from "drizzle-orm/d1";
 import { sql } from "drizzle-orm";
@@ -60,4 +61,28 @@ export async function access(c: C, op: Parameters<typeof can>[1] = "read") {
   if (!site || !can(site.role, op) || (site.archived && op !== "manage"))
     fail(404, "Website unavailable or permission missing.");
   return site;
+}
+
+export async function throttle(c: C, bucket: string, max: number) {
+  const now = Date.now(),
+    key = digest(
+      bucket +
+        ":" +
+        (c.req.header("cf-connecting-ip") || "local") +
+        ":" +
+        Math.floor(now / 600000),
+    );
+  const count = await query(
+    c,
+    "INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count",
+    key,
+    now + 600000,
+  ).first<number>("count");
+  if (!count || count > max)
+    fail(429, "Too many attempts. Wait ten minutes and try again.");
+  if (count === 1)
+    await c.env.DB.batch([
+      query(c, "DELETE FROM attempts WHERE until<?", now),
+      query(c, "DELETE FROM sessions WHERE expires<?", now),
+    ]);
 }

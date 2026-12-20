@@ -84,6 +84,7 @@ export async function exportRelease(c: C) {
       const slug = key.slice(6, -5);
       const root = slug === "_home" ? "" : "../".repeat(slug.split("/").length);
       const html = new TextDecoder().decode(bytes);
+
       // Keep canonical and social references pointing at the public website.
       const relative = html.replace(/<(a|img|link)\b[^>]*>/g, (tag) => {
         if (tag.startsWith("<link") && !tag.includes('rel="alternate"'))
@@ -102,8 +103,18 @@ export async function exportRelease(c: C) {
           },
         );
       });
-      archive[(slug === "_home" ? "" : slug + "/") + "index.html"] =
-        strToU8(relative);
+      archive[(slug === "_home" ? "" : slug + "/") + "index.html"] = strToU8(
+        relative.replace(
+          /<form id="(b[a-f0-9-]+)"[^>]*>[\s\S]*?<\/form>/g,
+          (_, id: string) =>
+            '<p><a href="' +
+            base +
+            (slug === "_home" ? "" : slug) +
+            "#" +
+            id +
+            '">Open this form on the live website</a></p>',
+        ),
+      );
     } else if (key.startsWith("_media/")) archive[key + ".png"] = bytes;
     else if (["robots.txt", "sitemap.xml", "feed.xml"].includes(key))
       archive[key] = bytes;

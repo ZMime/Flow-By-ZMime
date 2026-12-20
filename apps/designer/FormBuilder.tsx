@@ -1,0 +1,122 @@
+import { fieldTypes, formReady, type Contact } from "../../packages/engine";
+export function FormBuilder({
+  form,
+  change,
+}: {
+  form: Contact;
+  change: (next: Contact) => void;
+}) {
+  const fields = form.fields;
+  const patch = (index: number, data: Partial<Contact["fields"][number]>) =>
+    change({
+      ...form,
+      fields: fields.map((field, i) =>
+        index === i ? { ...field, ...data } : field,
+      ),
+    });
+  return (
+    <div className="stack">
+      <label>
+        Form title
+        <input
+          maxLength={80}
+          value={form.title}
+          onChange={(e) => change({ ...form, title: e.target.value })}
+        />
+      </label>
+      {fields.map((field, i) => (
+        <fieldset key={i}>
+          <legend>Field {i + 1}</legend>
+          <label>
+            Label
+            <input
+              maxLength={80}
+              value={field.label}
+              onChange={(e) => patch(i, { label: e.target.value })}
+            />
+          </label>
+          <label>
+            Type
+            <select
+              value={field.type}
+              onChange={(e) =>
+                patch(i, { type: e.target.value as typeof field.type })
+              }
+            >
+              {fieldTypes.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={field.required}
+              onChange={(e) => patch(i, { required: e.target.checked })}
+            />{" "}
+            Required
+          </label>
+          <button
+            disabled={fields.length === 1}
+            onClick={() =>
+              change({ ...form, fields: fields.filter((_, j) => j !== i) })
+            }
+          >
+            Remove field
+          </button>
+        </fieldset>
+      ))}
+      <button
+        disabled={fields.length >= 8}
+        onClick={() =>
+          change({
+            ...form,
+            fields: [
+              ...fields,
+              {
+                type: "text",
+                label: "Field " + (fields.length + 1),
+                required: false,
+              },
+            ],
+          })
+        }
+      >
+        Add field
+      </button>
+      <label>
+        Consent
+        <textarea
+          maxLength={320}
+          value={form.consent}
+          onChange={(e) => change({ ...form, consent: e.target.value })}
+        />
+      </label>
+      <label>
+        Button text
+        <input
+          maxLength={48}
+          value={form.submit}
+          onChange={(e) => change({ ...form, submit: e.target.value })}
+        />
+      </label>
+      <label>
+        Success message
+        <textarea
+          maxLength={400}
+          value={form.success}
+          onChange={(e) => change({ ...form, success: e.target.value })}
+        />
+      </label>
+      {!formReady(form) && (
+        <p role="alert">
+          Fill in all settings and give each field a unique label before
+          publishing.
+        </p>
+      )}
+      <small>
+        Only live forms accept messages. Managers can view them in Submissions.
+      </small>
+    </div>
+  );
+}
