@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { access, audit, fail, login, query, type App, type C } from "./service";
-import { decode, insertPage } from "./content";
+import { decode, insertPage, inspectPNG, fields, parseItem } from "./content";
 import { name, siteInput, type Site } from "../../packages/core";
 import { draft } from "../../packages/engine";
 
@@ -17,7 +17,7 @@ const image = z.object({
   width: z.number(),
   height: z.number(),
   bytes: z.number(),
-  data: z.base64(),
+  data: z.base64().max(230000),
 });
 const snapshot = z.object({
   format: z.literal(1),
@@ -32,18 +32,52 @@ const snapshot = z.object({
     .max(10),
   items: z.array(z.object({ collection: z.uuid(), data: z.string() })).max(40),
 });
-function validate(json: string, site: string) {
+function validate(json: string, site?: string) {
+  if (Buffer.byteLength(json) > 8000000)
+    fail(400, "Choose a Flow export up to 8 MB.");
   const data = snapshot.parse(JSON.parse(json));
-  if (data.source !== site) fail(409, "Backup source mismatch.");
+  if (site && data.source !== site) fail(409, "Backup source mismatch.");
   const included = new Set(data.images.map((i) => i.id));
   for (const i of data.images) {
     const bytes = Buffer.from(i.data, "base64");
-    if (bytes.length !== i.bytes || checksum(bytes) !== i.id)
+    const shape = inspectPNG(bytes);
+    if (
+      shape.width !== i.width ||
+      shape.height !== i.height ||
+      bytes.length !== i.bytes ||
+      checksum(bytes) !== i.id
+    )
       fail(409, "Image verification failed.");
   }
   for (const p of data.pages)
     if (p.document.blocks.some((b) => b.image && !included.has(b.image)))
       fail(409, "Media reference missing from backup.");
+  if (!data.pages.some((p) => !p.slug && !p.archived && p.kind === "page"))
+    fail(400, "The file needs an active home page.");
+  for (const list of [
+    data.pages.map((p) => p.slug),
+    data.images.map((i) => i.id),
+    data.collections.map((c) => c.id),
+    data.collections.map((c) => c.name),
+  ])
+    if (new Set(list).size !== list.length)
+      fail(400, "The backup contains duplicate identifiers or paths.");
+  const schemas = new Map(
+    data.collections.map((col) => [
+      col.id,
+      fields.parse(JSON.parse(col.fields)),
+    ]),
+  );
+  for (const row of data.items) {
+    const schema = schemas.get(row.collection);
+    if (!schema) fail(400, "Unknown collection in this file.");
+    row.data = JSON.stringify(parseItem(schema, JSON.parse(row.data)));
+    if (Buffer.byteLength(row.data) > 240000)
+      fail(400, "An item exceeds the editor limit.");
+  }
+  for (const p of data.pages)
+    if (Buffer.byteLength(JSON.stringify(p)) > 256000)
+      fail(400, "A page exceeds the editor limit.");
   return data;
 }
 async function capture(c: C, s: Site) {
@@ -177,6 +211,15 @@ backups.post("/backups/:backup/restore", async (c) => {
   const s = await access(c, "manage");
   const { name: label } = z.strictObject({ name }).parse(await c.req.json());
   const data = await lookup(c, s.id);
+  return restore(c, s.workspace, label, data, "backup.restored");
+});
+async function restore(
+  c: C,
+  workspace: string,
+  label: string,
+  data: z.infer<typeof snapshot>,
+  action: string,
+) {
   const id = crypto.randomUUID(),
     user = login(c).id;
   const q = [
@@ -184,7 +227,7 @@ backups.post("/backups/:backup/restore", async (c) => {
       c,
       "INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,created) VALUES(?,?,?,?,?,?,?,?)",
       id,
-      s.workspace,
+      workspace,
       label,
       data.site.kind,
       data.site.template,
@@ -247,7 +290,60 @@ backups.post("/backups/:backup/restore", async (c) => {
         ),
       );
   }
-  q.push(audit(c, "backup.restored." + s.id, s.workspace, id));
+  q.push(audit(c, action, workspace, id));
   await c.env.DB.batch(q);
   return c.json({ id }, 201);
+}
+async function authorizeWorkspace(c: C, id: string) {
+  if (
+    !(await query(
+      c,
+      "SELECT 1 FROM workspace_members WHERE workspace=? AND user=?",
+      id,
+      login(c).id,
+    ).first())
+  )
+    fail(404, "Workspace unavailable.");
+}
+export async function importSite(c: C) {
+  login(c);
+  const input = z
+    .strictObject({
+      workspace: z.uuid(),
+      data: z.unknown(),
+      name: name.optional(),
+      checksum: z.string().length(64).optional(),
+    })
+    .parse(await c.req.json());
+  await authorizeWorkspace(c, input.workspace);
+  const json = JSON.stringify(input.data);
+  if (!json) fail(400, "Choose a Flow JSON file.");
+  const data = validate(json),
+    hash = checksum(json);
+  if (!input.name)
+    return c.json({
+      checksum: hash,
+      name: data.site.name,
+      pages: data.pages.length,
+      images: data.images.length,
+      collections: data.collections.length,
+      items: data.items.length,
+    });
+  if (input.checksum !== hash)
+    fail(409, "The file changed. Preview it again before importing.");
+  return restore(c, input.workspace, input.name, data, "site.imported");
+}
+backups.post("/clone", async (c) => {
+  const site = await access(c, "manage");
+  const input = z
+    .strictObject({ workspace: z.uuid(), name })
+    .parse(await c.req.json());
+  await authorizeWorkspace(c, input.workspace);
+  return restore(
+    c,
+    input.workspace,
+    input.name,
+    validate(await capture(c, site), site.id),
+    "site.cloned",
+  );
 });

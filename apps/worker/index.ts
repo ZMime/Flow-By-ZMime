@@ -1,4 +1,4 @@
-import { backups } from "./backups";
+import { backups, importSite } from "./backups";
 import { connections, mcp, discovery } from "./mcp";
 import { publishing, publicRoute } from "./publishing";
 import { content, insertPage } from "./content";
@@ -182,12 +182,11 @@ app.use("*", async (c, next) => {
   c.set("origin", origin);
   await next();
 });
-api.use(
-  "*",
+api.use("*", (c, next) =>
   bodyLimit({
-    maxSize: 256000,
+    maxSize: c.req.path === "/api/v1/imports" ? 8100000 : 256000,
     onError: (c) => c.json({ error: "Request too large." }, 413),
-  }),
+  })(c, next),
 );
 api.use("*", async (c, next) => {
   if (c.req.method !== "GET") {
@@ -341,6 +340,7 @@ api.post("/recover", async (c) => {
   cookie(c, "");
   return c.json({ ok: true });
 });
+api.post("/imports", importSite);
 api.post("/workspaces", async (c) => {
   const user = login(c),
     id = uuid();

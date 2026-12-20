@@ -171,17 +171,7 @@ content.post("/media", async (c) => {
     .strictObject({ name, base64: z.base64().max(230000) })
     .parse(await c.req.json());
   const bytes = Buffer.from(data.base64, "base64");
-  if (
-    bytes.length < 45 ||
-    bytes.subarray(0, 16).toString("hex") !==
-      "89504e470d0a1a0a0000000d49484452" ||
-    bytes.subarray(-8).toString("hex") !== "49454e44ae426082"
-  )
-    fail(400, "Choose a valid PNG image.");
-  const width = bytes.readUInt32BE(16),
-    height = bytes.readUInt32BE(20);
-  if (!width || !height || width > 2400 || height > 2400)
-    fail(400, "Image dimensions exceed 2400 pixels.");
+  const { width, height } = inspectPNG(bytes);
   const id = createHash("sha256").update(bytes).digest("hex");
   await c.env.BUCKET.put("sites/" + s.id + "/media/" + id, bytes);
   await c.env.DB.batch([
@@ -211,7 +201,7 @@ content.get("/media/:asset", async (c) => {
   c.header("Content-Security-Policy", "default-src 'none';sandbox");
   return c.body(obj.body, 200, { "Content-Type": "image/png" });
 });
-const fields = z
+export const fields = z
   .array(
     z.strictObject({
       label: name,
@@ -288,17 +278,7 @@ content.post("/collections/:collection", async (c) => {
       version: z.number().int().positive().optional(),
     })
     .parse(await c.req.json());
-  const data = schema.map((f, i) => {
-    const value = input.data[i];
-    if (!f.required && value === null) return null;
-    return {
-      text: z.string().trim().min(1).max(3000),
-      email: z.email(),
-      number: z.number(),
-      boolean: z.boolean(),
-      url: z.url({ protocol: /^https$/ }),
-    }[f.type].parse(value);
-  });
+  const data = parseItem(schema, input.data);
   const item = input.item ?? crypto.randomUUID();
   const result = await (
     input.item
@@ -323,3 +303,51 @@ content.post("/collections/:collection", async (c) => {
   if (!result.meta.changes) fail(409, "Reload this collection before saving.");
   return c.json({ id: item });
 });
+export function inspectPNG(bytes: Buffer) {
+  if (
+    bytes.length < 45 ||
+    bytes.subarray(0, 16).toString("hex") !==
+      "89504e470d0a1a0a0000000d49484452" ||
+    bytes.subarray(-8).toString("hex") !== "49454e44ae426082"
+  )
+    fail(400, "Choose a valid PNG image.");
+  const width = bytes.readUInt32BE(16),
+    height = bytes.readUInt32BE(20);
+  if (!width || !height || width > 2400 || height > 2400)
+    fail(400, "Image dimensions exceed 2400 pixels.");
+
+  let offset = 8,
+    pixels = false;
+  while (offset + 12 <= bytes.length) {
+    const size = bytes.readUInt32BE(offset),
+      type = bytes.subarray(offset + 4, offset + 8).toString("latin1");
+    if (
+      size > bytes.length - offset - 12 ||
+      !/^[a-zA-Z]{4}$/.test(type) ||
+      (offset > 8 && type === "IHDR")
+    )
+      fail(400, "Invalid PNG structure.");
+    if (type === "IDAT" && size > 0) pixels = true;
+    offset += 12 + size;
+    if (type === "IEND") {
+      if (size !== 0 || offset !== bytes.length || !pixels)
+        fail(400, "Invalid PNG ending.");
+      return { width, height };
+    }
+  }
+  return fail(400, "Truncated PNG.");
+}
+export function parseItem(schema: z.infer<typeof fields>, values: unknown) {
+  const data = z.array(z.unknown()).length(schema.length).parse(values);
+  return schema.map((f, i) => {
+    const value = data[i];
+    if (!f.required && value === null) return null;
+    return {
+      text: z.string().trim().min(1).max(3000),
+      email: z.email(),
+      number: z.number(),
+      boolean: z.boolean(),
+      url: z.url({ protocol: /^https$/ }),
+    }[f.type].parse(value);
+  });
+}

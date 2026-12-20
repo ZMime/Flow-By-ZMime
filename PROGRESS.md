@@ -34,3 +34,6 @@ Seven unit tests passed including interrupted populated migration and retry. Thr
 The production build, Worker dry run and three template size and script checks passed. The separate Lighthouse performance assertion suite failed the zero blocking time target on all three starters. See PERFORMANCE_BUDGETS.md for the medians and limitations. No Cloudflare deployment, customer resource provisioning or DNS changes were performed. The owner selected GitHub delivery and will run live trials.
 
 [Hosted verification of 30725a9](https://github.com/ZMime/Flow-By-ZMime/actions/runs/50600408308) passed frozen install, strict checks, unit tests, production build, dry run and Playwright end-to-end tests. Lighthouse is a separate local command.
+
+## Portable snapshots and cloning
+Added JSON import preview and direct cloning across authorized workspaces. Each copy starts private without grants, members or releases. The original snapshot limits still apply. Local build, strict TypeScript and all three Playwright scenarios passed. Tested a downloadable backup in Chrome, content counts, media restoration, denied guest actions, malformed collection data, duplicate paths, edited files and preservation of the original public bytes.

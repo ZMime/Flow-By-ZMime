@@ -97,11 +97,11 @@ Never hardcode the following in deployments.
 - [x] Create multiple workspaces.
 - [x] Create multiple websites per workspace.
 - [ ] Switch websites.
-- [ ] Clone websites.
+- [x] Clone websites.
 - [x] Archive websites.
 - [x] Restore archived websites.
 - [ ] Export websites.
-- [ ] Import websites.
+- [x] Import websites.
 - [ ] Transfer website ownership.
 - [x] Invite collaborators.
 - [x] Assign website-specific permissions.
@@ -1129,7 +1129,7 @@ Never hardcode the following in deployments.
 - [x] Backup integrity checks.
 - [ ] Restore previews.
 - [ ] Selective restoration.
-- [ ] Backup download.
+- [x] Backup download.
 - [ ] Optional external backup destinations.
 
 ## 32. Agency features

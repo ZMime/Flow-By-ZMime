@@ -1,3 +1,4 @@
+import Transfer from "./Transfer";
 import { Backups } from "./Backups";
 import { Connections } from "./Connections";
 import Publish from "./Publish";
@@ -37,6 +38,11 @@ export default function Dashboard({ state, load }: Props) {
     [modal, M] = useState(""),
     [menu, toggle] = useState(false);
   const { run, error } = useTask();
+  async function openCopy(siteId: string) {
+    await load();
+    select("");
+    I(siteId);
+  }
   const current = state.sites.find((x) => x.id === id);
   const list = state.sites.filter(
     (x) =>
@@ -124,6 +130,13 @@ export default function Dashboard({ state, load }: Props) {
                 </button>
                 {can(current.role, "manage") && (
                   <>
+                    <Transfer
+                      key={current.id}
+                      workspace={current.workspace}
+                      spaces={state.workspaces}
+                      site={current}
+                      done={openCopy}
+                    />
                     <Backups site={current.id} reload={load} />
                     <Connections site={current.id} />
                     <button onClick={() => M("Collaborators")}>
@@ -155,15 +168,28 @@ export default function Dashboard({ state, load }: Props) {
                     "All websites"}
               </h1>
               {!archive && (
-                <button
-                  className="primary"
-                  onClick={() =>
-                    M(state.workspaces.length ? "New website" : "New workspace")
-                  }
-                >
-                  <Plus />
-                  New {state.workspaces.length ? "website" : "workspace"}
-                </button>
+                <div className="row">
+                  {!!state.workspaces.length && (
+                    <Transfer
+                      workspace={w}
+                      spaces={state.workspaces}
+                      done={openCopy}
+                    />
+                  )}
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      M(
+                        state.workspaces.length
+                          ? "New website"
+                          : "New workspace",
+                      )
+                    }
+                  >
+                    <Plus />
+                    New {state.workspaces.length ? "website" : "workspace"}
+                  </button>
+                </div>
               )}
             </div>
             <label className="search">

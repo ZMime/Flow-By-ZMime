@@ -384,6 +384,76 @@ test("installation, recovery and tenant boundaries", async ({
   expect((await get(copy + "releases")).active).toBeNull();
   expect((await p.get(path + copy + "media/" + image.id)).status()).toBe(200);
   expect(await (await p.get(live)).text()).toBe(html);
+  const preview = await (
+    await post("imports", { workspace, data: saved })
+  ).json();
+  expect(preview.items).toBe(1);
+  expect((await g("imports", { workspace, data: saved })).status()).toBe(404);
+  expect((await g(pub + "clone", { workspace, name: "Hidden" })).status()).toBe(
+    404,
+  );
+  expect(
+    (
+      await post("imports", {
+        workspace,
+        data: { ...saved, images: [{ ...saved.images[0], width: 80 }] },
+      })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (
+      await post("imports", {
+        workspace,
+        data: { ...saved, pages: [...saved.pages, saved.pages[0]] },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await post("imports", {
+        workspace,
+        data: { ...saved, items: [{ ...saved.items[0], data: '["invalid"]' }] },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await post("imports", {
+        workspace,
+        name: "Different",
+        data: { ...saved, site: { ...saved.site, name: "Edited" } },
+        checksum: preview.checksum,
+      })
+    ).status(),
+  ).toBe(409);
+  const clone = await (
+    await post(pub + "clone", { workspace, name: "Cloned" })
+  ).json();
+  expect(await get("sites/" + clone.id + "/pages")).toHaveLength(2);
+  expect(await get("sites/" + clone.id + "/members")).toEqual([]);
+  await page.goto("/");
+  await button("Import website");
+  await page
+    .getByLabel("Flow backup")
+    .setInputFiles({
+      name: "flow.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(saved)),
+    });
+  await expect(page.getByRole("status")).toContainText("2 pages and posts");
+  await fill("New website name", "Reimported");
+  await button("Import as new website");
+  await expect(page.getByRole("heading", { name: "Reimported" })).toBeVisible();
+  await expect(page.getByText("Unpublished", { exact: true })).toBeVisible();
+  const imported = (await state()).sites.find(
+    (s: { name: string }) => s.name === "Reimported",
+  );
+  expect(
+    (
+      await p.get(path + "sites/" + imported.id + "/media/" + image.id)
+    ).status(),
+  ).toBe(200);
+  expect(await (await p.get(live)).text()).toBe(html);
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

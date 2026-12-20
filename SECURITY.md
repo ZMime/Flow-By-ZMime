@@ -12,3 +12,5 @@ Review CPU use, concurrency, host isolation, denial of service, supply chain and
 Remote MCP is opt-in. Pin an independent trusted authorization server and its public keys, require a dedicated audience, limit grants to named clients and subjects, and verify revocation. See MCP_SPECIFICATION.md. Tokens are not issued by Flow. Keep private issuance keys outside this deployment.
 
 Treat downloaded backup JSON as private data. The per-site restore endpoint only accepts stored snapshots whose checksum matches the site's D1 record. It creates a new private website. A compromise of both DB and BUCKET is outside this integrity check. Keep independent recovery copies off-account.
+
+Import accepts untrusted versioned JSON separately from stored restore requests. The server revalidates permissions, document trees, paths, item types, PNG structure, dimensions and image hashes. Preview digests detect changes between review and submission. They do not authenticate the file author. Use trusted exports only. Each operation creates a new site. PNG validation is structural and does not perform a full image decode.
