@@ -29,7 +29,7 @@ export const style = z
     margin: size,
     borderRadius: size,
     fontWeight: z.enum(["400", "500", "600", "700", "800"]),
-    fontFamily: z.enum(["system-ui", "Georgia", "monospace"]),
+    fontFamily: z.enum(["system-ui", "Georgia", "serif", "monospace"]),
     textAlign: z.enum(["left", "center", "right"]),
     display: z.enum(["block", "grid", "flex", "none"]),
     flexDirection: z.enum(["row", "column"]),
@@ -155,7 +155,7 @@ export function starter(site: SiteInput): Draft {
     backgroundColor: journal ? "#f6f2e8" : "#ece7ff",
     color: journal ? "#193d34" : "#241857",
     padding: 64,
-    fontFamily: journal ? "Georgia" : "system-ui",
+    fontFamily: journal ? "serif" : "system-ui",
   });
   hero.mobile.padding = 24;
   const title = element(
@@ -190,7 +190,12 @@ export function starter(site: SiteInput): Draft {
     title: site.name,
     slug: "",
     kind: "page",
-    document: { schema: 1, blocks, description: "", noindex: false },
+    document: {
+      schema: 1,
+      blocks,
+      description: blocks.at(-1)?.text ?? site.name,
+      noindex: false,
+    },
   };
 }
 export function tree(blocks: Block[], parent: string | null = null): Block[] {

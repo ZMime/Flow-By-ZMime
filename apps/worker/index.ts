@@ -1,3 +1,4 @@
+import { backups } from "./backups";
 import { connections, mcp, discovery } from "./mcp";
 import { publishing, publicRoute } from "./publishing";
 import { content, insertPage } from "./content";
@@ -216,7 +217,13 @@ api.get("/state", async (c) => {
   const user = c.get("user");
   return c.json({
     installed: !!c.get("origin"),
-    ready: (c.env.FLOW_SETUP_KEY?.length ?? 0) >= 32,
+    host: new URL(c.req.url).host,
+    database:
+      (await query(
+        c,
+        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups')",
+      ).first<number>("n")) === 5,
+    ready: z.string().min(32).max(256).safeParse(c.env.FLOW_SETUP_KEY).success,
     storage: await storage(c),
     user,
     workspaces: user
@@ -468,6 +475,7 @@ app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   return mcp(c);
 });
 api.route("/sites/:id", connections);
+api.route("/sites/:id", backups);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.route("/api/v1", api);

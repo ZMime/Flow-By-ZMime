@@ -17,7 +17,8 @@
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
     "dry": "wrangler deploy --dry-run",
     "e2e": "playwright test && RACE=1 playwright test",
-    "format": "prettier --write apps packages tests scripts *.ts"
+    "format": "prettier --write apps packages tests scripts *.ts",
+    "performance": "vitest run tests/performance && npx --yes --package @lhci/cli@0.18.0 lhci collect && npx --yes --package @lhci/cli@0.18.0 lhci assert"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -33,7 +34,7 @@
     "hono": "^4.10.0",
     "immer": "^11.2.15",
     "jose": "6",
-    "lucide-react": "latest",
+    "lucide-react": "1.94.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.1.0",

@@ -14,3 +14,10 @@ Worker CPU, request memory, D1 row size, batch limits, R2 operations and provide
 
 ## Risks and release blockers
 Test hostname confusion, session replay, bootstrap races, malicious markup, stale saves, cross-site references, broken activation, cache isolation and restore into populated databases. External host authorization, signed upgrades, OAuth grants and live quota tests need separate evidence. See SECURITY.md and TESTING.md.
+
+## Preview realization
+The same renderer generates the sandboxed designer iframe and standalone pages. The admin sets only validated style properties and the renderer escapes all user text. Manual publication stages files under the site release ID. R2 conditional writes guard one pointer and the edge cache keys isolate host, site, release and file. Cache reads do not require D1. Admin requests bind to the original setup origin. FLOW_DOMAINS is a manual operator trust boundary, not proof of domain ownership.
+
+The MCP resource server accepts only externally signed access tokens. Individual D1 grants bind issuer, subject, client, granting account and site. Changing a draft uses the same version check and document service as the editor. Role, release and infrastructure management are omitted from the MCP surface.
+
+Backups batch reads of current pages, media descriptors, collections and items, then copy content-addressed image bytes into a versioned JSON envelope. Verify before recording success and again before restoration. Write images into a new site prefix before committing a new private site and its content in one database batch. No activation follows a restore.

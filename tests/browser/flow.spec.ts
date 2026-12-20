@@ -1,3 +1,5 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SignJWT, importJWK } from "jose";
 import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -293,6 +295,25 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(401);
   const reader = await jwt("flow:read");
   const writer = await jwt("flow:read flow:edit");
+  const client = new Client({
+    name: "flow-integration-test",
+    version: "1.0.0",
+  });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(endpoint), {
+      requestInit: { headers: { Authorization: "Bearer " + reader } },
+    }),
+  );
+  expect((await client.listTools()).tools.map((t) => t.name)).toContain(
+    "get_document",
+  );
+  const documentResult = await client.callTool({
+    name: "get_document",
+    arguments: { site: a, page: home.id },
+  });
+  expect(JSON.stringify(documentResult.content)).toContain("Changed");
+  await client.close();
+
   const list = await (await rpc(reader, "list_pages", { site: a })).json();
   expect(list.result.content[0].text).toContain(home.id);
   expect(
@@ -326,6 +347,43 @@ test("installation, recovery and tenant boundaries", async ({
     (await post(pub + "connections/revoke", { id: grant.id })).ok(),
   ).toBeTruthy();
   expect((await rpc(writer, "list_sites", {})).status()).toBe(403);
+  const png =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  expect(
+    (
+      await post(pub + "media", { name: "bad.svg", base64: "PHN2Zz4=" })
+    ).status(),
+  ).toBe(400);
+  const image = await (
+    await post(pub + "media", { name: "image.png", base64: png })
+  ).json();
+  expect((await p.get(path + pub + "media/" + image.id)).status()).toBe(200);
+  expect(
+    (await p.get(path + "sites/" + b + "/media/" + image.id)).status(),
+  ).toBe(404);
+  expect((await g(pub + "backups", {})).status()).toBe(404);
+  const backup = await (await post(pub + "backups", {})).json();
+  const saved = await get(pub + "backups/" + backup.id);
+  expect(saved.images[0].data).toBe(png);
+  expect(saved.items).toHaveLength(1);
+  expect(
+    (
+      await post("sites/" + b + "/backups/" + backup.id + "/restore", {
+        name: "Denied",
+      })
+    ).status(),
+  ).toBe(404);
+  const restored = await (
+    await post(pub + "backups/" + backup.id + "/restore", {
+      name: "Recovered copy",
+    })
+  ).json();
+  const copy = "sites/" + restored.id + "/";
+  expect(await get(copy + "pages")).toHaveLength(2);
+  expect((await get(copy + "collections"))[0].name).toBe("Reviews");
+  expect((await get(copy + "releases")).active).toBeNull();
+  expect((await p.get(path + copy + "media/" + image.id)).status()).toBe(200);
+  expect(await (await p.get(live)).text()).toBe(html);
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

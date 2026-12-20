@@ -2,3 +2,9 @@
 Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The browser suite needs installed Chrome locally or Playwright Chromium on CI. It starts Wrangler on 127.0.0.1:8974 with unique state under .wrangler/qa. A separate launch tests competing setup requests. Never aim these tests at a customer account.
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
+
+## Reproducible tests
+
+- pnpm test runs seven local tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys to exercise the OAuth resource server. The test signing key is never committed or supplied to the deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
+- pnpm performance uses the shared compiler to generate three test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.

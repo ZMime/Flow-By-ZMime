@@ -45,6 +45,8 @@ export type Site = SiteInput & {
 export type User = { name: string; email: string; id: string };
 export type State = {
   installed: boolean;
+  host: string;
+  database: boolean;
   ready: boolean;
   storage: boolean;
   user: User | null;

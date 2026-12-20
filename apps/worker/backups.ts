@@ -1,0 +1,253 @@
+import { Hono } from "hono";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { access, audit, fail, login, query, type App, type C } from "./service";
+import { decode, insertPage } from "./content";
+import { name, siteInput, type Site } from "../../packages/core";
+import { draft } from "../../packages/engine";
+
+export const backups = new Hono<App>();
+const checksum = (input: string | Buffer) =>
+  createHash("sha256").update(input).digest("hex");
+const key = (site: string, id: string) =>
+  "sites/" + site + "/backups/" + id + ".json";
+const image = z.object({
+  id: z.string().regex(/^[a-f0-9]{64}$/),
+  name,
+  width: z.number(),
+  height: z.number(),
+  bytes: z.number(),
+  data: z.base64(),
+});
+const snapshot = z.object({
+  format: z.literal(1),
+  site: siteInput,
+  source: z.uuid(),
+  pages: z
+    .array(draft.extend({ archived: z.number().int().min(0).max(1) }))
+    .max(25),
+  images: z.array(image).max(12),
+  collections: z
+    .array(z.object({ id: z.uuid(), name, fields: z.string() }))
+    .max(10),
+  items: z.array(z.object({ collection: z.uuid(), data: z.string() })).max(40),
+});
+function validate(json: string, site: string) {
+  const data = snapshot.parse(JSON.parse(json));
+  if (data.source !== site) fail(409, "Backup source mismatch.");
+  const included = new Set(data.images.map((i) => i.id));
+  for (const i of data.images) {
+    const bytes = Buffer.from(i.data, "base64");
+    if (bytes.length !== i.bytes || checksum(bytes) !== i.id)
+      fail(409, "Image verification failed.");
+  }
+  for (const p of data.pages)
+    if (p.document.blocks.some((b) => b.image && !included.has(b.image)))
+      fail(409, "Media reference missing from backup.");
+  return data;
+}
+async function capture(c: C, s: Site) {
+  // A D1 batch reads one consistent snapshot. Media keys are content-addressed.
+  const [pages, assets, collections, items] = await c.env.DB.batch<
+    Record<string, unknown>
+  >([
+    query(
+      c,
+      "SELECT kind,title,slug,document,archived FROM pages WHERE site=? LIMIT 26",
+      s.id,
+    ),
+    query(
+      c,
+      "SELECT id,name,width,height,bytes FROM assets WHERE site=? LIMIT 13",
+      s.id,
+    ),
+    query(
+      c,
+      "SELECT id,name,fields FROM collections WHERE site=? LIMIT 11",
+      s.id,
+    ),
+    query(
+      c,
+      "SELECT collection,data FROM collection_items WHERE site=? LIMIT 41",
+      s.id,
+    ),
+  ]);
+  if (
+    pages.results.length > 25 ||
+    assets.results.length > 12 ||
+    collections.results.length > 10 ||
+    items.results.length > 40
+  )
+    fail(
+      400,
+      "This site exceeds the preview backup limits. Export the database and bucket separately.",
+    );
+  const images = [];
+  for (const asset of assets.results) {
+    const obj = await c.env.BUCKET.get("sites/" + s.id + "/media/" + asset.id);
+    if (!obj) fail(409, "Media missing. No backup created.");
+    images.push({
+      ...asset,
+      data: Buffer.from(await obj.arrayBuffer()).toString("base64"),
+    });
+  }
+  const { name, kind, template, locale, timezone } = s;
+  const obj = {
+    format: 1,
+    source: s.id,
+    site: { name, kind, template, locale, timezone },
+    pages: pages.results.map((row) =>
+      decode(row as Parameters<typeof decode>[0]),
+    ),
+    images,
+    collections: collections.results,
+    items: items.results,
+  };
+  const json = JSON.stringify(obj);
+  if (Buffer.byteLength(json) > 8000000)
+    fail(400, "Backup exceeds 8 MB. Use independent exports.");
+  validate(json, s.id);
+  return json;
+}
+async function verified(c: C, site: string, id: string, hash: string) {
+  const record = await c.env.BUCKET.get(key(site, id));
+  if (!record) fail(404, "Backup unavailable.");
+  const json = await record.text();
+  if (checksum(json) !== hash)
+    fail(409, "Integrity check failed. Nothing restored.");
+  return validate(json, site);
+}
+async function lookup(c: C, site: string) {
+  const id = z.uuid().parse(c.req.param("backup"));
+  const hash = await query(
+    c,
+    "SELECT checksum FROM backups WHERE site=? AND id=?",
+    site,
+    id,
+  ).first<string>("checksum");
+  if (!hash) fail(404, "Backup unavailable.");
+  return verified(c, site, id, hash);
+}
+backups.get("/backups", async (c) => {
+  const s = await access(c, "manage");
+  return c.json(
+    (
+      await query(
+        c,
+        "SELECT * FROM backups WHERE site=? ORDER BY created DESC LIMIT 50",
+        s.id,
+      ).all()
+    ).results,
+  );
+});
+backups.post("/backups", async (c) => {
+  const s = await access(c, "manage");
+  const id = crypto.randomUUID(),
+    json = await capture(c, s),
+    hash = checksum(json);
+  await c.env.BUCKET.put(key(s.id, id), json);
+  const checked = await verified(c, s.id, id, hash);
+  await c.env.DB.batch<Record<string, unknown>>([
+    query(
+      c,
+      "INSERT INTO backups VALUES(?,?,?,?,?,?,?,?)",
+      s.id,
+      id,
+      Date.now(),
+      hash,
+      Buffer.byteLength(json),
+      checked.pages.length,
+      checked.images.length,
+      checked.collections.length,
+    ),
+    audit(c, "backup.verified." + id, s.workspace, s.id),
+  ]);
+  return c.json({ id }, 201);
+});
+backups.get("/backups/:backup", async (c) => {
+  const s = await access(c, "manage");
+  const data = await lookup(c, s.id);
+  c.header(
+    "Content-Disposition",
+    'attachment; filename="flow-' + s.id + '.json"',
+  );
+  return c.json(data);
+});
+backups.post("/backups/:backup/restore", async (c) => {
+  const s = await access(c, "manage");
+  const { name: label } = z.strictObject({ name }).parse(await c.req.json());
+  const data = await lookup(c, s.id);
+  const id = crypto.randomUUID(),
+    user = login(c).id;
+  const q = [
+    query(
+      c,
+      "INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,created) VALUES(?,?,?,?,?,?,?,?)",
+      id,
+      s.workspace,
+      label,
+      data.site.kind,
+      data.site.template,
+      data.site.locale,
+      data.site.timezone,
+      Date.now(),
+    ),
+  ];
+  for (const asset of data.images) {
+    const bytes = Buffer.from(asset.data, "base64");
+    await c.env.BUCKET.put("sites/" + id + "/media/" + asset.id, bytes);
+    q.push(
+      query(
+        c,
+        "INSERT INTO assets VALUES(?,?,?,?,?,?,?)",
+        id,
+        asset.id,
+        asset.name,
+        asset.width,
+        asset.height,
+        asset.bytes,
+        Date.now(),
+      ),
+    );
+  }
+  for (const p of data.pages) {
+    const pageId = crypto.randomUUID();
+    q.push(insertPage(c, id, p, user, pageId));
+    if (p.archived)
+      q.push(
+        query(
+          c,
+          "UPDATE pages SET archived=1,version=2 WHERE site=? AND id=?",
+          id,
+          pageId,
+        ),
+      );
+  }
+  for (const col of data.collections) {
+    const cid = crypto.randomUUID();
+    q.push(
+      query(
+        c,
+        "INSERT INTO collections VALUES(?,?,?,?)",
+        id,
+        cid,
+        col.name,
+        col.fields,
+      ),
+    );
+    for (const item of data.items.filter((it) => it.collection === col.id))
+      q.push(
+        query(
+          c,
+          "INSERT INTO collection_items VALUES(?,?,?,?,1)",
+          id,
+          cid,
+          crypto.randomUUID(),
+          item.data,
+        ),
+      );
+  }
+  q.push(audit(c, "backup.restored." + s.id, s.workspace, id));
+  await c.env.DB.batch(q);
+  return c.json({ id }, 201);
+});

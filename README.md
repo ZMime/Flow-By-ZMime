@@ -21,3 +21,9 @@ Licensed under [AGPL-3.0-or-later](LICENSE). Modified network deployments must o
 [Installation and hosting guide](DEPLOYMENT.md) · [Using Flow](docs/GUIDE.md)
 
 ![Visual designer](docs/designer.png)
+
+### Preview boundaries
+
+- [Connected editing](MCP_SPECIFICATION.md) requires your own OAuth provider. Five MCP tools cover draft reading, SEO checks and text changes.
+- Site snapshots restore into a new unpublished copy. Keep independent D1 and R2 backups.
+- Custom domains require manual operator configuration. Signed automated updates, full design systems and managed OAuth onboarding remain on the [backlog](docs/INVENTORY.md).

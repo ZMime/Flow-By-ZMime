@@ -1,3 +1,4 @@
+import { Backups } from "./Backups";
 import { Connections } from "./Connections";
 import Publish from "./Publish";
 import Content from "./Content";
@@ -123,6 +124,7 @@ export default function Dashboard({ state, load }: Props) {
                 </button>
                 {can(current.role, "manage") && (
                   <>
+                    <Backups site={current.id} reload={load} />
                     <Connections site={current.id} />
                     <button onClick={() => M("Collaborators")}>
                       <Users />

@@ -112,6 +112,15 @@ function Rich({
     onUpdate: ({ editor }) =>
       callback.current({ rich: editor.getJSON() as Block["rich"] }),
   });
+  useEffect(() => {
+    if (!editor) return;
+    const content = block.rich ?? {
+      type: "doc",
+      content: [{ type: "paragraph" }],
+    };
+    if (JSON.stringify(editor.getJSON()) !== JSON.stringify(content))
+      editor.commands.setContent(content, { emitUpdate: false });
+  }, [editor, block.rich]);
   return (
     <>
       {editor && (
@@ -141,7 +150,7 @@ function Styles({
     alignItems: ["center", "start", "end", "stretch"],
     justifyContent: ["center", "start", "end", "space-between"],
     gridTemplateColumns: ["1fr", "1fr 1fr", "1fr 1fr 1fr"],
-    fontFamily: ["system-ui", "Georgia", "monospace"],
+    fontFamily: ["system-ui", "Georgia", "serif", "monospace"],
     fontWeight: ["400", "500", "600", "700", "800"],
     textAlign: ["left", "center", "right"],
   };
@@ -292,13 +301,14 @@ export default function Designer({
   }
   function save(archive = !!page.archived) {
     void run(async () => {
+      const current = store.getState().present;
       const result = await api<{ version: number }>(path, {
-        ...d,
+        ...current,
         archived: archive,
         version,
       });
       V(result.version);
-      savePoint(d);
+      savePoint(current);
       if (archive !== !!page.archived) close();
     });
   }
@@ -310,7 +320,11 @@ export default function Designer({
       if (e.metaKey || e.ctrlKey) {
         if (e.key === "s") {
           e.preventDefault();
-          if (editable && !busy) save();
+          if (editable && !busy) {
+            if (document.activeElement instanceof HTMLInputElement)
+              document.activeElement.blur();
+            save();
+          }
         }
         if (
           e.key === "z" &&
@@ -611,7 +625,7 @@ export default function Designer({
               <label>
                 Title
                 <input
-                  key={version}
+                  key={d.title}
                   defaultValue={d.title}
                   maxLength={80}
                   onBlur={(e) =>
@@ -625,6 +639,7 @@ export default function Designer({
                 <label>
                   Path
                   <input
+                    key={d.slug}
                     defaultValue={d.slug}
                     onBlur={(e) =>
                       edit((v) => {

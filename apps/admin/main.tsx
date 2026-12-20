@@ -115,8 +115,8 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
     </>
   );
   const checks = [
-    { icon: Cloud, title: "Hosting", ok: true },
-    { icon: Database, title: "Database", ok: true },
+    { icon: Cloud, title: "Hosting", ok: state.host === location.host },
+    { icon: Database, title: "Database", ok: state.database },
     { icon: HardDrive, title: "File storage", ok: state.storage },
   ];
   return (
@@ -142,7 +142,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
               e.preventDefault();
               void run(async () => {
                 if (setup) {
-                  if (!state.ready || !state.storage) {
+                  if (!state.ready || checks.some((check) => !check.ok)) {
                     await load();
                     return;
                   }
@@ -202,6 +202,12 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                         </div>
                       ))}
                     </div>
+                    {!state.database && (
+                      <p role="alert">
+                        The database needs pending migrations. Check deployment
+                        logs and retry.
+                      </p>
+                    )}
                     {!state.ready && (
                       <p role="alert">
                         Your deployment needs a private setup key. Open Help for
@@ -330,7 +336,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
               )}
               <Submit busy={busy}>
                 {setup
-                  ? !state.ready || !state.storage
+                  ? !state.ready || checks.some((check) => !check.ok)
                     ? "Retry checks"
                     : [
                         "Get started",

@@ -23,3 +23,9 @@ Added standalone landing/index.html for flow.zmime.com. Fixed a skipped heading 
 
 ## Phase 6 · scoped MCP preview
 Initial hosted Verify workflow passed on c5ab259. Added optional OAuth-protected Streamable HTTP using the official SDK, pinned issuer signing keys and site grants. Local Chrome/workerd integration passed wrong-audience rejection, scope and foreign-site denial, dry run, versioned draft text change, revocation, public CSP and isolated HTML axe checks. The public HTML axe assertion was missing in the earlier committed regression file and is now explicitly exercised. See MCP_SPECIFICATION.md for external issuer requirements and remaining client trials.
+
+## Phase 7 · site snapshots
+Local D1/R2 tests passed PNG retrieval, invalid upload rejection, cross-site image denial, verified backup with image bytes and collection item, denied viewer backup, foreign restore denial, restoration to a fresh unpublished website, and unchanged live HTML. See docs/GUIDE.md for limits. This covers a manual content snapshot, not full disaster recovery. Daily runs, file import, release copies, installation export, retention management, signed updates and hosted migration trials remain open.
+
+## Hardening and measurement
+Seven unit tests passed including interrupted populated migration and retry. Three Playwright scenarios passed including official MCP client initialization, tool discovery and document retrieval. Lighthouse CI recorded 9 ms Journal median TBT with concurrent browser work and 3.5 ms on an isolated run, above the 0 ms target. Both are local lab measurements. Changed the new Journal starter to use the generic serif family and initialized starter descriptions from editable text. Existing sites and releases are untouched. Phases 8–10, production acceptance and remote Cloudflare checks remain open.

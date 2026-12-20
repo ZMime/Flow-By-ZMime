@@ -11,3 +11,9 @@
 9. Keep independent copies of D1 and R2. Revisions and release rollback do not protect against losing your Cloudflare account. See [update policy](../UPDATE_POLICY.md).
 
 ![Visual designer with a heading selected](designer.png)
+
+## Site copies and recovery
+
+Open a website → Backups → Create backup. Flow copies draft pages, posts, image bytes and collection records and checks the saved copy in storage. Download the JSON and keep it privately outside the account. Choose Restore copy, review counts and enter a new website name. The new site stays unpublished in the same workspace. Its new history starts at restoration. No credentials, grants, custom domains or live releases transfer. The preview supports 25 pages including archived drafts, 12 images, 10 collections, 40 collection records and 8 MB total. Restoring a downloaded file is not yet supported.
+
+For optional draft access from an external OAuth client, read [MCP setup](../MCP_SPECIFICATION.md).

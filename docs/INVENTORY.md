@@ -1,20 +1,22 @@
 # Acceptance backlog
 
-Each item must work through a supported entry point, reject invalid input and pass regression tests before closure. See PROGRESS.md for partial coverage.
+Each item must work through a supported entry point, reject invalid input and pass regression tests before closure. Checked entries indicate local test coverage only. See PROGRESS.md for partial coverage, remote gates and exceptions. Read each item with its surrounding requirements in PRODUCT_REQUIREMENTS.md, especially lists of prohibited credentials and destructive operations.
 
 
 ## 6. Official Cloudflare template compatibility
 
-- [ ] wrangler.jsonc
-- [ ] Official Wrangler configuration schema
-- [ ] Explicit compatibility date
-- [ ] Supported compatibility flags
-- [ ] Supported resource bindings
-- [ ] Standard build scripts
+- [x] wrangler.jsonc
+- [x] Official Wrangler configuration schema
+- [x] Explicit compatibility date
+- [x] Supported compatibility flags
+- [x] Supported resource bindings
+- [x] Standard build scripts
 - [ ] Standard deployment scripts
-- [ ] D1 migration directory
-- [ ] Workers Static Assets configuration
+- [x] D1 migration directory
+- [x] Workers Static Assets configuration
 - [ ] Automatic resource provisioning where supported
+Never hardcode the following in deployments.
+
 - [ ] ZMime account IDs.
 - [ ] Customer account IDs.
 - [ ] Production database UUIDs.
@@ -32,30 +34,30 @@ Each item must work through a supported entry point, reject invalid input and pa
 - [ ] Cloudflare provisions required infrastructure.
 - [ ] Flow displays deployment progress.
 - [ ] User opens the generated Flow URL.
-- [ ] User securely creates the first administrator.
-- [ ] User creates their first workspace.
-- [ ] User enters website name.
+- [x] User securely creates the first administrator.
+- [x] User creates their first workspace.
+- [x] User enters website name.
 - [ ] User selects website type.
 - [ ] User selects a starter template.
 - [ ] User optionally connects a custom domain.
-- [ ] User opens the visual designer.
-- [ ] User publishes their website.
+- [x] User opens the visual designer.
+- [x] User publishes their website.
 
 ### Installation wizard
 
-- [ ] Welcome screen.
-- [ ] Infrastructure health check.
-- [ ] Database connection verification.
-- [ ] Storage connection verification.
-- [ ] Secure administrator setup.
-- [ ] Workspace creation.
-- [ ] Website creation.
+- [x] Welcome screen.
+- [x] Infrastructure health check.
+- [x] Database connection verification.
+- [x] Storage connection verification.
+- [x] Secure administrator setup.
+- [x] Workspace creation.
+- [x] Website creation.
 - [ ] Language selection.
 - [ ] Timezone selection.
 - [ ] Template selection.
 - [ ] Optional custom domain.
 - [ ] Optional MCP connection.
-- [ ] Final setup summary.
+- [x] Final setup summary.
 
 ## 8. Hosting architecture
 
@@ -80,29 +82,29 @@ Each item must work through a supported entry point, reject invalid input and pa
 ### Public website delivery
 
 - [ ] Validate its content and design.
-- [ ] Compile the structured document into semantic HTML.
+- [x] Compile the structured document into semantic HTML.
 - [ ] Generate optimized CSS.
 - [ ] Generate minimal JavaScript only when required.
-- [ ] Generate SEO metadata.
+- [x] Generate SEO metadata.
 - [ ] Generate sitemap and robots configuration.
-- [ ] Create an immutable website release.
-- [ ] Store published files in R2.
-- [ ] Atomically activate the new release.
+- [x] Create an immutable website release.
+- [x] Store published files in R2.
+- [x] Atomically activate the new release.
 - [ ] Invalidate relevant caches.
 
 ## 9. Multi-website and multi-workspace architecture
 
-- [ ] Create multiple workspaces.
-- [ ] Create multiple websites per workspace.
+- [x] Create multiple workspaces.
+- [x] Create multiple websites per workspace.
 - [ ] Switch websites.
 - [ ] Clone websites.
-- [ ] Archive websites.
-- [ ] Restore archived websites.
+- [x] Archive websites.
+- [x] Restore archived websites.
 - [ ] Export websites.
 - [ ] Import websites.
 - [ ] Transfer website ownership.
-- [ ] Invite collaborators.
-- [ ] Assign website-specific permissions.
+- [x] Invite collaborators.
+- [x] Assign website-specific permissions.
 - [ ] Monitor website-specific usage.
 - [ ] Pages.
 - [ ] Blog posts.
@@ -275,7 +277,7 @@ Each item must work through a supported entry point, reject invalid input and pa
 - [ ] Responsive breakpoint controls.
 - [ ] Preview mode.
 - [ ] Publish controls.
-- [ ] Undo and redo.
+- [x] Undo and redo.
 - [ ] Search and command palette.
 - [ ] Keyboard shortcuts.
 - [ ] Zoom controls.
@@ -789,7 +791,7 @@ Each item must work through a supported entry point, reject invalid input and pa
 
 **Pages**
 
-- [ ] list_pages
+- [x] list_pages
 - [ ] get_page
 - [ ] create_page
 - [ ] update_page
@@ -913,15 +915,15 @@ Each item must work through a supported entry point, reject invalid input and pa
 
 ## 22. Authentication and authorization
 
-- [ ] Email and password.
+- [x] Email and password.
 - [ ] Secure password reset.
 - [ ] Email verification where configured.
 - [ ] Two-factor authentication.
 - [ ] Passkeys where supported.
 - [ ] Session management.
 - [ ] Session revocation.
-- [ ] Invitation links.
-- [ ] Recovery codes.
+- [x] Invitation links.
+- [x] Recovery codes.
 - [ ] Optional OAuth login.
 - [ ] Brute-force protection.
 - [ ] Turnstile integration.
@@ -1116,7 +1118,7 @@ Each item must work through a supported entry point, reject invalid input and pa
 
 - [ ] Automatic daily recovery checkpoints.
 - [ ] Pre-update backups.
-- [ ] Manual backups.
+- [x] Manual backups.
 - [ ] Site-specific backups.
 - [ ] Workspace backups.
 - [ ] Full installation exports.
@@ -1124,7 +1126,7 @@ Each item must work through a supported entry point, reject invalid input and pa
 - [ ] Media manifests.
 - [ ] Published release backups.
 - [ ] Configurable retention.
-- [ ] Backup integrity checks.
+- [x] Backup integrity checks.
 - [ ] Restore previews.
 - [ ] Selective restoration.
 - [ ] Backup download.
@@ -1317,18 +1319,18 @@ Each item must work through a supported entry point, reject invalid input and pa
 
 ## 40. Testing requirements
 
-- [ ] Unit tests.
-- [ ] Integration tests.
-- [ ] API tests.
-- [ ] End-to-end tests.
-- [ ] Authentication tests.
-- [ ] Authorization tests.
-- [ ] Tenant isolation tests.
+- [x] Unit tests.
+- [x] Integration tests.
+- [x] API tests.
+- [x] End-to-end tests.
+- [x] Authentication tests.
+- [x] Authorization tests.
+- [x] Tenant isolation tests.
 - [ ] MCP compatibility tests.
-- [ ] Database migration tests.
-- [ ] Backup and restore tests.
+- [x] Database migration tests.
+- [x] Backup and restore tests.
 - [ ] Update and rollback tests.
-- [ ] Publishing tests.
+- [x] Publishing tests.
 - [ ] Domain routing tests.
 - [ ] Cache isolation tests.
 - [ ] Accessibility tests.
@@ -1337,23 +1339,23 @@ Each item must work through a supported entry point, reject invalid input and pa
 - [ ] Fresh deployment into a new Cloudflare account.
 - [ ] Installation by a non-technical user.
 - [ ] Interrupted installation and recovery.
-- [ ] Unauthorized initial administrator claim.
-- [ ] Creation of multiple websites.
-- [ ] Multiple websites with identical page slugs.
+- [x] Unauthorized initial administrator claim.
+- [x] Creation of multiple websites.
+- [x] Multiple websites with identical page slugs.
 - [ ] Multiple custom domains.
 - [ ] Domain conflicts.
 - [ ] Cross-tenant access attempts.
-- [ ] Website publication.
+- [x] Website publication.
 - [ ] Failed publication recovery.
 - [ ] MCP connection.
-- [ ] MCP permission enforcement.
+- [x] MCP permission enforcement.
 - [ ] CMS upgrade with populated databases.
 - [ ] CMS upgrade with multiple websites.
 - [ ] CMS upgrade with custom templates.
 - [ ] CMS upgrade with existing domains.
 - [ ] Failed CMS upgrade and code rollback.
-- [ ] Backup restoration.
-- [ ] Individual website restoration.
+- [x] Backup restoration.
+- [x] Individual website restoration.
 - [ ] Free-tier resource exhaustion.
 - [ ] Unavailable ZMime release service.
 - [ ] Invalid release signature.
