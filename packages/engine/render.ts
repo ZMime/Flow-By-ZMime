@@ -1,5 +1,5 @@
 import { motionCSS } from "./motion";
-import { stylesFor, initial, type Context } from "./design";
+import { resolveDocument, stylesFor, initial, type Context } from "./design";
 import { draft, type Asset, type Block, type Draft, type Style } from "./index";
 export const escape = (v: string) =>
   v
@@ -29,8 +29,9 @@ export function render(
   context: Context = { library: initial.data, records: {} },
   submitBase?: string,
 ) {
-  const page = draft.parse(input),
-    { blocks, noindex, description } = page.document;
+  const page = draft.parse(input);
+  page.document = resolveDocument(page.document, context.library).document;
+  const { blocks, noindex, description } = page.document;
   let css =
     "*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}h1,h2,h3{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}p{margin:.6em 0}img{height:auto;max-width:100%}a{color:inherit}";
   if (blocks.some((b) => b.tag === "form"))

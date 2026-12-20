@@ -1,4 +1,8 @@
-import { initial, library } from "../../packages/engine/design";
+import {
+  initial,
+  library,
+  resolveDocument,
+} from "../../packages/engine/design";
 import { validateLinks } from "./design";
 import { Hono } from "hono";
 import { createHash } from "node:crypto";
@@ -82,6 +86,11 @@ function validate(json: string, site?: string) {
     if (Buffer.byteLength(JSON.stringify(p)) > 256000)
       fail(400, "A page exceeds the editor limit.");
   const design = data.design ?? initial.data;
+  try {
+    for (const p of data.pages) resolveDocument(p.document, design);
+  } catch {
+    fail(400, "Invalid linked component in the backup.");
+  }
   const blocks = [
     ...data.pages.flatMap((p) => p.document.blocks),
     ...design.components.flatMap((c) => c.blocks),

@@ -599,6 +599,29 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Insert Hero");
   await expect(page.frameLocator("iframe").locator("h1")).toHaveCount(2);
   await button("Undo");
+  await button("Link Hero");
+  const linkedTitle = page.frameLocator("iframe").locator("h1").last();
+  await button("Edit component Hero");
+  await page.getByLabel(/^Default h1/).fill("Shared heading");
+  await button("Save component");
+  await expect(linkedTitle).toHaveText("Shared heading");
+  await page.getByLabel(/^Override h1/).fill("Unique heading");
+  await expect(linkedTitle).toHaveText("Unique heading");
+  await button("Detach instance");
+  await expect(
+    page.getByRole("button", { name: "Detach instance" }),
+  ).toHaveCount(0);
+  await button("Undo");
+  await button("Reset text overrides");
+  await expect(linkedTitle).toHaveText("Shared heading");
+  await button("Edit component Hero");
+  await button("Library history");
+  await page.getByRole("button", { name: /Load library v3/ }).click();
+  await expect(page.getByLabel(/^Default h1/)).toHaveValue("Inline edit");
+  await button("Save component");
+  await expect(linkedTitle).toHaveText("Inline edit");
+  await button("Delete element");
+  await expect(page.frameLocator("iframe").locator("h1")).toHaveCount(1);
   await page.getByLabel("Element type").selectOption("form");
   await button("Add element");
   await button("Add field");
@@ -637,7 +660,18 @@ test("installation, recovery and tenant boundaries", async ({
   await page.screenshot({ path: "output/playwright/library.png" });
   await button("Close designer");
   const lib = await get(base + "design");
-  expect(lib.version).toBe(3);
+  expect(lib.version).toBe(5);
+  expect(
+    (await guest.request.get(path + base + "design/versions/3")).status(),
+  ).toBe(404);
+  expect(
+    (
+      await post(base + "design", {
+        version: 5,
+        data: { ...lib.data, components: [] },
+      })
+    ).status(),
+  ).toBe(400);
   expect((await g(pub + "design", lib)).status()).toBe(404);
   expect((await post(base + "design", { ...lib, version: 1 })).status()).toBe(
     409,
@@ -679,6 +713,54 @@ test("installation, recovery and tenant boundaries", async ({
     lib.data,
   );
   expect((await get("sites/" + linkedCopy.id + "/report")).count).toBe(2);
+  const ref = "sites/" + linkedCopy.id + "/";
+  const refPath = ref + "pages/" + (await get(ref + "pages"))[0].id;
+  const linkedDoc = await get(refPath);
+  const inst = {
+    ...element("instance"),
+    instance: { component: lib.data.components[0].id },
+  };
+  const value = {
+    kind: "page",
+    slug: "",
+    title: "Linked page",
+    version: linkedDoc.version,
+    archived: false,
+    document: { ...linkedDoc.document, blocks: [inst] },
+  };
+  expect((await post(refPath, value)).status()).toBe(200);
+  const publishLinked = async () => {
+    const r = await get(ref + "report");
+    return post(ref + "publish", {
+      versions: r.versions,
+      etag: (await get(ref + "releases")).etag,
+    });
+  };
+  expect((await publishLinked()).status()).toBe(201);
+  const readLinked = async () =>
+    (await p.get("/s/" + linkedCopy.id + "/")).text();
+  expect(await readLinked()).toContain("Inline edit");
+  const revised = await get(ref + "design");
+  const reviewBefore = await get(ref + "report");
+  revised.data.components[0].blocks.find(
+    (b: { tag: string }) => b.tag === "h1",
+  ).text = "New <shared> heading";
+  const replace = () => post(ref + "design", revised);
+  expect(
+    (await Promise.all([replace(), replace()])).map((r) => r.status()).sort(),
+  ).toEqual([200, 409]);
+  expect(await readLinked()).toContain("Inline edit");
+  expect(
+    (
+      await post(ref + "publish", {
+        versions: reviewBefore.versions,
+        etag: (await get(ref + "releases")).etag,
+      })
+    ).status(),
+  ).toBe(409);
+  expect((await publishLinked()).status()).toBe(201);
+  expect(await readLinked()).toContain("New &lt;shared&gt; heading");
+  expect((await get(base + "design")).data).toEqual(lib.data);
   const dupe = await (
     await post(base + "pages/" + originalHome.id + "/duplicate", {
       version: loaded.version,

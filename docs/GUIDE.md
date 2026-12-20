@@ -22,7 +22,11 @@ For optional draft access from an external OAuth client, read [MCP setup](../MCP
 
 In Navigator, select an element. In Site library add a color, then Save style to turn the element’s current style into a named style. Optionally link text or background to a color token. Select a style name to attach or detach it from another element. Later styles override earlier ones at the same breakpoint. Local overrides win. Use Clear local overrides to return to the shared appearance. Library changes save immediately across drafts. Save the page separately to retain its assignments.
 
-Save selection copies an element and its children to Components. Insert a copy to customize it independently. A copy keeps its references to shared styles. Existing copies do not track changes to the source tree.
+Save selection stores an element and its children under Components. **Copy** inserts an independent copy of the outer layout. **Link** adds an instance that follows changes to the library. An instance can override plain text, image descriptions and the root's responsive styles. Select it in the navigator and choose Detach instance to turn the full expanded layout into independent blocks. Copies and detached blocks keep shared style references.
+
+Choose Edit beside a component to change its name or default text. To replace its layout, select a regular source element first and check Replace layout. Overrides follow element IDs and can disappear when the source layout changes. Under Library history, load one of the latest 30 library revisions and save the component to restore its definition. This creates a new library revision. The rest of the library stays current. A restored component uses the current definitions of any nested references.
+
+You can include another linked component inside your selection. Flow rejects cycles. Check the expanded page limit of 150 elements, nesting depth of eight, and the existing collection and style limits. Reload other open editors to see library changes. Review every affected draft before publishing. Live releases remain unchanged until activation.
 
 To display collection items, choose collection in the element list. Choose the collection and mark only fields safe to make public. The first field starts selected. Choose up to six fields and one to twelve recent rows. The editor loads records when opened. Reopen it after changing items elsewhere. Publishing uses the latest records at review time. New collection data requires another review.
 

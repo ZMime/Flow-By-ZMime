@@ -1,9 +1,12 @@
 import { Interactions } from "./Interactions";
+import { Linked } from "./Components";
 import { FormBuilder } from "./FormBuilder";
 import { LibraryPanel, Binding } from "./Library";
 import {
   initial,
   instantiate,
+  resolveDocument,
+  detach,
   type Design,
   type Collection,
   type RecordsByCollection,
@@ -233,8 +236,19 @@ export default function Designer({
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty]);
+  const expanded = (() => {
+    try {
+      return resolveDocument(d.document, design.data);
+    } catch {
+      return null;
+    }
+  })();
   const sources = Array.from(
-    new Set(blocks.flatMap((b) => (b.binding ? [b.binding.collection] : []))),
+    new Set(
+      (expanded?.document.blocks ?? blocks).flatMap((b) =>
+        b.binding ? [b.binding.collection] : [],
+      ),
+    ),
   ).join(",");
   useEffect(() => {
     let active = true;
@@ -331,15 +345,17 @@ export default function Designer({
     return () => window.removeEventListener("keydown", keys);
   });
 
-  const content = render(
-    d,
-    site.locale,
-    location.origin + "/s/" + site.id + "/",
-    location.origin + "/api/v1/" + base + "media/",
-    assets,
-    view ? undefined : selected,
-    { library: design.data, records },
-  );
+  const content = !expanded
+    ? "<p>Check linked components, page size and nesting limits in the navigator.</p>"
+    : render(
+        { ...d, document: expanded.document },
+        site.locale,
+        location.origin + "/s/" + site.id + "/",
+        location.origin + "/api/v1/" + base + "media/",
+        assets,
+        view ? undefined : selected,
+        { library: design.data, records },
+      );
   return (
     <div className="designer">
       <header>
@@ -427,9 +443,11 @@ export default function Designer({
                 value={tag}
                 onChange={(e) => T(e.target.value as Block["tag"])}
               >
-                {tags.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
+                {tags
+                  .filter((t) => t !== "instance")
+                  .map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
               </select>
               <button
                 className="primary"
@@ -566,7 +584,8 @@ export default function Designer({
                   return;
                 e.preventDefault();
                 const id = (e.target as HTMLElement).closest("[id]")?.id;
-                if (id && !view) S(id.slice(1));
+                if (id && !view)
+                  S(expanded?.owners.get(id.slice(1)) ?? id.slice(1));
               });
             }}
           />
@@ -615,7 +634,22 @@ export default function Designer({
                     </button>
                   </div>
                 </div>
-                {b.tag === "form" && b.form ? (
+                {b.instance ? (
+                  <Linked
+                    block={b}
+                    lib={design.data}
+                    update={update}
+                    detach={() =>
+                      edit((v) => {
+                        v.document.blocks = detach(
+                          d.document,
+                          design.data,
+                          b.id,
+                        );
+                      })
+                    }
+                  />
+                ) : b.tag === "form" && b.form ? (
                   <FormBuilder
                     form={b.form}
                     change={(form) => update({ form })}
@@ -755,7 +789,13 @@ export default function Designer({
                   }
                 />
               </label>
-              {[...audit(d), ...contrastIssues(d, design.data)].map((msg) => (
+              {[
+                ...audit({ ...d, document: expanded?.document ?? d.document }),
+                ...contrastIssues(
+                  { ...d, document: expanded?.document ?? d.document },
+                  design.data,
+                ),
+              ].map((msg) => (
                 <p key={msg}>{msg}</p>
               ))}
               {page.slug && (

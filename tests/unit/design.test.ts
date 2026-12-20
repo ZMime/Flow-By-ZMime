@@ -2,6 +2,9 @@ import { it, expect } from "vitest";
 import { starter, element } from "../../packages/engine";
 import {
   componentTree,
+  instance,
+  resolveDocument,
+  detach,
   instantiate,
   initial,
   library,
@@ -65,4 +68,65 @@ it("validates token references and lets local properties take priority", () => {
     color: "#123456",
   });
   expect(stylesFor(b, "mobile", design)).toEqual({ padding: 10 });
+});
+
+it("expands nested components with isolated instance IDs, local overrides and stable output", () => {
+  const parent = element("header"),
+    label = element("p", "Team", {}, parent.id),
+    nav = element("nav");
+  const a = crypto.randomUUID(),
+    b = crypto.randomUUID(),
+    nested = instance(a, nav.id);
+  nested.instance!.overrides = { [label.id]: "Editorial" };
+  const lib = library.parse({
+    ...initial.data,
+    components: [
+      { id: a, name: "Header", blocks: [parent, label] },
+      { id: b, name: "Navigation", blocks: [nav, nested] },
+    ],
+  });
+  const first = instance(b),
+    second = instance(b);
+  first.mobile.padding = 15;
+  const doc = { ...page().document, blocks: [first, second] };
+  const result = resolveDocument(doc, lib);
+  expect(result.document.blocks[0].mobile.padding).toBe(15);
+  expect(result.document.blocks[2].text).toBe("Editorial");
+  expect(result.owners.get(result.document.blocks[2].id)).toBe(first.id);
+  expect(new Set(result.document.blocks.map((b) => b.id)).size).toBe(6);
+  expect(resolveDocument(doc, lib)).toEqual(result);
+  expect(detach(doc, lib, first.id).filter((b) => b.instance)).toEqual([
+    second,
+  ]);
+  expect(doc.blocks).toHaveLength(2);
+});
+it("rejects cycles, foreign components and excessive expansion", () => {
+  const root = element("nav"),
+    id = crypto.randomUUID();
+  const data = {
+    ...initial.data,
+    components: [
+      { id, name: "Recursive", blocks: [root, instance(id, root.id)] },
+    ],
+  };
+  expect(library.safeParse(data).success).toBe(false);
+  expect(() =>
+    resolveDocument(
+      { ...page().document, blocks: [instance(id)] },
+      initial.data,
+    ),
+  ).toThrow();
+  const lib = library.parse({
+    ...initial.data,
+    components: [{ id, name: "Hero", blocks: page().document.blocks }],
+  });
+  expect(() =>
+    resolveDocument(
+      {
+        ...page().document,
+        blocks: Array.from({ length: 40 }, () => instance(id)),
+      },
+      lib,
+    ),
+  ).toThrow();
 });

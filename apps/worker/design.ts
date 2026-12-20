@@ -26,6 +26,11 @@ export function validateLinks(
   fields: Map<string, number>,
 ) {
   for (const b of blocks) {
+    if (
+      b.instance &&
+      !lib.components.some((t) => t.id === b.instance?.component)
+    )
+      fail(400, "Choose components from this website.");
     if (b.classes?.some((id) => !lib.classes.some((c) => c.id === id)))
       fail(400, "Choose styles from this website.");
     if (b.binding) {
@@ -45,7 +50,7 @@ export async function checkLinks(
   blocks: Block[],
   lib?: Library,
 ) {
-  if (!blocks.some((b) => b.binding || b.classes?.length)) return;
+  if (!blocks.some((b) => b.instance || b.binding || b.classes?.length)) return;
   const collections = (
     await query(
       c,
@@ -85,6 +90,30 @@ designs.get("/design", async (c) => {
   const s = await access(c);
   return c.json(await designFor(c, s.id));
 });
+designs.get("/design/versions", async (c) => {
+  const s = await access(c);
+  return c.json(
+    (
+      await query(
+        c,
+        "SELECT version,updated FROM design_history WHERE site=? ORDER BY version DESC LIMIT 30",
+        s.id,
+      ).all()
+    ).results,
+  );
+});
+designs.get("/design/versions/:version", async (c) => {
+  const s = await access(c),
+    version = z.coerce.number().int().positive().parse(c.req.param("version"));
+  const row = await query(
+    c,
+    "SELECT data FROM design_history WHERE site=? AND version=?",
+    s.id,
+    version,
+  ).first<string>("data");
+  if (!row) fail(404, "Library revision not found.");
+  return c.json({ version, data: library.parse(JSON.parse(row)) });
+});
 designs.post("/design", async (c) => {
   const s = await access(c, "edit"),
     user = login(c).id;
@@ -100,6 +129,12 @@ designs.post("/design", async (c) => {
     )
   )
     fail(400, "Existing shared styles must be preserved.");
+  if (
+    current.data.components.some(
+      (old) => !data.components.some((item) => old.id === item.id),
+    )
+  )
+    fail(400, "Keep existing components so linked pages can still render.");
   const blocks = data.components.flatMap((item) => item.blocks);
   await checkLinks(c, s.id, blocks, data);
   const images = [

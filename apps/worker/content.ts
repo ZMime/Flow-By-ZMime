@@ -1,4 +1,5 @@
-import { checkLinks } from "./design";
+import { resolveDocument } from "../../packages/engine/design";
+import { checkLinks, designFor } from "./design";
 import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
@@ -27,6 +28,18 @@ export function insertPage(
   );
 }
 export async function checkAssets(c: C, site: string, d: Doc) {
+  if (d.blocks.some((b) => b.instance)) {
+    const lib = (await designFor(c, site)).data;
+    await checkLinks(c, site, d.blocks, lib);
+    try {
+      d = resolveDocument(d, lib).document;
+    } catch {
+      fail(
+        400,
+        "Linked component is missing or the expanded page exceeds editor limits.",
+      );
+    }
+  }
   await checkLinks(c, site, d.blocks);
   const ids = [...new Set(d.blocks.flatMap((b) => (b.image ? [b.image] : [])))];
   if (ids.length > 30) fail(400, "Use up to 30 different images per page.");

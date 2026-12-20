@@ -1,3 +1,4 @@
+import { Components } from "./Components";
 import { useState } from "react";
 import { Modal, api, useTask, Submit } from "../admin/ui";
 import type { Block } from "../../packages/engine";
@@ -187,12 +188,8 @@ export function LibraryPanel({
         </>
       )}
       <h3>Components</h3>
-      {lib.components.map((t) => (
-        <button key={t.id} onClick={() => insert(t.blocks)}>
-          Insert {t.name}
-        </button>
-      ))}
-      {block && (
+      <Components {...{ base, design, block, blocks, insert, set }} />
+      {block && !block.instance && (
         <button onClick={() => open("Component")}>+ Save selection</button>
       )}
       {dialog && (
@@ -275,8 +272,8 @@ export function LibraryPanel({
             )}
             {dialog === "Component" && (
               <p>
-                Save this element and its children. Inserted copies can be
-                edited independently.
+                Save this element and its children. Link instances to share
+                changes, or copy the layout for independent editing.
               </p>
             )}
             {dialog === "Shared style" && (

@@ -467,14 +467,14 @@ Never hardcode the following in deployments.
 
 ### Components
 
-- [ ] Reusable components.
+- [x] Reusable components.
 - [ ] Component properties.
 - [ ] Component slots.
 - [ ] Component variants.
-- [ ] Nested components.
-- [ ] Component overrides.
-- [ ] Detaching instances.
-- [ ] Component version history.
+- [x] Nested components.
+- [x] Component overrides.
+- [x] Detaching instances.
+- [x] Component version history.
 - [ ] Global headers and footers.
 - [ ] Cross-website component libraries.
 

@@ -22,6 +22,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
 import { decode } from "./content";
+import { resolveDocument } from "../../packages/engine/design";
 import { measure } from "./analytics";
 import { receive } from "./forms";
 import {
@@ -169,6 +170,13 @@ export async function snapshot(
     ).all<Asset>()
   ).results;
   const design = await designFor(c, s.id);
+  for (const p of pages) {
+    try {
+      p.document = resolveDocument(p.document, design.data).document;
+    } catch {
+      fail(400, "Check linked components and page size on " + p.title);
+    }
+  }
   const blocks = pages.flatMap((p) => p.document.blocks);
   const forms = blocks.filter((b) => b.form);
   if (forms.length > 10) fail(400, "Use at most ten forms per site.");

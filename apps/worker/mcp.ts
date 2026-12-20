@@ -409,7 +409,7 @@ export async function mcp(c: C) {
         const p = await readPage(c, site, page);
         if (p.archived || p.version !== version) throw Error("Reload draft");
         const b = p.document.blocks.find((x) => x.id === element);
-        if (!b || ["rich", "form", "collection"].includes(b.tag))
+        if (!b || ["rich", "form", "collection", "instance"].includes(b.tag))
           throw Error("Choose plain text");
         const previous = b.text;
         b.text = text;

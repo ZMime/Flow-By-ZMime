@@ -19,6 +19,7 @@ export const tags = [
   "rich",
   "collection",
   "form",
+  "instance",
 ] as const;
 export const containers: readonly string[] = tags.slice(0, 8);
 const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
@@ -122,6 +123,12 @@ export const block = z.strictObject({
   id: z.uuid(),
   parent: z.uuid().nullable(),
   tag: z.enum(tags),
+  instance: z
+    .strictObject({
+      component: z.uuid(),
+      overrides: z.record(z.uuid(), z.string().max(20000)).optional(),
+    })
+    .optional(),
   motion: motion.optional(),
   expanded: z.boolean().optional(),
   text: z.string().max(20000),
@@ -174,6 +181,7 @@ export const doc = z
     const parents = new Map<string, number>();
     const ids = new Set<string>();
     for (const b of d.blocks) {
+      if ((b.tag === "instance") !== !!b.instance) return false;
       if ((b.tag === "form") !== !!b.form) return false;
       const depth = b.parent === null ? 0 : (parents.get(b.parent) ?? 99) + 1;
       if (ids.has(b.id) || depth > 8) return false;
