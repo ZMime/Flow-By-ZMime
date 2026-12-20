@@ -1,3 +1,4 @@
+import { unzipSync, strFromU8 } from "fflate";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SignJWT, importJWK } from "jose";
@@ -566,6 +567,100 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(409);
   await page.goto("/");
+  const releaseApi = base + "releases";
+  const publishedState = await get(releaseApi);
+  const activeID = publishedState.active;
+  const exported = await p.get(path + releaseApi + "/" + activeID + "/export");
+  expect(exported.status()).toBe(200);
+  const zip = unzipSync(await exported.body());
+  expect(strFromU8(zip["index.html"])).toContain("Inline edit");
+  expect(strFromU8(zip["blog/news/index.html"])).toContain("Robin");
+  expect(strFromU8(zip["_redirects"])).toContain("/newsroom /blog/news 301");
+  expect((await get(releaseApi + "/" + activeID + "/compare"))[0].change).toBe(
+    "Added",
+  );
+  expect(
+    (
+      await guest.request.get(
+        path + pub + "releases/" + first.active + "/export",
+      )
+    ).status(),
+  ).toBe(404);
+  expect(
+    (await p.get(path + pub + "releases/" + activeID + "/export")).status(),
+  ).toBe(404);
+  const payloadForRelease = {
+    versions: (await get(base + "report")).versions,
+    etag: publishedState.etag,
+  };
+  const staged = await post(base + "publish", {
+    ...payloadForRelease,
+    mode: "stage",
+  });
+  expect(staged.status()).toBe(201);
+  expect((await get(releaseApi)).active).toBe(activeID);
+  const queued = await (
+    await post(base + "publish", {
+      ...payloadForRelease,
+      mode: "schedule",
+      due: Date.now() + 86400000,
+    })
+  ).json();
+  expect(
+    (
+      await post(base + "publish", {
+        ...payloadForRelease,
+        mode: "schedule",
+        due: Date.now() + 86400000,
+      })
+    ).status(),
+  ).toBe(409);
+  expect((await post(releaseApi + "/" + queued.id + "/cancel", {})).ok()).toBe(
+    true,
+  );
+  const job = await (
+    await post(base + "publish", {
+      ...payloadForRelease,
+      mode: "schedule",
+      due: Date.now() + 1000,
+    })
+  ).json();
+  expect(job.id).toBeTruthy();
+  await expect
+    .poll(
+      async () => {
+        await p.get("/__scheduled");
+        return (await get(releaseApi)).active;
+      },
+      { timeout: 10000 },
+    )
+    .toBe(job.id);
+  const currentRelease = await get(releaseApi);
+  const pending = await (
+    await post(base + "publish", {
+      ...payloadForRelease,
+      etag: currentRelease.etag,
+      mode: "schedule",
+      due: Date.now() + 1000,
+    })
+  ).json();
+  expect(
+    (
+      await post(base + "activate", { id: activeID, etag: currentRelease.etag })
+    ).ok(),
+  ).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        await p.get("/__scheduled");
+        return (await get(releaseApi)).releases.find(
+          (r: { id: string }) => r.id === pending.id,
+        )?.state;
+      },
+      { timeout: 10000 },
+    )
+    .toBe("conflict");
+  expect((await get(releaseApi)).active).toBe(activeID);
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

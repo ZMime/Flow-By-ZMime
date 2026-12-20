@@ -41,7 +41,13 @@ it("escapes feed and JSON-LD markup, and omits excluded posts", () => {
     category: "A & B",
     excerpt: "<em>News</em>",
   };
-  const html = render({title:p.title,slug:p.slug,kind:p.kind,document:p.document}, "en", "https://example.org/", "/", []);
+  const html = render(
+    { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
+    "en",
+    "https://example.org/",
+    "/",
+    [],
+  );
   expect(html).not.toContain("<script>alert");
   expect(
     JSON.parse(html.split('application/ld+json">')[1].split("</script>")[0])

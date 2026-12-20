@@ -482,4 +482,9 @@ api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.route("/api/v1", api);
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
-export default app;
+import { runScheduled } from "./releases";
+import type { Bindings } from "./service";
+export default {
+  fetch: app.fetch,
+  scheduled: async (_: ScheduledController, env: Bindings) => runScheduled(env),
+};

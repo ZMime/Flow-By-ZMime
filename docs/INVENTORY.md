@@ -240,7 +240,7 @@ Never hardcode the following in deployments.
 - [ ] publishing_jobs
 - [ ] releases
 - [ ] release_files
-- [ ] scheduled_publications
+- [x] scheduled_publications
 - [ ] mcp_connections
 - [ ] oauth_clients
 - [ ] oauth_authorizations
@@ -1021,18 +1021,18 @@ Never hardcode the following in deployments.
 
 ## 27. Publishing and version control
 
-- [ ] Draft.
-- [ ] Preview.
-- [ ] Staging.
-- [ ] Production.
-- [ ] Scheduled publishing.
-- [ ] Unpublishing.
-- [ ] Release history.
-- [ ] Release comparison.
-- [ ] Atomic activation.
-- [ ] Rollback.
+- [x] Draft.
+- [x] Preview.
+- [x] Staging.
+- [x] Production.
+- [x] Scheduled publishing.
+- [x] Unpublishing.
+- [x] Release history.
+- [x] Release comparison.
+- [x] Atomic activation.
+- [x] Rollback.
 - [ ] Per-page publishing.
-- [ ] Full-site publishing.
+- [x] Full-site publishing.
 - [ ] Bulk website publishing.
 
 ## 28. Automatic CMS updates

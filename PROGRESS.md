@@ -43,3 +43,6 @@ Local strict checks, ten unit tests, Vite build and all three Playwright scenari
 
 ## Editing, blog and SEO
 Local TypeScript, production build, thirteen unit tests and the complete three-scenario Playwright run passed. Tested duplicate draft and stale duplicate denial, canvas text editing, a query-preserving 301, RSS category escaping, rendered byline, structured data escaping, feed exclusion and contrast detection. The shared canvas uses an approximation of inherited sizes for contrast. Manual keyboard, assistive technology and live crawler testing remain open.
+
+## Release controls
+Added private staging, per-page revision comparison, scheduled site activation with cancellation and static ZIP export. Fresh local migrations through 0007 and both Playwright runs passed with fflate 0.8.4. Covered authorization, conflict on a changed pointer, activation via a simulated Cron Trigger, ZIP contents and cancellation. Production dependency audit passed. Actual trigger timing, plan limits and cross-region consistency need live tests.

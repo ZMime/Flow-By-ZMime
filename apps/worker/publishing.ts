@@ -1,3 +1,14 @@
+import {
+  hashBytes,
+  checkedRoutes,
+  prefix,
+  pointer,
+  setLive,
+  exportRelease,
+  compareRelease,
+  cancelSchedule,
+  type Manifest,
+} from "./releases";
 import { checkLinks, designFor, getRecords } from "./design";
 import { digest } from "../../packages/auth";
 import {
@@ -17,9 +28,6 @@ import type { Site } from "../../packages/core";
 
 export const publishing = new Hono<App>();
 const root = (site: string) => "sites/" + site + "/";
-const prefix = (site: string, release: string) =>
-  root(site) + "releases/" + release + "/";
-const pointer = (site: string) => root(site) + "active.json";
 const uuid = z.uuid();
 type Active = { id: string | null; origin: string; routes?: Redirect[] };
 async function active(c: C, site: string) {
@@ -201,6 +209,7 @@ async function snapshot(c: C, s: Site) {
     "User-agent: *\nAllow: /\nSitemap: " + base + "sitemap.xml\n",
   );
   return {
+    pages,
     media,
     files,
     routes,
@@ -223,17 +232,13 @@ async function activate(
   expected: string | null,
   routes: Redirect[] = [],
 ) {
-  const result = await c.env.BUCKET.put(
-    pointer(s.id),
-    JSON.stringify({
-      id,
-      origin: new URL(c.req.url).origin,
-      routes,
-      activation: crypto.randomUUID(),
-    }),
-    {
-      onlyIf: expected ? { etagMatches: expected } : { etagDoesNotMatch: "*" },
-    },
+  const result = await setLive(
+    c.env,
+    new URL(c.req.url).origin,
+    s.id,
+    id,
+    expected,
+    routes,
   );
   if (!result)
     fail(
@@ -241,13 +246,16 @@ async function activate(
       "Another release changed the live site. Refresh before publishing again.",
     );
 }
+publishing.get("/releases/:release/export", exportRelease);
+publishing.get("/releases/:release/compare", compareRelease);
+publishing.post("/releases/:release/cancel", cancelSchedule);
 publishing.get("/releases", async (c) => {
   const s = await access(c);
   const { value, etag } = await active(c, s.id);
   const releases = (
     await query(
       c,
-      "SELECT id,created,files,bytes,base FROM releases WHERE site=? ORDER BY created DESC LIMIT 50",
+      "SELECT r.id,r.created,r.files,r.bytes,r.base,j.state,j.due, m.release IS NOT NULL AS verified FROM releases r LEFT JOIN scheduled_publications j ON j.site=r.site AND j.release=r.id LEFT JOIN release_contents m ON m.site=r.site AND m.release=r.id WHERE r.site=? ORDER BY r.created DESC LIMIT 50",
       s.id,
     ).all()
   ).results;
@@ -266,14 +274,38 @@ const expected = z.string().max(128).nullable();
 publishing.post("/publish", async (c) => {
   const s = await access(c, "publish");
   const input = z
-    .strictObject({ etag: expected, versions: z.array(z.string()).max(26) })
+    .strictObject({
+      etag: expected,
+      versions: z.array(z.string()).max(26),
+      mode: z.enum(["publish", "stage", "schedule"]).default("publish"),
+      due: z.number().int().optional(),
+    })
     .parse(await c.req.json());
-  const { media, files, report, routes } = await snapshot(c, s);
+  if (
+    input.mode === "schedule" &&
+    (!input.due ||
+      input.due <= Date.now() ||
+      input.due > Date.now() + 366 * 86400000)
+  )
+    fail(400, "Choose a future time within one year.");
+  const { media, files, report, routes, pages } = await snapshot(c, s);
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
     fail(409, "A draft changed. Review the current pages before publishing.");
   const id = crypto.randomUUID(),
     dir = prefix(s.id, id);
-  await c.env.BUCKET.put(dir + "routes.json", JSON.stringify(routes));
+  const manifest: Manifest = {
+    routes,
+    files: Array.from(files, ([key, value]) => ({
+      key,
+      hash: hashBytes(value),
+    })),
+    pages: pages.map(({ id, title, slug, version }) => ({
+      id,
+      title,
+      slug,
+      version,
+    })),
+  };
   for (const [name, value] of files) await c.env.BUCKET.put(dir + name, value);
   for (const asset of media) {
     const src = await c.env.BUCKET.get(root(s.id) + "media/" + asset);
@@ -282,7 +314,11 @@ publishing.post("/publish", async (c) => {
         409,
         "The selected image is unavailable. Previous release retained.",
       );
-    await c.env.BUCKET.put(dir + "_media/" + asset, await src.arrayBuffer());
+    const image = new Uint8Array(await src.arrayBuffer());
+    if (hashBytes(image) !== asset)
+      fail(409, "Image checksum mismatch. Previous release retained.");
+    manifest.files.push({ key: "_media/" + asset, hash: asset });
+    await c.env.BUCKET.put(dir + "_media/" + asset, image);
   }
   await c.env.DB.batch([
     query(
@@ -296,9 +332,30 @@ publishing.post("/publish", async (c) => {
       report.bytes,
       report.base,
     ),
-    audit(c, "release.staged." + id, s.workspace, s.id),
+    query(
+      c,
+      "INSERT INTO release_contents VALUES(?,?,?)",
+      s.id,
+      id,
+      JSON.stringify(manifest),
+    ),
+    ...(input.mode === "schedule"
+      ? [
+          query(
+            c,
+            "INSERT INTO scheduled_publications VALUES(?,?,?,?,?,?,'pending')",
+            s.id,
+            id,
+            c.get("user")!.id,
+            input.etag,
+            input.due,
+            Date.now(),
+          ),
+        ]
+      : []),
+    audit(c, "release." + input.mode + "." + id, s.workspace, s.id),
   ]);
-  await activate(c, s, id, input.etag, routes);
+  if (input.mode === "publish") await activate(c, s, id, input.etag, routes);
   return c.json({ id }, 201);
 });
 publishing.post("/activate", async (c) => {
@@ -323,15 +380,7 @@ publishing.post("/activate", async (c) => {
     s.workspace,
     s.id,
   ).run();
-  const manifest = input.id
-    ? await c.env.BUCKET.get(prefix(s.id, input.id) + "routes.json")
-    : null;
-  await activate(
-    c,
-    s,
-    input.id,
-    input.etag,
-    manifest ? await manifest.json<Redirect[]>() : [],
-  );
+  const routes = input.id ? await checkedRoutes(c.env, s.id, input.id) : [];
+  await activate(c, s, input.id, input.etag, routes);
   return c.json({ ok: true });
 });

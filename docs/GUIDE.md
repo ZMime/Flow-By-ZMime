@@ -32,3 +32,11 @@ Use the copy icon next to a page or post to create an independent draft. The cop
 For posts, fill in Post details to add an author, category, excerpt and comma-separated tags. Flow estimates reading time from the draft text. The published feed is at feed.xml relative to your public home page. Hide from search also removes a post from the feed. It remains public at its address.
 
 After editing a path, choose Keep links from the previous path in Redirects, or add another old path and choose 301 or 302. Use site-relative paths such as old-news without a leading slash. Each one must be unique and cannot be the current address of any active page. Review, save and publish the site. Rolling back a release also restores its redirects.
+
+## Stage, schedule or download a release
+
+Publish opens a review of all saved active drafts. Choose Publish now, Stage privately, or Schedule publication. A staged release stays private until activated. Scheduling captures the reviewed files immediately. Later edits stay in drafts. Pick a date in the time zone shown on your device. Only one pending job is supported per site. The Worker checks one due job per five-minute tick across the installation, so busy installations can experience delays.
+
+Open Releases to compare page revisions with current drafts, cancel pending work, activate a snapshot or download the static ZIP. Comparison excludes changes to shared styles and collection data. A schedule marked conflict means the live pointer changed. Review the new state before scheduling again. Revoked means publishing permission or site access was unavailable. If a job failed, inspect storage and create another release.
+
+Static ZIPs contain the HTML pages, published images, robots.txt, sitemap.xml, feed.xml and an optional _redirects file. Extract before opening index.html. Canonical, social and discovery addresses remain tied to the original site. Check the target host's routing before relying on redirects. Uploading assets to a hosting provider is separate from downloading the file. Legacy releases created without a file manifest do not offer export or comparison.

@@ -7,6 +7,9 @@ type Releases = {
   base: string;
   etag: string | null;
   releases: {
+    verified: number;
+    state: string | null;
+    due: number | null;
     created: number;
     id: string;
     files: number;
@@ -22,6 +25,12 @@ type Report = {
   base: string;
 };
 export default function Publish({ site }: { site: Site }) {
+  const [mode, setMode] = useState("publish"),
+    [time, setTime] = useState(""),
+    [changes, setChanges] = useState<{
+      id: string;
+      list: { title: string; change: string }[];
+    }>();
   const [state, S] = useState<Releases>(),
     [report, R] = useState<Report>(),
     [past, H] = useState(false);
@@ -75,6 +84,8 @@ export default function Publish({ site }: { site: Site }) {
             onClick={() =>
               run(async () => {
                 await refresh();
+                setMode("publish");
+                setTime("");
                 R(await api(base + "report"));
               })
             }
@@ -88,9 +99,45 @@ export default function Publish({ site }: { site: Site }) {
       {report && (
         <Modal title="Review website" close={() => R(undefined)}>
           <p>
-            All {report.count} active drafts will become public at {report.base}{" "}
-            · {Math.ceil(report.bytes / 1024)} KB total
+            {report.count} saved drafts · {report.base} ·{" "}
+            {Math.ceil(report.bytes / 1024)} KB total
           </p>
+          {allowed && (
+            <>
+              <label>
+                Publication
+                <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                  <option value="publish">Publish now</option>
+                  <option value="stage">Stage privately</option>
+                  <option value="schedule">Schedule publication</option>
+                </select>
+              </label>
+              {mode === "schedule" && (
+                <>
+                  <label>
+                    Publish after (
+                    {Intl.DateTimeFormat().resolvedOptions().timeZone})
+                    <input
+                      type="datetime-local"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                    />
+                  </label>
+                  <p>
+                    The next available five-minute check activates this
+                    snapshot. A newer live release prevents activation. Only one
+                    schedule can be pending per site.
+                  </p>
+                </>
+              )}
+              {mode === "stage" && (
+                <p>
+                  This creates a private snapshot. Open Releases to download or
+                  activate it later.
+                </p>
+              )}
+            </>
+          )}
           {report.warnings.map((w, i) => (
             <p key={i}>{w}</p>
           ))}
@@ -101,16 +148,34 @@ export default function Publish({ site }: { site: Site }) {
               disabled={busy}
               onClick={() =>
                 run(async () => {
+                  if (
+                    mode === "schedule" &&
+                    (!time || !(new Date(time).getTime() > Date.now()))
+                  )
+                    throw Error("Select a future date and time.");
                   await api(base + "publish", {
+                    mode,
+                    due:
+                      mode === "schedule"
+                        ? new Date(time).getTime()
+                        : undefined,
                     versions: report.versions,
                     etag: state?.etag,
                   });
                   R(undefined);
+                  if (mode !== "publish") {
+                    H(true);
+                    setChanges(undefined);
+                  }
                   await refresh();
                 })
               }
             >
-              Publish website
+              {mode === "stage"
+                ? "Stage release"
+                : mode === "schedule"
+                  ? "Schedule release"
+                  : "Publish website"}
             </button>
           )}
         </Modal>
@@ -121,11 +186,71 @@ export default function Publish({ site }: { site: Site }) {
           {state?.releases.map((r) => (
             <div className="listing" key={r.id}>
               {new Date(r.created).toLocaleString()} · {r.files} files ·{" "}
-              {Math.ceil(r.bytes / 1024)} KB{" "}
+              {Math.ceil(r.bytes / 1024)} KB <small>{r.id.slice(0, 8)}</small>
+              {r.state && (
+                <p>
+                  {r.state} · {new Date(r.due!).toLocaleString()}
+                </p>
+              )}
+              {r.verified === 1 && (
+                <>
+                  <button
+                    onClick={() =>
+                      run(async () =>
+                        setChanges({
+                          id: r.id,
+                          list: await api(
+                            base + "releases/" + r.id + "/compare",
+                          ),
+                        }),
+                      )
+                    }
+                  >
+                    Compare drafts
+                  </button>
+                  {allowed && (
+                    <a
+                      href={"/api/v1/" + base + "releases/" + r.id + "/export"}
+                      download
+                    >
+                      Download ZIP
+                    </a>
+                  )}
+                  {changes?.id === r.id && (
+                    <div>
+                      <strong>Page revisions only</strong>
+                      {changes.list.length ? (
+                        changes.list.map((item, i) => (
+                          <p key={i}>
+                            {item.title} · {item.change}
+                          </p>
+                        ))
+                      ) : (
+                        <p>Same page revisions.</p>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+              {allowed && r.state === "pending" && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await api(base + "releases/" + r.id + "/cancel", {});
+                      await refresh();
+                    })
+                  }
+                >
+                  Cancel schedule
+                </button>
+              )}
               {r.id === state.active ? (
                 <strong>Live</strong>
               ) : (
-                allowed && (
+                allowed &&
+                r.state !== "pending" &&
+                r.state !== "running" && (
                   <button disabled={busy} onClick={() => activate(r.id)}>
                     Activate
                   </button>
