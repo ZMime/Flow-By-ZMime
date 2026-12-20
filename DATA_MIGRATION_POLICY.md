@@ -1,0 +1,2 @@
+# Data migration policy
+Append ordered migration files and keep applied files immutable. Use the D1 migration ledger. Retry from the first unapplied version after checking the ledger and data. Expand with nullable or defaulted columns and new tables. Backfill in bounded resumable batches. Validate counts, foreign keys and read compatibility on populated copies. Contract only in a separately approved release following recovery practice. No automatic destructive schema changes. A Worker rollback does not restore data.

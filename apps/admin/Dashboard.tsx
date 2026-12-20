@@ -1,0 +1,43 @@
+import {useState,useEffect} from 'react'
+import {Plus,Globe,Search,ArrowLeft,LogOut,Layers,Archive,LayoutGrid,Users,Activity,RotateCcw,PanelLeft} from 'lucide-react'
+import {can,type Site,type State,type User} from '../../packages/core'
+import {api,defaults,Logo,Modal,SiteFields,Submit,Tools,useTask} from './ui'
+export type Props={state:State;load:()=>Promise<void>}
+export default function Dashboard({state,load}:Props){
+ const [w,W]=useState(''),[id,I]=useState(''),[q,Q]=useState(''),[archive,A]=useState(false),[modal,M]=useState(''),[menu,toggle]=useState(false)
+ const {run,error}=useTask()
+ const current=state.sites.find(x=>x.id===id)
+ const list=state.sites.filter(x=>(!w||w===x.workspace)&&!!x.archived===archive&&x.name.toLowerCase().includes(q.toLowerCase()))
+ function select(ws:string,a=false){W(ws);I('');A(a);Q('');toggle(false)}
+ return <div className={'dashboard '+(menu?'menu':'')}>
+ <aside className="side"><Logo/><nav><h3>Overview</h3><button aria-pressed={!w&&!archive} onClick={()=>select('')}><LayoutGrid/>All websites</button><button aria-pressed={archive} onClick={()=>select('',true)}><Archive/>Archived</button>
+ <h3>Workspaces</h3>{state.workspaces.map(space=><button aria-pressed={w===space.id} key={space.id} onClick={()=>select(space.id)}><Layers/>{space.name}</button>)}
+ <button onClick={()=>M('New workspace')}><Plus/>New workspace</button></nav>
+ <button className="account" onClick={()=>M('Account')}><span>{state.user!.name[0]}</span>{state.user!.name}</button><button onClick={()=>run(async()=>{await api('logout',{});await load()})}><LogOut/>Sign out</button></aside>
+ <main className="desk"><header><button className="mobile" aria-label="Navigation" onClick={()=>toggle(!menu)}><PanelLeft/></button><Tools/></header>{error}
+ {current?<><button onClick={()=>I('')}><ArrowLeft/>Websites</button><div className="spread"><h1>{current.name}</h1><div className="row"><button onClick={()=>M('Activity')}><Activity/>Activity</button>{can(current.role,'manage')&&<><button onClick={()=>M('Collaborators')}><Users/>People</button><button onClick={()=>M('Archive website')}><Archive/>Archive</button></>}</div></div><p>{current.kind} · {current.template} · {current.locale} · {current.timezone}</p></>:<>
+ <div className="spread"><h1>{archive?'Archived websites':state.workspaces.find(x=>x.id===w)?.name||'All websites'}</h1>{!archive&&<button className="primary" onClick={()=>M(state.workspaces.length?'New website':'New workspace')}><Plus/>New {state.workspaces.length?'website':'workspace'}</button>}</div>
+ <label className="search"><Search/><input aria-label="Search websites" placeholder="Search websites" value={q} onChange={e=>Q(e.target.value)}/></label>
+ <div className="cards">{list.map(s=><button className="card" key={s.id} onClick={()=>{I(s.id);if(s.archived)M('Restore website')}}><span className={'sample t'+['Studio','Journal','Blank'].indexOf(s.template)}/><strong>{s.name}{archive?<RotateCcw/>:<Globe/>}</strong><small>{state.workspaces.find(x=>x.id===s.workspace)?.name||'Shared with me'} · {s.kind}</small></button>)}</div>
+ {!list.length&&<p>{q?'No websites match your search.':archive?'No archived websites.':'Create a website to start designing.'}</p>}</>}
+ </main>
+ {modal&&<Manage title={modal} state={state} w={w} current={current} close={()=>{M('');if(current?.archived)I('')}} load={async()=>{await load();if(modal!=='Collaborators'){M('');select('')}}}/>}
+ </div>
+}
+function Manage({title,state,w,current:s,close,load}:Props&{title:string;close:()=>void;w:string;current?:Site}){
+ const [workspace,W]=useState(w||state.workspaces[0]?.id),[value,S]=useState(defaults),[code,C]=useState(''),[members,U]=useState<(User&{role:string})[]>([]),[logs,L]=useState<{id:number;name:string;action:string;created:number}[]>([])
+ const {run,busy,error}=useTask(),base='sites/'+s?.id+'/'
+ async function refresh(){U(await api(base+'members'))}
+ useEffect(()=>{if(title==='Collaborators')void run(refresh);if(title==='Activity')void run(async()=>L(await api(base+'history')))},[])
+ return <Modal title={title} close={close}><form onSubmit={e=>{e.preventDefault();const form=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{
+ if(title==='New workspace')await api('workspaces',form)
+ if(title==='New website')await api('sites',{...value,workspace})
+ if(title==='Collaborators'){C(location.origin+'/#join='+(await api<{code:string}>(base+'invite',form)).code);return}
+ if(title==='Account'){const res=await api<{code:string}>('security',form);if(res.code){C(res.code);return}}
+ if(title.endsWith(' website')&&title!=='New website')await api(base+'archive',{archived:!s?.archived})
+ await load()
+ })}}>
+ {title==='New workspace'?<label>Name<input name="name" required maxLength={80}/></label>:title==='New website'?<><label>Workspace<select value={workspace} onChange={e=>W(e.target.value)}>{state.workspaces.map(space=><option value={space.id} key={space.id}>{space.name}</option>)}</select></label><SiteFields value={value} change={S}/></>:title==='Account'?<><p>{state.user?.email}</p><label>Security action<select name="action"><option value="recovery">Replace single-use recovery code</option><option value="revoke">Sign out all devices</option></select></label><label>Current password<input name="password" type="password" autoComplete="current-password" required/></label></>:title==='Collaborators'?<>{members.map(m=><div className="spread" key={m.id}>{m.email} · {m.role}<button type="button" onClick={()=>run(async()=>{await api(base+'remove',{user:m.id});await refresh()})}>Remove</button></div>)}<p>Send the link privately. It grants one new account access to {s?.name} and expires in 24 hours.</p><label>Invitation role<select name="role"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="publisher">Publisher</option></select></label></>:title==='Activity'?logs.map(l=><p key={l.id}>{l.name} · {l.action}<br/>{new Date(l.created).toLocaleString()}</p>):<p>{s?.name} will be {s?.archived?'restored':'archived'}. Published releases stay online.</p>}
+ {code&&<label>{title==='Account'?'Save your new code securely now':'Private invitation link'}<input readOnly value={code} onFocus={e=>e.target.select()}/></label>}
+ {error}{title!=='Activity'&&<Submit busy={busy}>{title==='Collaborators'?'Generate link':title.startsWith('New')?'Create':'Confirm'}</Submit>}</form></Modal>
+}

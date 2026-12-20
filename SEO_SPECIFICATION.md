@@ -1,0 +1,2 @@
+# Flow SEO acceptance
+Require one meaningful title and main heading, normalized site-relative paths, escaped metadata, applicable structured data, crawlable internal links, absolute canonical URLs, robots directives and consistent sitemap entries. Validate redirects and missing routes by HTTP status. Audit duplicate titles, orphan pages, language alternates and image descriptions. Separate technical errors from recommendations. No ranking guarantees.

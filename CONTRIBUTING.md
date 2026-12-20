@@ -1,0 +1,2 @@
+# Contributing
+Read AGENTS.md, the architecture and the backlog. Reproduce with a throwaway local installation. Add a failing test and verify the fix through the public entry point. Include migration and rollback implications, accessibility notes and any new permission or cost. Run pnpm format and the checks in TESTING.md. Submit original work under AGPL-3.0-or-later. Never include real installation files or secrets.

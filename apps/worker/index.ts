@@ -1,0 +1,170 @@
+import {Hono} from 'hono'
+import {HTTPException} from 'hono/http-exception'
+import {getCookie,setCookie} from 'hono/cookie'
+import {bodyLimit} from 'hono/body-limit'
+import {z} from 'zod'
+import {access,audit,fail,login,query,sitesFor,type App,type C} from './service'
+import {digest,equal,hashPassword,token,verify} from '../../packages/auth'
+import {email,identity,name,password,setup,siteInput,type SiteInput,type User} from '../../packages/core'
+const app=new Hono<App>()
+const api=new Hono<App>()
+const uuid=()=>crypto.randomUUID()
+const local=(url:URL)=>['localhost','127.0.0.1'].includes(url.hostname)
+const cookieName=(c:C)=>local(new URL(c.req.url))?'flow-local':'__Host-flow'
+function cookie(c:C,value:string){
+ setCookie(c,cookieName(c),value,{httpOnly:true,path:'/',sameSite:'Lax',secure:!local(new URL(c.req.url)),maxAge:value?86400:0})
+}
+function session(c:C,secret:string,user:string,epoch=0){
+ return query(c,'INSERT INTO sessions VALUES(?,?,?,?)',digest(secret),user,epoch,Date.now()+86400000)
+}
+function newUser(c:C,user:string,data:z.infer<typeof identity>){
+ return query(c,'INSERT INTO users(id,name,email,password) VALUES(?,?,?,?)',user,data.name,data.email,hashPassword(data.password))
+}
+function workspace(c:C,id:string,label:string,user:string){
+ return [query(c,'INSERT INTO workspaces VALUES(?,?)',id,label),query(c,"INSERT INTO workspace_members VALUES(?,?,'owner')",id,user),audit(c,'workspace.created',id,null,user)]
+}
+function site(c:C,w:string,id:string,s:SiteInput,user:string){
+ return [query(c,'INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,created) VALUES(?,?,?,?,?,?,?,?)',id,w,s.name,s.kind,s.template,s.locale,s.timezone,Date.now()),audit(c,'site.created',w,id,user)]
+}
+async function throttle(c:C,bucket:string,max:number){
+ const now=Date.now(),key=digest(bucket+':'+(c.req.header('cf-connecting-ip')||'local')+':'+Math.floor(now/600000))
+ const count=await query(c,'INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count',key,now+600000).first<number>('count')
+ if(!count||count>max)fail(429,'Too many attempts. Wait ten minutes and try again.')
+ if(count===1)await c.env.DB.batch([query(c,'DELETE FROM attempts WHERE until<?',now),query(c,'DELETE FROM sessions WHERE expires<?',now)])
+}
+async function storage(c:C){try{await c.env.BUCKET.head('_health');return true}catch{return false}}
+app.onError((e,c)=>{
+ if(e instanceof HTTPException)return c.json({error:e.message},e.status)
+ if(e instanceof z.ZodError||e instanceof SyntaxError)return c.json({error:'Check your entries. '+(e instanceof z.ZodError?e.issues[0].path.join(' ')+' is invalid.':'Expected JSON.')},400)
+ if(/UNIQUE constraint|FOREIGN KEY constraint/.test(e.message))return c.json({error:'Already in use or changed in another window. Refresh and try again.'},409)
+ return c.json({error:'Service unavailable. Check your database migrations and storage connection, then retry.'},503)
+})
+app.use('*',async(c,next)=>{
+ const url=new URL(c.req.url)
+ c.header('X-Content-Type-Options','nosniff')
+ c.header('Referrer-Policy','no-referrer')
+ c.header('Cache-Control','private,no-store')
+ c.header('Content-Security-Policy',"default-src 'self';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;frame-src 'self' blob:;object-src 'none';base-uri 'none';form-action 'self';frame-ancestors 'none'")
+ if(!local(url)&&url.protocol!=='https:')return c.notFound()
+ if(c.env.FLOW_ADMIN_HOST?url.host!==c.env.FLOW_ADMIN_HOST:(!local(url)&&!/^[-a-z0-9]+\.[-a-z0-9]+\.workers\.dev$/.test(url.hostname)))return c.notFound()
+ const origin=await query(c,'SELECT origin FROM installations WHERE singleton=1').first<string>('origin')
+ if(origin&&url.origin!==origin)return c.notFound()
+ c.set('origin',origin)
+ await next()
+})
+api.use('*',bodyLimit({maxSize:256000,onError:c=>c.json({error:'Request too large.'},413)}))
+api.use('*',async(c,next)=>{
+ if(c.req.method!=='GET'){
+ if(c.req.header('Origin')!==new URL(c.req.url).origin||c.req.header('content-type')?.split(';')[0]!=='application/json')fail(403,'Use the original Flow window and try again.')
+ await throttle(c,'write',180)
+ }
+ const secret=getCookie(c,cookieName(c))
+ c.set('session',digest(secret||''))
+ c.set('user',secret?await query(c,'SELECT u.name,u.email,u.id FROM sessions s JOIN users u ON s.user=u.id AND s.epoch=u.epoch WHERE s.digest=? AND expires>?',digest(secret),Date.now()).first<User>():null)
+ await next()
+})
+api.get('/state',async c=>{
+ const user=c.get('user')
+ return c.json({installed:!!c.get('origin'),ready:(c.env.FLOW_SETUP_KEY?.length??0)>=32,storage:await storage(c),user,workspaces:user?(await query(c,'SELECT w.* FROM workspaces w JOIN workspace_members m ON w.id=m.workspace WHERE m.user=? ORDER BY w.rowid',user.id).all()).results:[],sites:user?await sitesFor(c):[]})
+})
+api.post('/setup',async c=>{
+ if(c.get('origin'))fail(409,'Setup is complete. Sign in instead.')
+ await throttle(c,'claim',10)
+ const input=setup.parse(await c.req.json())
+ if(!c.env.FLOW_SETUP_KEY||!equal(input.key,c.env.FLOW_SETUP_KEY))fail(403,'The setup key does not match the one saved at deployment.')
+ if(!await storage(c))fail(503,'Connect file storage and retry setup.')
+ const u=uuid(),w=uuid(),s=uuid(),secret=token()
+ await c.env.DB.batch([newUser(c,u,input),query(c,'INSERT INTO installations VALUES(1,?,?,?)',u,new URL(c.req.url).origin,Date.now()),...workspace(c,w,input.workspace,u),...site(c,w,s,input.site,u),session(c,secret,u)])
+ cookie(c,secret)
+ return c.json({id:s},201)
+})
+api.post('/login',async c=>{
+ await throttle(c,'login',12)
+ const data=z.strictObject({email,password}).parse(await c.req.json())
+ const user=await query(c,'SELECT id,password,epoch FROM users WHERE email=?',data.email).first<{id:string;password:string;epoch:number}>()
+ if(!verify(data.password,user?.password??'s1$unused$none')||!user)fail(401,'Check your email and password or use a recovery code.')
+ const secret=token()
+ await c.env.DB.batch([session(c,secret,user.id,user.epoch),audit(c,'login',null,null,user.id)])
+ cookie(c,secret)
+ return c.json({ok:true})
+})
+api.post('/logout',async c=>{
+ await query(c,'DELETE FROM sessions WHERE digest=?',c.get('session')).run()
+ cookie(c,'')
+ return c.json({ok:true})
+})
+api.post('/security',async c=>{
+ const user=login(c)
+ await throttle(c,'security',8)
+ const input=z.strictObject({password,action:z.enum(['recovery','revoke'])}).parse(await c.req.json())
+ const record=await query(c,'SELECT password FROM users WHERE id=?',user.id).first<string>('password')
+ if(!record||!verify(input.password,record))fail(403,'Check your current password.')
+ const code=token()
+ const revoke=input.action==='revoke'
+ const [result]=await c.env.DB.batch([revoke?query(c,'UPDATE users SET epoch=epoch+1 WHERE id=? AND password=?',user.id,record):query(c,'UPDATE users SET recovery=? WHERE id=? AND password=?',digest(code),user.id,record),audit(c,input.action)])
+ if(!result.meta.changes)fail(409,'Your account changed. Sign in again.')
+ if(revoke)cookie(c,'')
+ return c.json({code:revoke?null:code})
+})
+api.post('/recover',async c=>{
+ await throttle(c,'recover',8)
+ const input=z.strictObject({email,password,code:z.string().length(64)}).parse(await c.req.json())
+ const res=await query(c,'UPDATE users SET password=?,epoch=epoch+1,recovery=NULL WHERE email=? AND recovery=? RETURNING id',hashPassword(input.password),input.email,digest(input.code)).first<string>('id')
+ if(!res)fail(403,'Check your email and recovery code.')
+ await audit(c,'password.reset',null,null,res).run()
+ cookie(c,'')
+ return c.json({ok:true})
+})
+api.post('/workspaces',async c=>{
+ const user=login(c),id=uuid()
+ const input=z.strictObject({name}).parse(await c.req.json())
+ await c.env.DB.batch(workspace(c,id,input.name,user.id))
+ return c.json({id},201)
+})
+api.post('/sites',async c=>{
+ const user=login(c),id=uuid()
+ const data=siteInput.extend({workspace:z.uuid()}).parse(await c.req.json())
+ if(!await query(c,'SELECT 1 FROM workspace_members WHERE workspace=? AND user=?',data.workspace,user.id).first())fail(404,'Workspace unavailable.')
+ await c.env.DB.batch(site(c,data.workspace,id,data,user.id))
+ return c.json({id},201)
+})
+api.post('/sites/:id/archive',async c=>{
+ const s=await access(c,'manage')
+ const {archived}=z.strictObject({archived:z.boolean()}).parse(await c.req.json())
+ await c.env.DB.batch([query(c,'UPDATE sites SET archived=? WHERE id=?',Number(archived),s.id),audit(c,archived?'site.archived':'site.restored',s.workspace,s.id)])
+ return c.json({ok:true})
+})
+api.post('/sites/:id/invite',async c=>{
+ const s=await access(c,'manage'),code=token()
+ const input=z.strictObject({role:z.enum(['editor','viewer','publisher'])}).parse(await c.req.json())
+ await c.env.DB.batch([query(c,'INSERT INTO invitations VALUES(?,?,?,?,NULL)',digest(code),s.id,input.role,Date.now()+86400000),audit(c,'invited.'+input.role,s.workspace,s.id)])
+ return c.json({code})
+})
+api.post('/join',async c=>{
+ await throttle(c,'join',10)
+ const data=identity.extend({code:z.string().length(64)}).parse(await c.req.json())
+ const invite=digest(data.code)
+ if(!await query(c,'SELECT site FROM invitations WHERE digest=? AND claimed IS NULL AND expires>?',invite,Date.now()).first())fail(403,'Link expired or already used. Request another invitation.')
+ const user=uuid(),secret=token()
+ await c.env.DB.batch([newUser(c,user,data),query(c,'UPDATE invitations SET claimed=? WHERE digest=? AND claimed IS NULL AND expires>?',user,invite,Date.now()),
+ query(c,'INSERT INTO site_members VALUES((SELECT site FROM invitations WHERE digest=? AND claimed=?),?,(SELECT role FROM invitations WHERE digest=?))',invite,user,user,invite),session(c,secret,user),audit(c,'joined',null,null,user)])
+ cookie(c,secret)
+ return c.json({ok:true})
+})
+api.get('/sites/:id/members',async c=>{
+ const s=await access(c,'manage')
+ return c.json((await query(c,'SELECT u.name,u.email,u.id,m.role FROM users u JOIN site_members m ON m.user=u.id WHERE m.site=?',s.id).all()).results)
+})
+api.post('/sites/:id/remove',async c=>{
+ const s=await access(c,'manage')
+ const {user}=z.strictObject({user:z.uuid()}).parse(await c.req.json())
+ await c.env.DB.batch([query(c,'DELETE FROM site_members WHERE site=? AND user=?',s.id,user),audit(c,'removed.'+user,s.workspace,s.id)])
+ return c.json({ok:true})
+})
+api.get('/sites/:id/history',async c=>{
+ const s=await access(c)
+ return c.json((await query(c,'SELECT a.id,u.name,a.action,a.created FROM audit_logs a JOIN users u ON u.id=a.actor WHERE a.site=? ORDER BY a.id DESC LIMIT 50',s.id).all()).results)
+})
+app.route('/api/v1',api)
+app.get('*',c=>c.env.ASSETS.fetch(c.req.raw))
+export default app

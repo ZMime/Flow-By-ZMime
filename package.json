@@ -1,0 +1,54 @@
+{
+  "name": "flow-by-zmime",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "packageManager": "pnpm@9.15.2",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "vite build && node scripts/source.mjs",
+    "check": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "local": "wrangler d1 migrations apply DB --local",
+    "dev": "node scripts/local.mjs && pnpm local && pnpm build && wrangler dev --ip 127.0.0.1",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "dry": "wrangler deploy --dry-run",
+    "e2e": "playwright test && RACE=1 playwright test",
+    "format": "prettier --write apps packages tests scripts *.ts"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "hono": "^4.10.0",
+    "drizzle-orm": "^0.45.0",
+    "zod": "^4.2.0",
+    "lucide-react": "latest",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@radix-ui/react-dialog": "^1.1.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/node": "^24.0.0",
+    "vite": "^7.3.0",
+    "wrangler": "^4.100.0",
+    "vitest": "^4.0.0",
+    "@playwright/test": "^1.58.0",
+    "@axe-core/playwright": "^4.11.0",
+    "prettier": "^3.7.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "FLOW_SETUP_KEY": {
+        "description": "Create and save a random password of 32 or more characters to unlock setup. Only the installation owner should know it."
+      }
+    }
+  }
+}

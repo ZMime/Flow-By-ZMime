@@ -1,0 +1,2 @@
+# Published page budgets
+Target mobile Lighthouse 95+, zero blocking time and layout shift, LCP ≤1.5 s, FCP ≤1 s, field INP ≤100 ms, TTFB ≤200 ms on a nearby warm edge, initial JS ≤10 KB and total transfer ≤200 KB. Measure median of three cold browser runs per starter with default Lighthouse mobile throttling. Record Chrome version, geography, cache and content. Field metrics need consented traffic. These targets exclude the editor and depend on images, scripts, network and device.
