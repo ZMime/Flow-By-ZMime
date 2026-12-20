@@ -1,3 +1,4 @@
+import Content from "./Content"
 import {useState,useEffect} from 'react'
 import {Plus,Globe,Search,ArrowLeft,LogOut,Layers,Archive,LayoutGrid,Users,Activity,RotateCcw,PanelLeft} from 'lucide-react'
 import {can,type Site,type State,type User} from '../../packages/core'
@@ -15,7 +16,7 @@ export default function Dashboard({state,load}:Props){
  <button onClick={()=>M('New workspace')}><Plus/>New workspace</button></nav>
  <button className="account" onClick={()=>M('Account')}><span>{state.user!.name[0]}</span>{state.user!.name}</button><button onClick={()=>run(async()=>{await api('logout',{});await load()})}><LogOut/>Sign out</button></aside>
  <main className="desk"><header><button className="mobile" aria-label="Navigation" onClick={()=>toggle(!menu)}><PanelLeft/></button><Tools/></header>{error}
- {current?<><button onClick={()=>I('')}><ArrowLeft/>Websites</button><div className="spread"><h1>{current.name}</h1><div className="row"><button onClick={()=>M('Activity')}><Activity/>Activity</button>{can(current.role,'manage')&&<><button onClick={()=>M('Collaborators')}><Users/>People</button><button onClick={()=>M('Archive website')}><Archive/>Archive</button></>}</div></div><p>{current.kind} · {current.template} · {current.locale} · {current.timezone}</p></>:<>
+ {current?<><button onClick={()=>I('')}><ArrowLeft/>Websites</button><div className="spread"><h1>{current.name}</h1><div className="row"><button onClick={()=>M('Activity')}><Activity/>Activity</button>{can(current.role,'manage')&&<><button onClick={()=>M('Collaborators')}><Users/>People</button><button onClick={()=>M('Archive website')}><Archive/>Archive</button></>}</div></div><p>{current.kind} · {current.template} · {current.locale} · {current.timezone}</p><Content site={current} key={current.id}/></>:<>
  <div className="spread"><h1>{archive?'Archived websites':state.workspaces.find(x=>x.id===w)?.name||'All websites'}</h1>{!archive&&<button className="primary" onClick={()=>M(state.workspaces.length?'New website':'New workspace')}><Plus/>New {state.workspaces.length?'website':'workspace'}</button>}</div>
  <label className="search"><Search/><input aria-label="Search websites" placeholder="Search websites" value={q} onChange={e=>Q(e.target.value)}/></label>
  <div className="cards">{list.map(s=><button className="card" key={s.id} onClick={()=>{I(s.id);if(s.archived)M('Restore website')}}><span className={'sample t'+['Studio','Journal','Blank'].indexOf(s.template)}/><strong>{s.name}{archive?<RotateCcw/>:<Globe/>}</strong><small>{state.workspaces.find(x=>x.id===s.workspace)?.name||'Shared with me'} · {s.kind}</small></button>)}</div>

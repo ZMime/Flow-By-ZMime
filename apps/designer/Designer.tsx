@@ -1,0 +1,119 @@
+import {useEffect,useState,useRef} from 'react'
+import {useStore} from 'zustand'
+import {DndContext,closestCenter,KeyboardSensor,PointerSensor,useSensor,useSensors} from '@dnd-kit/core'
+import {SortableContext,sortableKeyboardCoordinates,useSortable,verticalListSortingStrategy} from '@dnd-kit/sortable'
+import {CSS} from '@dnd-kit/utilities'
+import {EditorContent,useEditor} from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import {ArrowLeft,Eye,Monitor,Tablet,Smartphone,GripVertical,Copy,Trash2,Undo2,Redo2,Plus,History} from 'lucide-react'
+import {can,type Site} from '../../packages/core'
+import {element,tags,containers,tree,audit,type Asset,type Page,type Block,type Draft,type Style} from '../../packages/engine'
+import {render} from '../../packages/engine/render'
+import {Modal,api,useTask} from '../admin/ui'
+import {Media} from '../admin/Content'
+import {change,history,move} from './store'
+import './designer.css'
+function Layer({b,active,select,disabled}:{b:Block;active:boolean;select:()=>void;disabled:boolean}){
+ const {attributes,listeners,setNodeRef,transform,transition}=useSortable({id:b.id,disabled})
+ return <div className="layer" ref={setNodeRef} style={{transform:CSS.Transform.toString(transform),transition,paddingLeft:b.parent?14:0}}>
+ {!disabled&&<button aria-label={'Move '+b.tag} {...attributes} {...listeners}><GripVertical/></button>}
+ <button aria-pressed={active} onClick={select}>{b.tag} {b.text.slice(0,13)}</button></div>
+}
+function Rich({block,update}:{block:Block;update:(b:Partial<Block>)=>void}){
+ const callback=useRef(update);callback.current=update
+ const editor=useEditor({extensions:[StarterKit.configure({heading:false,link:false,bulletList:false,orderedList:false,listItem:false,listKeymap:false,codeBlock:false,blockquote:false,horizontalRule:false,hardBreak:false,trailingNode:false})],content:block.rich,onUpdate:({editor})=>callback.current({rich:editor.getJSON() as Block['rich']})})
+ return <>{editor&&<div className="row"><button onClick={()=>editor.chain().focus().toggleBold().run()}>Bold</button><button onClick={()=>editor.chain().focus().toggleItalic().run()}>Italic</button></div>}<EditorContent editor={editor}/></>
+}
+function Styles({value,patch}:{value:Style;patch:(key:keyof Style,v:string|number|undefined)=>void}){
+ const selects={display:['block','flex','grid','none'],flexDirection:['row','column'],alignItems:['center','start','end','stretch'],justifyContent:['center','start','end','space-between'],gridTemplateColumns:['1fr','1fr 1fr','1fr 1fr 1fr'],fontFamily:['system-ui','Georgia','monospace'],fontWeight:['400','500','600','700','800'],textAlign:['left','center','right']}
+ return <details open><summary>Style</summary><div className="pair">
+ {(['color','backgroundColor'] as const).map(k=><label key={k}>{k==='color'?'Text color':'Background'}<input type="color" value={value[k]??(k==='color'?'#22212c':'#ffffff')} onChange={e=>patch(k,e.target.value)}/>{value[k]&&<button onClick={()=>patch(k,undefined)}>Clear</button>}</label>)}
+ {(['fontSize','padding','margin','borderRadius','gap','maxWidth'] as const).map(k=><label key={k}>{k.replace(/[A-Z]/g,m=>' '+m.toLowerCase())}<input type="number" placeholder="Auto" key={k+String(value[k])} defaultValue={value[k]} min={k==='fontSize'?10:k==='maxWidth'?50:0} max={k==='maxWidth'?2400:240} onBlur={e=>patch(k,e.target.value?Number(e.target.value):undefined)}/></label>)}
+ {Object.entries(selects).map(([k,vals])=><label key={k}>{k.replace(/[A-Z]/g,m=>' '+m.toLowerCase())}<select value={value[k as keyof Style]??''} onChange={e=>patch(k as keyof Style,e.target.value||undefined)}><option value="">Inherit</option>{vals.map(v=><option key={v}>{v}</option>)}</select></label>)}
+ </div></details>
+}
+export default function Designer({site,page,close}:{site:Site;page:Page;close:()=>void}){
+ const [store]=useState(()=>history(page))
+ const state=useStore(store),d=state.present,blocks=d.document.blocks
+ const [saved,savePoint]=useState(d),[version,V]=useState(page.version),[selected,S]=useState(blocks[0]?.id||''),[device,D]=useState<'style'|'tablet'|'mobile'>('style'),[preview,P]=useState(false),[modal,M]=useState(''),[assets,A]=useState<Asset[]>([]),[versions,H]=useState<{version:number;title:string;created:number}[]>([]),[warning,W]=useState(''),[tag,T]=useState<Block['tag']>('p')
+ const {run,error,busy}=useTask()
+ const editable=can(site.role,'edit'),view=preview||!editable,base='sites/'+site.id+'/',path=base+'pages/'+page.id
+ const b=blocks.find(b=>b.id===selected),dirty=saved!==d
+ const sensors=useSensors(useSensor(PointerSensor),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}))
+ const refresh=async()=>A(await api(base+'media'))
+ useEffect(()=>{void run(refresh)},[])
+ useEffect(()=>{const protect=(e:BeforeUnloadEvent)=>{if(dirty)e.preventDefault()};window.addEventListener('beforeunload',protect);return()=>window.removeEventListener('beforeunload',protect)},[dirty])
+ function edit(fn:(v:Draft)=>void){
+ if(!editable)return
+ try{store.setState(change(store.getState(),fn));W('')}catch{W('Invalid change. Check the field limits or nesting depth.')}
+ }
+ const update=(patch:Partial<Block>)=>edit(v=>{Object.assign(v.document.blocks.find(x=>x.id===selected)!,patch)})
+ function undo(){const {past,present,future}=store.getState();if(past.length)store.setState({past:past.slice(0,-1),present:past.at(-1)!,future:[present,...future]})}
+ function redo(){const {past,present,future}=store.getState();if(future.length)store.setState({past:[...past,present],present:future[0],future:future.slice(1)})}
+ function save(archive=!!page.archived){void run(async()=>{
+ const result=await api<{version:number}>(path,{...d,archived:archive,version})
+ V(result.version);savePoint(d)
+ if(archive!==!!page.archived)close()
+ })}
+ function leave(){if(!dirty||confirm('Discard unsaved changes?'))close()}
+ useEffect(()=>{
+ function keys(e:KeyboardEvent){if(e.metaKey||e.ctrlKey){if(e.key==='s'){e.preventDefault();if(editable&&!busy)save()}if(e.key==='z'&&!(e.target as HTMLElement).closest('input,textarea,[contenteditable]')){e.preventDefault();e.shiftKey?redo():undo()}}}
+ window.addEventListener('keydown',keys);return()=>window.removeEventListener('keydown',keys)
+ })
+ 
+ const content=render(d,site.locale,location.origin+'/s/'+site.id+'/',location.origin+'/api/v1/'+base+'media/',assets,view?undefined:selected)
+ return <div className="designer">
+ <header><div className="row"><button aria-label="Close designer" onClick={leave}><ArrowLeft/></button><strong>{page.title}</strong><small>{dirty?'Unsaved':'v'+version}</small></div>
+ <div className="row">{([Monitor,Tablet,Smartphone]).map((Icon,i)=>{
+ const mode=(['style','tablet','mobile'] as const)[i]
+ return <button key={mode} aria-label={['Desktop','Tablet','Phone'][i]} aria-pressed={device===mode} onClick={()=>D(mode)}><Icon/></button>
+ })}</div>
+ <div className="row">{editable&&<><button disabled={!state.past.length} aria-label="Undo" onClick={undo}><Undo2/></button><button disabled={!state.future.length} aria-label="Redo" onClick={redo}><Redo2/></button>
+ <button aria-label="Preview" aria-pressed={preview} onClick={()=>P(!preview)}><Eye/></button>
+ <button aria-label="Versions" onClick={()=>run(async()=>{H(await api(path+'/versions'));M('Revision history')})}><History/></button>
+ <button className="primary" disabled={busy} onClick={()=>save()}>Save draft</button></>}</div></header>
+ {error}{warning&&<button role="alert" onClick={()=>W('')}>{warning}</button>}
+ <div className={'editor-grid '+(view?'preview':'')}>
+ {!view&&<aside><h2>Navigator</h2><div className="row"><select aria-label="Element type" value={tag} onChange={e=>T(e.target.value as Block['tag'])}>{tags.map(t=><option key={t}>{t}</option>)}</select>
+ <button className="primary" aria-label="Add element" onClick={()=>{
+ const el=element(tag,containers.includes(tag)||['img','rich'].includes(tag)?'':'New text',{},b&&containers.includes(b.tag)?b.id:b?.parent??null)
+ edit(v=>{v.document.blocks.push(el)});S(el.id)
+ }}><Plus/></button></div>
+ <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over)edit(v=>move(v,String(active.id),String(over.id)))}}>
+ <SortableContext items={tree(blocks).map(b=>b.id)} strategy={verticalListSortingStrategy}>{tree(blocks).map(x=><Layer key={x.id} b={x} active={x===b} select={()=>S(x.id)} disabled={false}/>)}</SortableContext></DndContext>
+ <p>Drag siblings to reorder. Add inside a selected section or choose a parent in Settings.</p>
+ </aside>}
+ <div className="canvas"><iframe title="Page canvas" sandbox="allow-same-origin" style={{width:device==='style'?'100%':device==='tablet'?768:390}} srcDoc={content} onLoad={e=>{
+ const frame=e.currentTarget.contentDocument
+ frame?.addEventListener('click',e=>{e.preventDefault();const id=(e.target as HTMLElement).closest('[id]')?.id;if(id)S(id.slice(1))})
+ }}/></div>
+ {!view&&<aside>
+ {b&&<><div className="spread"><h2>{b.tag}</h2><div className="row"><button aria-label="Duplicate element" onClick={()=>{
+ const map=new Map<string,string>()
+ const copies=[b,...tree(blocks,b.id)].map(x=>{const id=crypto.randomUUID();map.set(x.id,id);return {...x,id,parent:map.get(x.parent||'')??x.parent}})
+ edit(v=>{v.document.blocks.push(...copies)});S(copies[0].id)
+ }}><Copy/></button><button aria-label="Delete element" onClick={()=>{
+ const ids=[b,...tree(blocks,b.id)].map(x=>x.id);edit(v=>{v.document.blocks=v.document.blocks.filter(x=>!ids.includes(x.id))});S('')
+ }}><Trash2/></button></div></div>
+ {b.tag==='rich'?<Rich key={b.id+':'+version} block={b} update={update}/>:<label>{b.tag==='img'?'Alternative text':'Text'}<textarea maxLength={20000} value={b.text} rows={3} onChange={e=>update({text:e.target.value})}/></label>}
+ {b.tag==='img'&&<button onClick={()=>M('Choose image')}>Choose image</button>}
+ {b.tag==='a'&&<label>Internal link path<input key={b.id} defaultValue={b.href} onBlur={e=>update({href:e.target.value})}/></label>}
+ <label>Parent<select value={b.parent||''} onChange={e=>{
+ const parent=e.target.value||null
+ edit(v=>{v.document.blocks.find(x=>x.id===b.id)!.parent=parent;v.document.blocks=tree(v.document.blocks)})
+ }}><option value="">Page</option>{blocks.filter(x=>containers.includes(x.tag)&&x.id!==b.id&&!tree(blocks,b.id).includes(x)).map(x=><option key={x.id} value={x.id}>{x.tag} {blocks.indexOf(x)+1}</option>)}</select></label>
+ <Styles key={b.id+device} value={b[device]} patch={(key,value)=>{const style={...b[device],[key]:value};if(value===undefined)delete style[key];update({[device]:style})}}/></>}
+ <details open><summary>Page & SEO</summary>
+ <label>Title<input key={version} defaultValue={d.title} maxLength={80} onBlur={e=>edit(v=>{v.title=e.target.value.trim()})}/></label>
+ {page.slug&&<label>Path<input defaultValue={d.slug} onBlur={e=>edit(v=>{v.slug=e.target.value})}/></label>}
+ <label>Description<textarea value={d.document.description} maxLength={320} onChange={e=>edit(v=>{v.document.description=e.target.value})}/></label>
+ <label>Hide from search<input type="checkbox" checked={d.document.noindex} onChange={e=>edit(v=>{v.document.noindex=e.target.checked})}/></label>
+ {audit(d).map(msg=><p key={msg}>{msg}</p>)}
+ {page.slug&&<button onClick={()=>{if(confirm('Save and change archive status?'))save(!page.archived)}}>{page.archived?'Restore draft':'Archive draft'}</button>}
+ </details></aside>}</div>
+ {modal&&<Modal title={modal} close={()=>M('')}>{modal==='Choose image'?<Media base={base} edit={editable} pick={a=>{update({image:a.id});void run(refresh);M('')}}/>:<>{versions.map(v=><button className="listing" key={v.version} onClick={()=>run(async()=>{
+ const old=await api<Pick<Draft,'slug'|'title'|'document'>>(path+'/versions/'+v.version)
+ edit(draft=>{Object.assign(draft,old)});S('');M('')
+ })}>Load v{v.version} · {v.title} · {new Date(v.created).toLocaleString()}</button>)}<p>Review and save to restore as a new version.</p></>}</Modal>}
+ </div>
+}

@@ -1,3 +1,5 @@
+import {content,insertPage} from "./content"
+import {starter} from "../../packages/engine"
 import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {getCookie,setCookie} from 'hono/cookie'
@@ -24,7 +26,7 @@ function workspace(c:C,id:string,label:string,user:string){
  return [query(c,'INSERT INTO workspaces VALUES(?,?)',id,label),query(c,"INSERT INTO workspace_members VALUES(?,?,'owner')",id,user),audit(c,'workspace.created',id,null,user)]
 }
 function site(c:C,w:string,id:string,s:SiteInput,user:string){
- return [query(c,'INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,created) VALUES(?,?,?,?,?,?,?,?)',id,w,s.name,s.kind,s.template,s.locale,s.timezone,Date.now()),audit(c,'site.created',w,id,user)]
+ return [query(c,'INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,created) VALUES(?,?,?,?,?,?,?,?)',id,w,s.name,s.kind,s.template,s.locale,s.timezone,Date.now()),audit(c,'site.created',w,id,user),insertPage(c,id,starter(s),user)]
 }
 async function throttle(c:C,bucket:string,max:number){
  const now=Date.now(),key=digest(bucket+':'+(c.req.header('cf-connecting-ip')||'local')+':'+Math.floor(now/600000))
@@ -165,6 +167,7 @@ api.get('/sites/:id/history',async c=>{
  const s=await access(c)
  return c.json((await query(c,'SELECT a.id,u.name,a.action,a.created FROM audit_logs a JOIN users u ON u.id=a.actor WHERE a.site=? ORDER BY a.id DESC LIMIT 50',s.id).all()).results)
 })
+api.route("/sites/:id",content)
 app.route('/api/v1',api)
 app.get('*',c=>c.env.ASSETS.fetch(c.req.raw))
 export default app

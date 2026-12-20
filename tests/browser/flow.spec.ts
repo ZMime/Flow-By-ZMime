@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 import {AxeBuilder} from '@axe-core/playwright'
 test('installation, recovery and tenant boundaries',async ({page,browser,baseURL})=>{
+ page.on('pageerror',error=>console.log(error.message));page.on('console',m=>{if(m.type()==='error') console.log(m.text().slice(0,160))})
  const mail='owner@example.org',password='test-long-password',key=process.env.QA_KEY!
  const path='/api/v1/',headers={Origin:baseURL!},p=page.request
  const post=(url:string,data:unknown)=>p.post(path+url,{data,headers})
@@ -49,6 +50,48 @@ test('installation, recovery and tenant boundaries',async ({page,browser,baseURL
  expect((await guest.request.get(path+'sites/'+b+'/history')).status()).toBe(404)
  expect((await post('sites/'+a+'/archive',{archived:true})).ok()).toBeTruthy()
  expect((await post('sites/'+a+'/archive',{archived:false})).ok()).toBeTruthy()
+ const pages='sites/'+a+'/pages'
+ const home=(await (await p.get(path+pages)).json())[0]
+ const pageURL=pages+'/'+home.id
+ const {title,document,slug,kind,version}=await (await p.get(path+pageURL)).json()
+ const payload={title,document,slug,kind,version,archived:false}
+ expect((await g(pageURL,payload)).status()).toBe(404)
+ expect((await post(pageURL,payload)).ok()).toBeTruthy()
+ expect((await post(pageURL,payload)).status()).toBe(409)
+ expect((await (await p.get(path+pageURL+'/versions')).json())).toHaveLength(2)
+ expect((await p.get(path+'sites/'+b+'/pages/'+home.id)).status()).toBe(404)
+ expect((await post(pages,{title,document,slug,kind})).status()).toBe(409)
+ const collections='sites/'+a+'/collections'
+ const collection=(await (await post(collections,{name:'Reviews',fields:[{label:'Stars',type:'number',required:true}]})).json()).id
+ expect((await post(collections+'/'+collection,{data:['text']})).status()).toBe(400)
+ expect((await post(collections+'/'+collection,{data:[4]})).ok()).toBeTruthy()
+ expect((await post('sites/'+b+'/collections/'+collection,{data:[5]})).status()).toBe(404)
+ await page.getByRole('button',{name:/Orchid/}).click()
+ await page.locator('button.listing').first().click()
+ await page.getByRole('button',{name:/h1 Orchid/}).click()
+ await page.getByRole('textbox',{name:'Text',exact:true}).fill('Hello world')
+ await expect(page.frameLocator('iframe').getByRole('heading',{name:'Hello world'})).toBeVisible()
+ await button('Undo')
+ await expect(page.frameLocator('iframe').getByRole('heading',{name:'Orchid'})).toBeVisible()
+ await button('Redo')
+ await button('Save draft')
+ await expect(page.getByText('v3',{exact:true})).toBeVisible()
+ await page.screenshot({path:'output/playwright/designer.png'})
+ await button('Versions')
+ await page.getByRole('button',{name:/Load v1/}).click()
+ await button('Save draft')
+ await expect(page.getByText('v4',{exact:true})).toBeVisible()
+ await button('Close designer')
+ await button('Blog')
+ await button('New post')
+ await fill('Title','News')
+ await page.locator('input[name=slug]').fill('news')
+ await button('Create draft')
+ await page.getByRole('button',{name:'rich',exact:true}).click()
+ await page.locator('.tiptap').fill('New article')
+ await button('Save draft')
+ await expect(page.getByText('v2',{exact:true})).toBeVisible()
+ await button('Close designer')
  await guest.close()
  const recovery=await (await post('security',{action:'recovery',password})).json()
  const reset={email:mail,password:password+'1',code:recovery.code}

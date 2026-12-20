@@ -6,7 +6,7 @@ Build a production-ready, open-source, cloud-native, AI-native, multi-website vi
 
 Product name: Flow  
 Brand: ZMime  
-Proposed repository: ZMime/flow  
+Proposed repository: ZMime/Flow-By-ZMime  
 Proposed website: flow.zmime.com  
 License: AGPL-3.0 for the core application, subject to final owner approval.
 
@@ -224,7 +224,7 @@ Use:
 Provide the official deployment button in README.md:
 
 ```markdown
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ZMime/flow)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ZMime/Flow-By-ZMime)
 ```
 
 Do not hardcode:
