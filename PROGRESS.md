@@ -29,3 +29,8 @@ Local D1/R2 tests passed PNG retrieval, invalid upload rejection, cross-site ima
 
 ## Hardening and measurement
 Seven unit tests passed including interrupted populated migration and retry. Three Playwright scenarios passed including official MCP client initialization, tool discovery and document retrieval. Lighthouse CI recorded 9 ms Journal median TBT with concurrent browser work and 3.5 ms on an isolated run, above the 0 ms target. Both are local lab measurements. Changed the new Journal starter to use the generic serif family and initialized starter descriptions from editable text. Existing sites and releases are untouched. Phases 8–10, production acceptance and remote Cloudflare checks remain open.
+
+## Final local test record for 30725a9
+The production build, Worker dry run and three template size and script checks passed. The separate Lighthouse performance assertion suite failed the zero blocking time target on all three starters. See PERFORMANCE_BUDGETS.md for the medians and limitations. No Cloudflare deployment, customer resource provisioning or DNS changes were performed. The owner selected GitHub delivery and will run live trials.
+
+[Hosted verification of 30725a9](https://github.com/ZMime/Flow-By-ZMime/actions/runs/50600408308) passed frozen install, strict checks, unit tests, production build, dry run and Playwright end-to-end tests. Lighthouse is a separate local command.

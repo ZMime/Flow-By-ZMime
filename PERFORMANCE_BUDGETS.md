@@ -1,2 +1,14 @@
 # Published page budgets
 Target mobile Lighthouse 95+, zero blocking time and layout shift, LCP ≤1.5 s, FCP ≤1 s, field INP ≤100 ms, TTFB ≤200 ms on a nearby warm edge, initial JS ≤10 KB and total transfer ≤200 KB. Measure median of three cold browser runs per starter with default Lighthouse mobile throttling. Record Chrome version, geography, cache and content. Field metrics need consented traffic. These targets exclude the editor and depend on images, scripts, network and device.
+
+## Local lab run on 30725a9
+
+Lighthouse CI 0.18.0 with Lighthouse 13.9.0, HeadlessChrome 159, default mobile simulation, three local HTTP runs per compiler-generated starter. Each column is the median for that metric. No images, external resources or scripts were added. These measurements exclude Worker execution, Cloudflare transport and real users.
+
+|Starter|Performance|FCP|LCP|CLS|TBT|
+|---|---:|---:|---:|---:|---:|
+|Blank|100|603 ms|603 ms|0|11.5 ms|
+|Journal|100|607 ms|607 ms|0|3.5 ms|
+|Studio|100|604 ms|604 ms|0|45 ms|
+
+**The zero blocking time budget failed.** Reproductions varied. An earlier isolated run recorded 0 ms for Blank and Studio and 3.5 ms for Journal. Switching the new Journal template from Georgia to the default serif did not resolve that variance. The test pages have no scripts. Lighthouse reported unattributed long tasks, so there is no verified cause. Keep the assertion and investigate on controlled hardware before production. No field INP or edge TTFB conclusion is possible from these runs.
