@@ -793,7 +793,7 @@ Never hardcode the following in deployments.
 
 - [x] list_pages
 - [x] get_page
-- [ ] create_page
+- [x] create_page
 - [ ] update_page
 - [ ] duplicate_page
 - [ ] archive_page
@@ -829,7 +829,7 @@ Never hardcode the following in deployments.
 **Blog**
 
 - [x] list_posts
-- [ ] create_post
+- [x] create_post
 - [ ] update_post
 - [ ] schedule_post
 - [ ] manage_categories
@@ -840,7 +840,7 @@ Never hardcode the following in deployments.
 - [x] audit_site_seo
 - [x] audit_page_seo
 - [x] get_seo_metadata
-- [ ] update_seo_metadata
+- [x] update_seo_metadata
 - [x] inspect_internal_links
 - [ ] suggest_redirects
 - [ ] create_redirect
@@ -864,7 +864,7 @@ Never hardcode the following in deployments.
 **Publishing**
 
 - [ ] create_preview
-- [ ] validate_release
+- [x] validate_release
 - [ ] publish_site
 - [ ] publish_page
 - [ ] list_releases
@@ -872,9 +872,9 @@ Never hardcode the following in deployments.
 
 **Analytics**
 
-- [ ] get_site_analytics
-- [ ] get_page_analytics
-- [ ] get_form_statistics
+- [x] get_site_analytics
+- [x] get_page_analytics
+- [x] get_form_statistics
 
 **Domains**
 

@@ -4,6 +4,6 @@ writeFileSync(
   ".flow-qa.json",
   JSON.stringify({
     ...read("config/wrangler.template"),
-    ...read("config/analytics.json"),
+    ...(process.env.RACE ? {} : read("config/analytics.json")),
   }),
 );

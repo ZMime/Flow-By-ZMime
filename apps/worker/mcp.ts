@@ -1,3 +1,4 @@
+import { workflows, type Capability } from "./workflows";
 import { Hono } from "hono";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -27,7 +28,7 @@ connections.get("/connections", async (c) => {
   const list = (
     await query(
       c,
-      "SELECT id,subject,client,CASE WHEN d.connection IS NOT NULL THEN 'design' ELSE permission END AS permission FROM mcp_connections m LEFT JOIN mcp_design_grants d ON d.connection=m.id WHERE m.site=?",
+      "SELECT id,subject,client,COALESCE(f.capability,CASE WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id WHERE m.site=?",
       s.id,
     ).all()
   ).results;
@@ -41,7 +42,7 @@ connections.post("/connections", async (c) => {
     .strictObject({
       subject: z.string().trim().min(1).max(255),
       client: z.string().trim().min(1).max(255),
-      permission: z.enum(["read", "edit", "design"]),
+      permission: z.enum(["read", "edit", "design", "author", "analytics"]),
     })
     .parse(await c.req.json());
   const id = crypto.randomUUID();
@@ -55,10 +56,20 @@ connections.post("/connections", async (c) => {
       url,
       data.subject,
       data.client,
-      data.permission === "design" ? "read" : data.permission,
+      data.permission === "edit" ? "edit" : "read",
     ),
     ...(data.permission === "design"
       ? [query(c, "INSERT INTO mcp_design_grants VALUES(?)", id)]
+      : []),
+    ...(["analytics", "author"].includes(data.permission)
+      ? [
+          query(
+            c,
+            "INSERT INTO mcp_workflow_grants VALUES(?,?)",
+            id,
+            data.permission,
+          ),
+        ]
       : []),
     audit(c, "mcp.granted." + id, s.workspace, s.id),
   ]);
@@ -79,7 +90,13 @@ export function discovery(c: C) {
   return c.json({
     resource: c.get("origin") + "/mcp",
     authorization_servers: [auth],
-    scopes_supported: ["flow:read", "flow:edit", "flow:design"],
+    scopes_supported: [
+      "flow:read",
+      "flow:edit",
+      "flow:design",
+      "flow:author",
+      "flow:analytics",
+    ],
     bearer_methods_supported: ["header"],
   });
 }
@@ -87,7 +104,7 @@ type Grant = {
   site: string;
   user: string;
   id: string;
-  permission: "read" | "edit" | "design";
+  permission: Capability;
 };
 function output(data: unknown) {
   const text = JSON.stringify({ untrusted_content: data });
@@ -137,7 +154,7 @@ export async function mcp(c: C) {
   const grants = (
     await query(
       c,
-      "SELECT m.id,m.site,m.user,CASE WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END AS permission FROM mcp_connections m JOIN sites s ON s.id=m.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user LEFT JOIN mcp_design_grants d ON d.connection=m.id WHERE issuer=? AND subject=? AND client=? AND s.archived=0 AND w.role IN ('owner','admin') LIMIT 51",
+      "SELECT m.id,m.site,m.user,COALESCE(f.capability,CASE WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m JOIN sites s ON s.id=m.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id WHERE issuer=? AND subject=? AND client=? AND s.archived=0 AND w.role IN ('owner','admin') LIMIT 51",
       auth,
       sub,
       client_id,
@@ -155,7 +172,7 @@ export async function mcp(c: C) {
   async function permitted(
     site: string,
     action: string,
-    permission: "edit" | "design" | "read" = "read",
+    permission: Capability = "read",
   ) {
     const grant = grants.find((g) => g.site === site);
     if (
@@ -175,8 +192,9 @@ export async function mcp(c: C) {
     if (!s || !can(s.role, "manage") || s.archived)
       throw Error("Website unavailable");
     await audit(c, "mcp." + action + "." + grant.id, s.workspace, s.id).run();
-    return s;
+    return { ...s, grant: grant.id };
   }
+  workflows(c, server, permitted, output);
   const site = z.uuid(),
     page = z.uuid();
   server.registerTool(

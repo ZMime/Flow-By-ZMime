@@ -72,3 +72,6 @@ Local bindings exercised SQLite Durable Object counters with simultaneous settin
 
 ## Signed source update automation
 Implemented an external Git installer, release packaging and an opt-in scheduled workflow template. Three Node test cases cover signature, artifact and policy checks, stale or customized source, parallel locks, failure recovery and rollback. A disposable full application upgrade completed its own install, type check, test suite, build, Worker dry run and exact tree rollback. Temporary test keys only. The optional CI template, official key distribution, real release discovery and remote deployment are unverified. Schema changes require operator review.
+
+## MCP workflow grants
+Migration 0010 adds separate author and analytics grants with per-connection draft request deduplication. Tested scope separation, cross-site rejection, simultaneous create retries, request conflicts, preview, post path, SEO version conflict, release validation without publication, aggregate-only reports and revocation. Local TypeScript, build and four Playwright scenarios passed. Hosted clients and the rest of the target tool inventory are outstanding.

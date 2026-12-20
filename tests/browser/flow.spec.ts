@@ -954,6 +954,121 @@ test("installation, recovery and tenant boundaries", async ({
   expect(status).toBe(429);
   expect((await get(inbox)).items).toHaveLength(1);
   await visitor.close();
+  const newGrant = async (permission: string) =>
+    (
+      await (
+        await post(formSite + "connections", {
+          subject: "agent",
+          client: "test",
+          permission,
+        })
+      ).json()
+    ).id;
+  const removeGrant = async (id: string) =>
+    expect((await post(formSite + "connections/revoke", { id })).ok()).toBe(
+      true,
+    );
+  const reportGrant = await newGrant("analytics");
+  const reporter = await jwt("flow:read flow:analytics");
+  const author = await jwt("flow:read flow:author");
+  const untrusted = (result: {
+    content: { text: string }[];
+    isError?: boolean;
+  }) => {
+    expect(result.isError, result.content[0].text).toBeFalsy();
+    return JSON.parse(result.content[0].text).untrusted_content;
+  };
+  for (const name of [
+    "get_site_analytics",
+    "get_page_analytics",
+    "get_form_statistics",
+  ]) {
+    const args = {
+      site: b,
+      ...(name === "get_page_analytics" ? { page: original.id } : {}),
+    };
+    expect((await call(reader, name, args)).isError).toBe(true);
+    expect((await call(reporter, name, { ...args, site: a })).isError).toBe(
+      true,
+    );
+    const report = untrusted(await call(reporter, name, args));
+    expect(report.views).toBe(4);
+    expect(report.forms).toBe(1);
+    expect(JSON.stringify(report)).not.toContain(form.f1);
+  }
+  const proposed = {
+    site: b,
+    slug: "orchard",
+    request: crypto.randomUUID(),
+    title: "Visit the orchard",
+    body: "Open in April",
+    description: "Seasonal hours",
+  };
+  expect((await call(author, "create_page", proposed)).isError).toBe(true);
+  await removeGrant(reportGrant);
+  const authorGrant = await newGrant("author");
+  expect(
+    (await call(reporter, "get_site_analytics", { site: b })).isError,
+  ).toBe(true);
+  expect((await call(reader, "create_post", proposed)).isError).toBe(true);
+  expect(untrusted(await call(author, "create_page", proposed)).created).toBe(
+    false,
+  );
+  expect(await get(formSite + "pages")).toHaveLength(1);
+  const save = () =>
+    call(author, "create_page", { ...proposed, dryRun: false });
+  const [firstWrite, secondWrite] = await Promise.all([save(), save()]);
+  const created = untrusted(firstWrite);
+  expect(untrusted(secondWrite)).toEqual(created);
+  expect(
+    (
+      await call(author, "create_page", {
+        ...proposed,
+        title: "different",
+        dryRun: false,
+      })
+    ).isError,
+  ).toBe(true);
+  const postDraft = untrusted(
+    await call(author, "create_post", {
+      ...proposed,
+      request: crypto.randomUUID(),
+      dryRun: false,
+    }),
+  );
+  expect((await get(formSite + "pages/" + postDraft.id)).slug).toBe(
+    "blog/orchard",
+  );
+  expect(await get(formSite + "pages")).toHaveLength(3);
+  const seoDraft = {
+    site: b,
+    page: created.id,
+    version: 1,
+    noindex: true,
+    description: "New search description",
+  };
+  expect(
+    untrusted(await call(author, "update_seo_metadata", seoDraft)).previous
+      .noindex,
+  ).toBe(false);
+  expect(
+    untrusted(
+      await call(author, "update_seo_metadata", { ...seoDraft, dryRun: false }),
+    ).version,
+  ).toBe(2);
+  expect(
+    (await call(author, "update_seo_metadata", { ...seoDraft, dryRun: false }))
+      .isError,
+  ).toBe(true);
+  expect(
+    untrusted(await call(author, "validate_release", { site: b })).count,
+  ).toBe(3);
+  expect((await call(author, "validate_release", { site: a })).isError).toBe(
+    true,
+  );
+  expect((await p.get(addr + "orchard")).status()).toBe(404);
+  await removeGrant(authorGrant);
+  expect((await rpc(author, "create_page", proposed)).status()).toBe(403);
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

@@ -76,6 +76,12 @@ export function Connections({ site }: { site: string }) {
                   <option value="design">
                     Read drafts and edit element styles
                   </option>
+                  <option value="author">
+                    Read drafts, create pages and posts, edit SEO
+                  </option>
+                  <option value="analytics">
+                    Read drafts and aggregate analytics
+                  </option>
                 </select>
               </label>
               <Submit busy={busy}>Grant site access</Submit>

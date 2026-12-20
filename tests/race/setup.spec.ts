@@ -22,6 +22,20 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     claims.map((data) => request.post("/api/v1/setup", { data, headers })),
   );
   expect(results.map((r) => r.status()).sort()).toEqual([201, 409]);
+  const { sites } = await (await request.get("/api/v1/state")).json();
+  expect(sites).toHaveLength(1);
+  const analytics = "/api/v1/sites/" + sites[0].id + "/analytics";
+  expect(await (await request.get(analytics)).json()).toEqual({
+    available: false,
+  });
+  expect(
+    (
+      await request.post(analytics, {
+        headers,
+        data: { version: 0, enabled: true },
+      })
+    ).status(),
+  ).toBe(409);
   const { email, password } =
     claims[results.findIndex((r) => r.status() === 409)];
   expect(

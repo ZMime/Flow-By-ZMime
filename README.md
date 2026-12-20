@@ -24,8 +24,9 @@ Licensed under [AGPL-3.0-or-later](LICENSE). Modified network deployments must o
 
 ### Preview boundaries
 
-- [Connected editing](MCP_SPECIFICATION.md) requires your own OAuth provider. Thirteen MCP tools cover draft reading, SEO checks, text and responsive styles. Style edits require a separate grant.
+- [Connected editing](MCP_SPECIFICATION.md) requires your own OAuth provider. Twenty MCP tools cover draft creation, SEO, text, responsive styles, release validation and optional aggregate reports. Authoring and analytics require separate grants.
 - Site snapshots import or clone into a private website. Submissions stay on the original site. Keep independent D1 and R2 backups.
 - Review saved drafts, stage a release privately or schedule activation. Scheduled publishing uses a five-minute Cron Trigger. Static ZIP downloads link to live forms.
-- For an existing preview, preserve all bindings and apply migrations through 0009. See the [upgrade notes](DEPLOYMENT.md).
-- Custom domains require manual operator configuration. Signed automated updates, full design systems and managed OAuth onboarding remain on the [backlog](docs/INVENTORY.md).
+- For an existing preview, preserve all bindings and apply migrations through 0010. See the [upgrade notes](DEPLOYMENT.md).
+- Custom domains require manual operator configuration. Full design systems and managed OAuth onboarding remain on the [backlog](docs/INVENTORY.md).
+- [Signed updates](UPDATE_POLICY.md) use an independent Git checkout and pinned release key. No release keys are bundled. [Analytics](DEPLOYMENT.md#optional-analytics) requires an opt-in storage binding and a per-site switch.

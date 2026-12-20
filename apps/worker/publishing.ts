@@ -138,7 +138,11 @@ export async function publicRoute(c: C) {
     headers,
   });
 }
-async function snapshot(c: C, s: Site, release: string = crypto.randomUUID()) {
+export async function snapshot(
+  c: C,
+  s: Site,
+  release: string = crypto.randomUUID(),
+) {
   const pageRows = (
     await query(
       c,

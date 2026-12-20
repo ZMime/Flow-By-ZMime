@@ -1,0 +1,239 @@
+import { z } from "zod";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { metrics } from "./analytics";
+import { snapshot } from "./publishing";
+import { digest } from "../../packages/auth";
+import { name, type Site } from "../../packages/core";
+import { draft, element, doc } from "../../packages/engine";
+import { insertPage, readPage, savePage, checkAssets } from "./content";
+import { query, login, type C } from "./service";
+export type Capability = "author" | "analytics" | "read" | "edit" | "design";
+type Permit = (
+  site: string,
+  action: string,
+  permission: Capability,
+) => Promise<Site & { grant: string }>;
+type Output = (v: unknown) => { content: { type: "text"; text: string }[] };
+export function workflows(
+  c: C,
+  server: McpServer,
+  permit: Permit,
+  output: Output,
+) {
+  const site = z.uuid(),
+    page = z.uuid(),
+    days = z.number().int().min(1).max(30).default(7);
+  for (const tool of [
+    "get_site_analytics",
+    "get_page_analytics",
+    "get_form_statistics",
+  ] as const) {
+    server.registerTool(
+      tool,
+      {
+        description:
+          tool === "get_page_analytics"
+            ? "Read aggregate traffic for a draft's current published path."
+            : tool === "get_form_statistics"
+              ? "Count accepted forms during the selected analytics window. No submitted values."
+              : "Report first-party site traffic in UTC. No visitor identifiers.",
+        inputSchema: {
+          site,
+          days,
+          page: tool === "get_page_analytics" ? page : page.optional(),
+        },
+        annotations: { readOnlyHint: true },
+      },
+      async ({ site, page, days }) => {
+        await permit(site, tool, "analytics");
+        const path = page
+          ? "/" + (await readPage(c, site, page)).slug
+          : undefined;
+        const report = await metrics(c, site).report(days, path);
+        if (tool === "get_form_statistics")
+          return output({
+            enabled: report.enabled,
+            days,
+            forms: report.forms,
+            views: report.views,
+            trend: report.trend,
+          });
+        return output({
+          ...report,
+          uniqueVisitors: null,
+          performance: "Worker preparation time only",
+          estimates: ["countries", "devices", "sources"],
+        });
+      },
+    );
+  }
+  for (const tool of ["create_page", "create_post"] as const) {
+    const post = tool === "create_post";
+    server.registerTool(
+      tool,
+      {
+        description:
+          "Preview a new " +
+          (post ? "blog post under blog/" : "page") +
+          ". Reuse the same request UUID when saving or retrying. No publication.",
+        inputSchema: {
+          site,
+          request: z.uuid(),
+          title: name,
+          slug: draft.shape.slug.min(1).max(post ? 155 : 160),
+          body: z.string().max(20000),
+          description: doc.shape.description.default(""),
+          dryRun: z.boolean().default(true),
+        },
+        annotations: { destructiveHint: false, idempotentHint: true },
+      },
+      async ({ site, request, title, slug, body, description, dryRun }) => {
+        const { grant } = await permit(site, tool, "author");
+        const fingerprint = digest(
+          JSON.stringify([tool, title, slug, body, description]),
+        );
+        const previous = async () => {
+          const prior = await query(
+            c,
+            "SELECT page,fingerprint FROM mcp_draft_requests WHERE site=? AND connection=? AND request=?",
+            site,
+            grant,
+            request,
+          ).first<{ page: string; fingerprint: string }>();
+          if (prior && prior.fingerprint !== fingerprint)
+            throw Error("Use a new request UUID for a different draft.");
+          return prior?.page;
+        };
+        const saved = await previous();
+        if (saved) return output({ id: saved, created: true });
+        const article = element("rich");
+        article.rich = {
+          type: "doc",
+          content: [
+            body
+              ? { type: "paragraph", content: [{ type: "text", text: body }] }
+              : { type: "paragraph" },
+          ],
+        };
+        const value = draft.parse({
+          title,
+          kind: post ? "post" : "page",
+          slug: (post ? "blog/" : "") + slug,
+          document: {
+            schema: 1,
+            description,
+            noindex: false,
+            blocks: [element("h1", title), article],
+          },
+        });
+        if (dryRun) {
+          const conflict = !!(await query(
+            c,
+            "SELECT 1 FROM pages WHERE site=? AND slug=?",
+            site,
+            value.slug,
+          ).first());
+          return output({
+            title,
+            slug: value.slug,
+            description,
+            body,
+            conflict,
+            created: false,
+          });
+        }
+        await checkAssets(c, site, value.document);
+        const id = crypto.randomUUID();
+        try {
+          await c.env.DB.batch([
+            insertPage(c, site, value, login(c).id, id),
+            query(
+              c,
+              "INSERT INTO mcp_draft_requests VALUES(?,?,?,?,?)",
+              grant,
+              request,
+              site,
+              id,
+              fingerprint,
+            ),
+          ]);
+        } catch {
+          const winner = await previous();
+          if (winner) return output({ id: winner, created: true });
+          throw Error(
+            "Draft creation unconfirmed. Check site access, path and request UUID.",
+          );
+        }
+        return output({ id, created: true });
+      },
+    );
+  }
+  server.registerTool(
+    "update_seo_metadata",
+    {
+      description:
+        "Preview or save a title, search description and indexing preference on a versioned draft. No publication.",
+      inputSchema: {
+        site,
+        page,
+        version: z.number().int().positive(),
+        title: name.optional(),
+        description: doc.shape.description.optional(),
+        noindex: z.boolean().optional(),
+        dryRun: z.boolean().default(true),
+      },
+      annotations: { destructiveHint: false },
+    },
+    async ({ site, page, version, title, description, noindex, dryRun }) => {
+      await permit(site, "update_seo_metadata", "author");
+      const current = await readPage(c, site, page);
+      if (current.archived || version !== current.version)
+        throw Error("Reload the active draft.");
+      if (
+        title === undefined &&
+        description === undefined &&
+        noindex === undefined
+      )
+        throw Error("Supply a change.");
+      const previous = {
+        title: current.title,
+        description: current.document.description,
+        noindex: current.document.noindex,
+      };
+      const next = {
+        title: title ?? previous.title,
+        description: description ?? previous.description,
+        noindex: noindex ?? previous.noindex,
+      };
+      if (dryRun) return output({ version, previous, next });
+      return output(
+        await savePage(c, site, page, {
+          kind: current.kind,
+          slug: current.slug,
+          title: next.title,
+          document: {
+            ...current.document,
+            description: next.description,
+            noindex: next.noindex,
+          },
+          version,
+          archived: false,
+        }),
+      );
+    },
+  );
+  server.registerTool(
+    "validate_release",
+    {
+      description:
+        "Compile saved drafts for review. Returns warnings and estimated bytes. Never stages or activates a release.",
+      inputSchema: { site },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ site }) => {
+      const s = await permit(site, "validate_release", "author");
+      const { report } = await snapshot(c, s);
+      return output(report);
+    },
+  );
+}
