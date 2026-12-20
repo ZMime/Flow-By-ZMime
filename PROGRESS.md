@@ -20,3 +20,6 @@ Host mappings are an explicit operator configuration pending verified DNS automa
 
 ## Repository and marketing preview
 Added standalone landing/index.html for flow.zmime.com. Fixed a skipped heading level found by axe. Tests passed at 1440 and 375 pixels with no horizontal overflow. Current local run passed strict TypeScript, six unit tests, the production build, the main Playwright and landing scenarios and a separate setup race.
+
+## Phase 6 · scoped MCP preview
+Initial hosted Verify workflow passed on c5ab259. Added optional OAuth-protected Streamable HTTP using the official SDK, pinned issuer signing keys and site grants. Local Chrome/workerd integration passed wrong-audience rejection, scope and foreign-site denial, dry run, versioned draft text change, revocation, public CSP and isolated HTML axe checks. The public HTML axe assertion was missing in the earlier committed regression file and is now explicitly exercised. See MCP_SPECIFICATION.md for external issuer requirements and remaining client trials.

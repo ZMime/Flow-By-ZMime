@@ -1,3 +1,4 @@
+import { connections, mcp, discovery } from "./mcp";
 import { publishing, publicRoute } from "./publishing";
 import { content, insertPage } from "./content";
 import { starter } from "../../packages/engine";
@@ -461,6 +462,12 @@ api.get("/sites/:id/history", async (c) => {
     ).results,
   );
 });
+app.get("/.well-known/oauth-protected-resource/mcp", discovery);
+app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
+  await throttle(c, "mcp", 120);
+  return mcp(c);
+});
+api.route("/sites/:id", connections);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.route("/api/v1", api);

@@ -7,6 +7,8 @@ export type Bindings = {
   DB: D1Database;
   BUCKET: R2Bucket;
   ASSETS: Fetcher;
+  FLOW_MCP_ISSUER?: string;
+  FLOW_MCP_JWKS?: string;
   FLOW_SETUP_KEY?: string;
   FLOW_ADMIN_HOST?: string;
   FLOW_DOMAINS?: string;

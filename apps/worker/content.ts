@@ -65,15 +65,18 @@ content.get("/pages", async (c) => {
 });
 content.get("/pages/:page", async (c) => {
   const s = await access(c);
+  return c.json(await readPage(c, s.id, c.req.param("page")));
+});
+export async function readPage(c: C, site: string, id: string) {
   const row = await query(
     c,
     "SELECT id,title,slug,kind,version,archived,updated,document FROM pages WHERE site=? AND id=?",
-    s.id,
-    c.req.param("page"),
+    site,
+    id,
   ).first<Parameters<typeof decode>[0]>();
   if (!row) fail(404, "Page unavailable.");
-  return c.json(decode(row));
-});
+  return decode(row);
+}
 content.post("/pages", async (c) => {
   const s = await access(c, "edit");
   const p = draft.parse(await c.req.json());
@@ -87,7 +90,15 @@ content.post("/pages/:page", async (c) => {
   const p = draft
     .extend({ version: z.number().int().positive(), archived: z.boolean() })
     .parse(await c.req.json());
-  await checkAssets(c, s.id, p.document);
+  return c.json(await savePage(c, s.id, c.req.param("page"), p));
+});
+export async function savePage(
+  c: C,
+  site: string,
+  id: string,
+  p: Draft & { archived: boolean; version: number },
+) {
+  await checkAssets(c, site, p.document);
   const res = await query(
     c,
     "UPDATE pages SET title=?,slug=?,document=?,archived=?,version=version+1,author=?,updated=? WHERE site=? AND id=? AND version=? AND kind=? AND (slug<>'' OR (?='' AND ?=0))",
@@ -97,8 +108,8 @@ content.post("/pages/:page", async (c) => {
     Number(p.archived),
     c.get("user")!.id,
     Date.now(),
-    s.id,
-    c.req.param("page"),
+    site,
+    id,
     p.version,
     p.kind,
     p.slug,
@@ -109,8 +120,8 @@ content.post("/pages/:page", async (c) => {
       409,
       "This draft changed, or the home page address is protected. Reload before saving.",
     );
-  return c.json({ version: p.version + 1 });
-});
+  return { version: p.version + 1 };
+}
 content.get("/pages/:page/versions", async (c) => {
   const s = await access(c);
   const before = z.coerce

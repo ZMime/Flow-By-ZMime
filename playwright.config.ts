@@ -1,8 +1,18 @@
+import { generateKeyPairSync } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const folder = ".wrangler/qa/" + randomUUID();
 const baseURL = "http://127.0.0.1:8974";
 process.env.QA_KEY ??= randomUUID();
+if (!process.env.QA_PUBLIC) {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", {
+    namedCurve: "P-256",
+  });
+  process.env.QA_PUBLIC = JSON.stringify({
+    keys: [publicKey.export({ format: "jwk" })],
+  });
+  process.env.QA_PRIVATE = JSON.stringify(privateKey.export({ format: "jwk" }));
+}
 export default defineConfig({
   testDir: process.env.RACE ? "tests/race" : "tests/browser",
   workers: 1,
@@ -13,7 +23,7 @@ export default defineConfig({
     channel: process.env.CI ? undefined : "chrome",
   },
   webServer: {
-    command: `pnpm local --persist-to ${folder} && pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8974 --persist-to ${folder} --var FLOW_SETUP_KEY:${process.env.QA_KEY}`,
+    command: `pnpm local --persist-to ${folder} && pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8974 --persist-to ${folder} --var FLOW_MCP_ISSUER:https://issuer.example.org --var 'FLOW_MCP_JWKS:${process.env.QA_PUBLIC}' --var FLOW_SETUP_KEY:${process.env.QA_KEY}`,
     url: baseURL,
     timeout: 60000,
   },

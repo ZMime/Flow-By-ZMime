@@ -1,3 +1,4 @@
+import { SignJWT, importJWK } from "jose";
 import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 test("installation, recovery and tenant boundaries", async ({
@@ -237,6 +238,94 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(404);
   expect((await p.get("/s/" + b + "/")).status()).toBe(404);
+  const published = await p.get(live);
+  expect(published.headers()["content-security-policy"]).toContain("sandbox");
+  const auditPage = await page.context().newPage();
+  await auditPage.setContent(html);
+  expect(
+    (await new AxeBuilder({ page: auditPage }).analyze()).violations.map(
+      (v) => v.id,
+    ),
+  ).toEqual([]);
+  await auditPage.close();
+  const endpoint = baseURL + "/mcp";
+  const keypair = await importJWK(JSON.parse(process.env.QA_PRIVATE!), "ES256");
+  const jwt = (scope: string, audience = endpoint) =>
+    new SignJWT({ scope, client_id: "test" })
+      .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+      .setSubject("agent")
+      .setAudience(audience)
+      .setIssuer("https://issuer.example.org")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(keypair);
+  const rpc = async (bearer: string, name: string, args: object) =>
+    p.post("/mcp", {
+      headers: {
+        Authorization: "Bearer " + bearer,
+        Accept: "application/json, text/event-stream",
+      },
+      data: {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: args },
+      },
+    });
+  const grant = await (
+    await post(pub + "connections", {
+      subject: "agent",
+      client: "test",
+      permission: "edit",
+    })
+  ).json();
+  expect(
+    (await p.get("/.well-known/oauth-protected-resource/mcp")).status(),
+  ).toBe(200);
+  expect(
+    (
+      await rpc(
+        await jwt("flow:read", "https://wrong.example.org"),
+        "list_sites",
+        {},
+      )
+    ).status(),
+  ).toBe(401);
+  const reader = await jwt("flow:read");
+  const writer = await jwt("flow:read flow:edit");
+  const list = await (await rpc(reader, "list_pages", { site: a })).json();
+  expect(list.result.content[0].text).toContain(home.id);
+  expect(
+    (await (await rpc(reader, "list_pages", { site: b })).json()).result
+      .isError,
+  ).toBe(true);
+  const edit = {
+    site: a,
+    page: home.id,
+    element: document.blocks[2].id,
+    text: "Assisted edit",
+    version: 5,
+  };
+  expect(
+    (await (await rpc(reader, "update_element", edit)).json()).result.isError,
+  ).toBe(true);
+  expect(
+    (await (await rpc(writer, "update_element", edit)).json()).result.content[0]
+      .text,
+  ).toContain("previous");
+  expect((await get(pageURL)).version).toBe(5);
+  expect(
+    (
+      await (
+        await rpc(writer, "update_element", { ...edit, dryRun: false })
+      ).json()
+    ).result.content[0].text,
+  ).toContain('"version":6');
+  expect((await get(pageURL)).document.blocks[2].text).toBe("Assisted edit");
+  expect(
+    (await post(pub + "connections/revoke", { id: grant.id })).ok(),
+  ).toBeTruthy();
+  expect((await rpc(writer, "list_sites", {})).status()).toBe(403);
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

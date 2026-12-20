@@ -1,3 +1,4 @@
+import { Connections } from "./Connections";
 import Publish from "./Publish";
 import Content from "./Content";
 import { useState, useEffect } from "react";
@@ -122,6 +123,7 @@ export default function Dashboard({ state, load }: Props) {
                 </button>
                 {can(current.role, "manage") && (
                   <>
+                    <Connections site={current.id} />
                     <button onClick={() => M("Collaborators")}>
                       <Users />
                       People
