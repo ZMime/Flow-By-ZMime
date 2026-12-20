@@ -1,3 +1,4 @@
+import { motionCSS } from "./motion";
 import { stylesFor, initial, type Context } from "./design";
 import { draft, type Asset, type Block, type Draft, type Style } from "./index";
 export const escape = (v: string) =>
@@ -51,6 +52,10 @@ export function render(
             styles +
             "}";
   }
+  if (blocks.some((b) => b.tag === "details"))
+    css +=
+      "summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:.5rem}";
+  if (selected === undefined) css += motionCSS(blocks);
   if (selected !== undefined)
     css +=
       "main [id]{cursor:pointer;min-height:20px}main [id]:hover{outline:1px dashed #6740e5}" +
@@ -66,6 +71,17 @@ export function render(
   function html(b: Block): string {
     const attrs = ' id="b' + b.id + '"',
       tag = b.tag === "rich" ? "div" : b.tag;
+    if (tag === "details")
+      return (
+        "<details" +
+        attrs +
+        (b.expanded || selected !== undefined ? " open" : "") +
+        "><summary>" +
+        escape(b.text.trim() || "More information") +
+        "</summary>" +
+        children(b.id) +
+        "</details>"
+      );
     if (tag === "form" && b.form) {
       const f = b.form;
       const fields = f.fields

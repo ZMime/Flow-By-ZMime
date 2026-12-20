@@ -608,6 +608,20 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBeDisabled();
   await button("Undo");
   await button("Undo");
+  await page.getByLabel("Element type").selectOption("details");
+  await button("Add element");
+  await page.getByText("Interactions", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Trigger", exact: true })
+    .selectOption("load");
+  await button("Preview");
+  const disclosure = page.frameLocator("iframe").locator("details");
+  await expect(disclosure).toHaveCSS("animation-name", "flow-load-rise");
+  await disclosure.locator("summary").click();
+  await expect(disclosure).toHaveAttribute("open", "");
+  await button("Preview");
+  await button("Undo");
+  await button("Undo");
   await page.getByLabel("Element type").selectOption("collection");
   await button("Add element");
   await page

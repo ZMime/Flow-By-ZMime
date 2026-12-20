@@ -63,3 +63,6 @@ The initial designer JavaScript chunk went from 501.8 KB to 87.63 KB minified in
 
 ## MCP draft tools
 Added eight tools and migration 0009. Design access is independent of text access. Tested browser-driven setup and real SDK calls against the local Worker with generated keys. Verified active site grants, draft discovery, history, metadata and link checks, style previews, base and mobile changes, stale writes, invalid style rejection, cross-site denial, unchanged published bytes and revocation. External OAuth and full client trials remain pending.
+
+## CSS interactions
+The designer, preview and published compiler support a native disclosure and four motion triggers with adjustable timing. TypeScript, 17 unit tests, build and four Playwright scenarios passed locally, including keyboard activation, focus, reduced motion, timeline parsing and preview undo. No script is required. Cross-browser testing and multi-step sequences remain open.

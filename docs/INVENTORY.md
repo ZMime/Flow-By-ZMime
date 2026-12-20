@@ -480,16 +480,16 @@ Never hardcode the following in deployments.
 
 ### Interactions and animations
 
-- [ ] Hover animations.
-- [ ] Click interactions.
-- [ ] Scroll-triggered animations.
-- [ ] Page-load animations.
-- [ ] Visibility-triggered animations.
-- [ ] CSS transitions.
-- [ ] CSS keyframes.
-- [ ] Transform animations.
-- [ ] Animation timelines.
-- [ ] Reduced-motion preferences.
+- [x] Hover animations.
+- [x] Click interactions.
+- [x] Scroll-triggered animations.
+- [x] Page-load animations.
+- [x] Visibility-triggered animations.
+- [x] CSS transitions.
+- [x] CSS keyframes.
+- [x] Transform animations.
+- [x] Animation timelines.
+- [x] Reduced-motion preferences.
 
 ### Custom code
 

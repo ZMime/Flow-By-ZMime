@@ -1,3 +1,4 @@
+import { motion } from "./motion";
 import { z } from "zod";
 import { name, type SiteInput } from "../core";
 export const tags = [
@@ -8,6 +9,7 @@ export const tags = [
   "article",
   "aside",
   "nav",
+  "details",
   "h1",
   "h2",
   "h3",
@@ -18,7 +20,7 @@ export const tags = [
   "collection",
   "form",
 ] as const;
-export const containers: readonly string[] = tags.slice(0, 7);
+export const containers: readonly string[] = tags.slice(0, 8);
 const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 const size = z.number().int().min(0).max(240);
 export const style = z
@@ -120,6 +122,8 @@ export const block = z.strictObject({
   id: z.uuid(),
   parent: z.uuid().nullable(),
   tag: z.enum(tags),
+  motion: motion.optional(),
+  expanded: z.boolean().optional(),
   text: z.string().max(20000),
   href: path.optional(),
   image: z

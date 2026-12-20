@@ -45,3 +45,8 @@ Static ZIPs contain the HTML pages, published images, robots.txt, sitemap.xml, f
 In the designer select form from Element type, then Add element. Set a title, up to eight labeled fields, the consent statement, button text and confirmation message. Use distinct field names. Save the draft and review it before publishing. The preview button is disabled. A site can have ten published forms across its pages. Test with sample data on the live page. If a newer release went live while the page was open, reload before sending.
 
 Owners and admins can open Submissions, expand a message, download the current 50-row page as CSV or permanently delete a message. Use Older messages for additional pages. No automatic expiration is configured. Form settings travel in content backups and clones. Messages stay in the original site. Static ZIP downloads replace forms with links to the live page, which must remain available to accept responses.
+
+## Interactions
+Select a block, expand Interactions and choose a trigger. Page load and hover or focus use duration and delay in milliseconds. Enter viewport and Page scroll use start and end percentages on [CSS timelines](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/animation-timeline). Use Preview to replay. The editor suppresses motion. Visitors with reduced motion or unsupported timelines see static content.
+
+For a click or keyboard disclosure, add a [details element](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details), edit its summary and nest content inside it. The editor keeps it open for editing. Set the initial open state under Interactions. Choose one effect per block. Stagger effects on different blocks by adjusting their delays.

@@ -1,3 +1,4 @@
+import { Interactions } from "./Interactions";
 import { FormBuilder } from "./FormBuilder";
 import { LibraryPanel, Binding } from "./Library";
 import {
@@ -436,10 +437,12 @@ export default function Designer({
                 onClick={() => {
                   const el = element(
                     tag,
-                    containers.includes(tag) ||
-                      ["img", "rich", "collection", "form"].includes(tag)
-                      ? ""
-                      : "New text",
+                    tag === "details"
+                      ? "More information"
+                      : containers.includes(tag) ||
+                          ["img", "rich", "collection", "form"].includes(tag)
+                        ? ""
+                        : "New text",
                     {},
                     b && containers.includes(b.tag)
                       ? b.id
@@ -559,6 +562,8 @@ export default function Designer({
                   };
                 });
               frame?.addEventListener("click", (e) => {
+                if (view && (e.target as HTMLElement).closest("summary"))
+                  return;
                 e.preventDefault();
                 const id = (e.target as HTMLElement).closest("[id]")?.id;
                 if (id && !view) S(id.slice(1));
@@ -629,7 +634,11 @@ export default function Designer({
                   </Suspense>
                 ) : (
                   <label>
-                    {b.tag === "img" ? "Alternative text" : "Text"}
+                    {b.tag === "details"
+                      ? "Summary"
+                      : b.tag === "img"
+                        ? "Alternative text"
+                        : "Text"}
                     <textarea
                       maxLength={20000}
                       value={b.text}
@@ -681,6 +690,7 @@ export default function Designer({
                       ))}
                   </select>
                 </label>
+                <Interactions block={b} update={update} />
                 <Styles
                   key={b.id + device}
                   value={b[device]}
