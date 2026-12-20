@@ -94,6 +94,9 @@ export function render(
       return a
         ? "<img" +
             attrs +
+            (blocks.find((item) => item.tag === "img") === b
+              ? ' fetchpriority="high"'
+              : ' loading="lazy" decoding="async"') +
             ' src="' +
             escape(media + a.id) +
             '" alt="' +
@@ -144,6 +147,52 @@ export function render(
     );
   }
   const url = base + page.slug;
+  const article = page.document.article;
+  const words = blocks
+    .flatMap((b) => [
+      b.text,
+      ...(b.rich?.content.flatMap((p) => p.content?.map((t) => t.text) ?? []) ??
+        []),
+    ])
+    .join(" ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const post = page.kind === "post";
+  const details = post
+    ? "<header><p>" +
+      [
+        article?.author,
+        article?.category,
+        Math.max(1, Math.ceil(words / 220)) + " min read",
+      ]
+        .filter(Boolean)
+        .map((v) => escape(String(v)))
+        .join(" · ") +
+      "</p></header>"
+    : "";
+  const metadata = post
+    ? '<script type="application/ld+json">' +
+      JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        headline: page.title,
+        url,
+        description: article?.excerpt || description,
+        author: article?.author
+          ? { "@type": "Person", name: article.author }
+          : undefined,
+        articleSection: article?.category,
+        keywords: article?.tags,
+      }).replaceAll("<", "\\u003c") +
+      "</script>"
+    : "";
+  const tags =
+    post && article?.tags?.length
+      ? "<footer>" +
+        article.tags.map((t) => "#" + escape(t)).join(" ") +
+        "</footer>"
+      : "";
   return (
     '<!doctype html><html lang="' +
     escape(locale) +
@@ -161,11 +210,17 @@ export function render(
     escape(description) +
     '"><meta property="og:url" content="' +
     escape(url) +
-    '"><style>' +
+    '"><meta property="og:type" content="' +
+    (post ? "article" : "website") +
+    '"><meta name="twitter:card" content="summary"><link rel="alternate" type="application/rss+xml" href="' +
+    escape(base + "feed.xml") +
+    '">' +
+    metadata +
+    "<style>" +
     css +
     "</style></head><body><main>" +
     (page.kind === "post"
-      ? "<article>" + children(null) + "</article>"
+      ? "<article>" + details + children(null) + tags + "</article>"
       : children(null)) +
     "</main></body></html>"
   );

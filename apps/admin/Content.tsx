@@ -1,5 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
+  Copy,
   FileText,
   Image,
   Newspaper,
@@ -17,6 +18,7 @@ import {
 import { Modal, api, useTask, Submit } from "./ui";
 const Designer = lazy(() => import("../designer/Designer"));
 export default function Content({ site }: { site: Site }) {
+  const [duplicate, setDuplicate] = useState<Summary>();
   const [tab, T] = useState("Pages"),
     [pages, P] = useState<Summary[]>([]),
     [modal, M] = useState(false),
@@ -73,7 +75,13 @@ export default function Content({ site }: { site: Site }) {
           <div className="spread">
             <h2>{post ? "Blog posts" : "Website pages"}</h2>
             {edit && (
-              <button className="primary" onClick={() => M(true)}>
+              <button
+                className="primary"
+                onClick={() => {
+                  setDuplicate(undefined);
+                  M(true);
+                }}
+              >
                 <Plus />
                 New {post ? "post" : "page"}
               </button>
@@ -82,19 +90,31 @@ export default function Content({ site }: { site: Site }) {
           {pages
             .filter((p) => p.kind === (post ? "post" : "page"))
             .map((p) => (
-              <button
-                key={p.id}
-                className="listing"
-                onClick={() => run(() => open(p.id))}
-              >
-                <FileText />
-                <strong>{p.title}</strong>
-                <span>/{p.slug}</span>
-                <small>
-                  {p.archived ? "Archived · " : ""}v{p.version}
-                </small>
-                <ChevronRight />
-              </button>
+              <div className="page-row" key={p.id}>
+                <button
+                  className="listing"
+                  onClick={() => run(() => open(p.id))}
+                >
+                  <FileText />
+                  <strong>{p.title}</strong>
+                  <span>/{p.slug}</span>
+                  <small>
+                    {p.archived ? "Archived · " : ""}v{p.version}
+                  </small>
+                  <ChevronRight />
+                </button>
+                {edit && (
+                  <button
+                    aria-label={"Duplicate " + p.title}
+                    onClick={() => {
+                      setDuplicate(p);
+                      M(true);
+                    }}
+                  >
+                    <Copy />
+                  </button>
+                )}
+              </div>
             ))}
           {!pages.some((p) => p.kind === (post ? "post" : "page")) && (
             <p>No {post ? "posts" : "pages"} yet.</p>
@@ -102,7 +122,13 @@ export default function Content({ site }: { site: Site }) {
           {modal && (
             <Modal
               close={() => M(false)}
-              title={post ? "New blog post" : "New page"}
+              title={
+                duplicate
+                  ? "Duplicate draft"
+                  : post
+                    ? "New blog post"
+                    : "New page"
+              }
             >
               <form
                 onSubmit={(e) => {
@@ -110,17 +136,26 @@ export default function Content({ site }: { site: Site }) {
                   const f = new FormData(e.currentTarget),
                     title = String(f.get("title"));
                   void run(async () => {
-                    const result = await api<{ id: string }>(base + "pages", {
-                      title,
-                      slug: (post ? "blog/" : "") + f.get("slug"),
-                      kind: post ? "post" : "page",
-                      document: {
-                        schema: 1,
-                        description: "",
-                        noindex: false,
-                        blocks: [element("h1", title), element("rich")],
-                      },
-                    });
+                    const result = duplicate
+                      ? await api<{ id: string }>(
+                          base + "pages/" + duplicate.id + "/duplicate",
+                          {
+                            version: duplicate.version,
+                            title,
+                            slug: (post ? "blog/" : "") + f.get("slug"),
+                          },
+                        )
+                      : await api<{ id: string }>(base + "pages", {
+                          title,
+                          slug: (post ? "blog/" : "") + f.get("slug"),
+                          kind: post ? "post" : "page",
+                          document: {
+                            schema: 1,
+                            description: "",
+                            noindex: false,
+                            blocks: [element("h1", title), element("rich")],
+                          },
+                        });
                     await open(result.id);
                     M(false);
                   });
@@ -128,7 +163,14 @@ export default function Content({ site }: { site: Site }) {
               >
                 <label>
                   Title
-                  <input name="title" required maxLength={80} />
+                  <input
+                    name="title"
+                    required
+                    maxLength={80}
+                    defaultValue={
+                      duplicate ? duplicate.title.slice(0, 73) + " (copy)" : ""
+                    }
+                  />
                 </label>
                 <label>
                   Address after {post ? "/blog/" : "/"}

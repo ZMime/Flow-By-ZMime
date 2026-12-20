@@ -106,6 +106,23 @@ export const doc = z
   .strictObject({
     schema: z.literal(1),
     description: z.string().max(320),
+    redirects: z
+      .array(
+        z.strictObject({
+          from: path.min(1),
+          status: z.union([z.literal(301), z.literal(302)]),
+        }),
+      )
+      .max(10)
+      .optional(),
+    article: z
+      .strictObject({
+        author: z.string().max(80).optional(),
+        category: z.string().max(80).optional(),
+        tags: z.array(name).max(12).optional(),
+        excerpt: z.string().max(500).optional(),
+      })
+      .optional(),
     noindex: z.boolean(),
     blocks: z.array(block).max(150),
   })

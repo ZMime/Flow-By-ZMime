@@ -40,3 +40,6 @@ Added JSON import preview and direct cloning across authorized workspaces. Each 
 
 ## Designer and CMS binding
 Local strict checks, ten unit tests, Vite build and all three Playwright scenarios passed with migration 0006. Exercised saving and applying a token and style, inserting a component and undoing it, choosing fields, blocking stale publication after a record change, escaped publication, cloning the design library, cross-site denial and optimistic conflict handling. Components insert as detached copies. Global class deletion, live synchronized instances and conditional layouts remain open. Versioned design data is included in new snapshot files. Older files still import.
+
+## Editing, blog and SEO
+Local TypeScript, production build, thirteen unit tests and the complete three-scenario Playwright run passed. Tested duplicate draft and stale duplicate denial, canvas text editing, a query-preserving 301, RSS category escaping, rendered byline, structured data escaping, feed exclusion and contrast detection. The shared canvas uses an approximation of inherited sizes for contrast. Manual keyboard, assistive technology and live crawler testing remain open.

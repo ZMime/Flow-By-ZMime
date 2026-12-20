@@ -613,3 +613,14 @@ input[type="checkbox"] {
 .dialog input[type="color"] {
   height: 52px;
 }
+.page-row {
+  display: flex;
+  align-items: center;
+}
+.page-row .listing {
+  flex: 1;
+  min-width: 0;
+}
+.editor-grid .spread span {
+  overflow-wrap: anywhere;
+}

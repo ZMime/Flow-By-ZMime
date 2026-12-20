@@ -1,5 +1,12 @@
 import { checkLinks, designFor, getRecords } from "./design";
 import { digest } from "../../packages/auth";
+import {
+  feed,
+  redirects,
+  siteIssues,
+  contrastIssues,
+  type Redirect,
+} from "../../packages/engine/seo";
 import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
@@ -14,7 +21,7 @@ const prefix = (site: string, release: string) =>
   root(site) + "releases/" + release + "/";
 const pointer = (site: string) => root(site) + "active.json";
 const uuid = z.uuid();
-type Active = { id: string | null; origin: string };
+type Active = { id: string | null; origin: string; routes?: Redirect[] };
 async function active(c: C, site: string) {
   const obj = await c.env.BUCKET.get(pointer(site));
   return { value: obj ? await obj.json<Active>() : null, etag: obj?.etag };
@@ -46,9 +53,16 @@ export async function publicRoute(c: C) {
   const { value } = await active(c, id);
   if (!value?.id || (!mapped && value.origin !== url.origin))
     return c.notFound();
+  const redirect = value.routes?.find((r) => r.from === path);
+  if (redirect) {
+    const target = new URL(url.origin);
+    target.pathname = (mapped ? "/" : "/s/" + id + "/") + redirect.to;
+    target.search = url.search;
+    return c.redirect(target.href, redirect.status);
+  }
   const dir = prefix(id, value.id);
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
-  const xml = path === "sitemap.xml",
+  const xml = path === "sitemap.xml" || path === "feed.xml",
     txt = path === "robots.txt";
   if (!png && !xml && !txt && !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(path))
     return c.notFound();
@@ -98,6 +112,12 @@ async function snapshot(c: C, s: Site) {
   if (pageRows.length > 25)
     fail(400, "Publish up to 25 pages per site in this preview.");
   const pages = pageRows.map(decode);
+  let routes: Redirect[];
+  try {
+    routes = redirects(pages);
+  } catch (e) {
+    fail(400, (e as Error).message);
+  }
   const assets = (
     await query(
       c,
@@ -111,7 +131,7 @@ async function snapshot(c: C, s: Site) {
   const records = await getRecords(c, s.id, blocks);
   const media = new Set<string>();
   const base = siteURL(c, s.id),
-    warnings: string[] = [],
+    warnings: string[] = siteIssues(pages),
     files = new Map<string, string>();
   let bytes = 0;
   const add = (name: string, value: string) => {
@@ -140,7 +160,11 @@ async function snapshot(c: C, s: Site) {
           p.title + " · Link to missing page /" + (block.href || ""),
         );
     }
-    warnings.push(...inspect(p).map((issue) => p.title + " · " + issue));
+    warnings.push(
+      ...[...inspect(p), ...contrastIssues(p, design.data)].map(
+        (issue) => p.title + " · " + issue,
+      ),
+    );
     const html = render(
       { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
       s.locale,
@@ -159,6 +183,7 @@ async function snapshot(c: C, s: Site) {
       warnings.push(p.title + " · Initial HTML and images exceed 200 KB.");
     add("pages/" + (p.slug || "_home") + ".html", html);
   }
+  add("feed.xml", feed(s.name, base, pages));
   if (media.size > 12)
     fail(400, "Use up to 12 distinct images per release in this preview.");
   for (const id of media) bytes += assets.find((a) => a.id === id)!.bytes;
@@ -178,6 +203,7 @@ async function snapshot(c: C, s: Site) {
   return {
     media,
     files,
+    routes,
     report: {
       base,
       bytes,
@@ -195,10 +221,16 @@ async function activate(
   s: Site,
   id: string | null,
   expected: string | null,
+  routes: Redirect[] = [],
 ) {
   const result = await c.env.BUCKET.put(
     pointer(s.id),
-    JSON.stringify({ id, origin: new URL(c.req.url).origin }),
+    JSON.stringify({
+      id,
+      origin: new URL(c.req.url).origin,
+      routes,
+      activation: crypto.randomUUID(),
+    }),
     {
       onlyIf: expected ? { etagMatches: expected } : { etagDoesNotMatch: "*" },
     },
@@ -236,11 +268,12 @@ publishing.post("/publish", async (c) => {
   const input = z
     .strictObject({ etag: expected, versions: z.array(z.string()).max(26) })
     .parse(await c.req.json());
-  const { media, files, report } = await snapshot(c, s);
+  const { media, files, report, routes } = await snapshot(c, s);
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
     fail(409, "A draft changed. Review the current pages before publishing.");
   const id = crypto.randomUUID(),
     dir = prefix(s.id, id);
+  await c.env.BUCKET.put(dir + "routes.json", JSON.stringify(routes));
   for (const [name, value] of files) await c.env.BUCKET.put(dir + name, value);
   for (const asset of media) {
     const src = await c.env.BUCKET.get(root(s.id) + "media/" + asset);
@@ -265,7 +298,7 @@ publishing.post("/publish", async (c) => {
     ),
     audit(c, "release.staged." + id, s.workspace, s.id),
   ]);
-  await activate(c, s, id, input.etag);
+  await activate(c, s, id, input.etag, routes);
   return c.json({ id }, 201);
 });
 publishing.post("/activate", async (c) => {
@@ -290,6 +323,15 @@ publishing.post("/activate", async (c) => {
     s.workspace,
     s.id,
   ).run();
-  await activate(c, s, input.id, input.etag);
+  const manifest = input.id
+    ? await c.env.BUCKET.get(prefix(s.id, input.id) + "routes.json")
+    : null;
+  await activate(
+    c,
+    s,
+    input.id,
+    input.etag,
+    manifest ? await manifest.json<Redirect[]>() : [],
+  );
   return c.json({ ok: true });
 });

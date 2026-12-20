@@ -172,6 +172,10 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Create draft");
   await page.getByRole("button", { name: "rich", exact: true }).click();
   await page.locator(".tiptap").fill("New article");
+  await page.getByLabel("author", { exact: true }).fill("Robin");
+  await page.getByLabel("category", { exact: true }).fill("Field & garden");
+  await page.getByLabel("Old path").fill("newsroom");
+  await button("Add redirect");
   await button("Save draft");
   await expect(page.getByText("v2", { exact: true })).toBeVisible();
   await button("Close designer");
@@ -191,6 +195,15 @@ test("installation, recovery and tenant boundaries", async ({
   const first = await get(pub + "releases");
   expect(first.active).toBeTruthy();
   const html = await (await p.get(live)).text();
+  const redirect = await p.get(live + "newsroom?src=test", { maxRedirects: 0 });
+  expect(redirect.status()).toBe(301);
+  expect(redirect.headers().location).toBe(
+    baseURL + live + "blog/news?src=test",
+  );
+  expect(await (await p.get(live + "feed.xml")).text()).toContain(
+    "Field &amp; garden",
+  );
+  expect(await (await p.get(live + "blog/news")).text()).toContain("Robin");
   expect(html).toContain("<title>Orchid</title>");
   expect(html).not.toContain("<script");
   expect(await (await p.get(live + "blog/news")).text()).toContain(
@@ -454,6 +467,15 @@ test("installation, recovery and tenant boundaries", async ({
   expect(await (await p.get(live)).text()).toBe(html);
   const base = "sites/" + imported.id + "/";
   await page.locator("button.listing").first().click();
+  const heading = page.frameLocator("iframe").locator("h1");
+  await heading.click();
+  await heading.dblclick();
+  await heading.fill("Inline edit");
+  await heading.press("Enter");
+  await expect(
+    page.getByRole("textbox", { name: "Text", exact: true }),
+  ).toHaveValue("Inline edit");
+  await button("section");
   await button("+ New color");
   await fill("Library name", "Iris");
   await button("Save to library");
@@ -524,6 +546,25 @@ test("installation, recovery and tenant boundaries", async ({
     lib.data,
   );
   expect((await get("sites/" + linkedCopy.id + "/report")).count).toBe(2);
+  const dupe = await (
+    await post(base + "pages/" + originalHome.id + "/duplicate", {
+      version: loaded.version,
+      title: "New page",
+      slug: "new-page",
+    })
+  ).json();
+  expect((await get(base + "pages/" + dupe.id)).document.blocks).toEqual(
+    loaded.document.blocks,
+  );
+  expect(
+    (
+      await post(base + "pages/" + originalHome.id + "/duplicate", {
+        version: 1,
+        title: "New page",
+        slug: "stale-copy",
+      })
+    ).status(),
+  ).toBe(409);
   await page.goto("/");
   await guest.close();
   const recovery = await (

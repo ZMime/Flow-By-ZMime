@@ -6,6 +6,8 @@ import {
   type Collection,
   type RecordsByCollection,
 } from "../../packages/engine/design";
+import { PageOptions } from "./PageOptions";
+import { contrastIssues } from "../../packages/engine/seo";
 import { useEffect, useState, useRef } from "react";
 import { useStore } from "zustand";
 import {
@@ -352,7 +354,11 @@ export default function Designer({
     });
   }
   function leave() {
-    if (!dirty || confirm("Discard unsaved changes?")) close();
+    if (
+      saved === store.getState().present ||
+      confirm("Discard unsaved changes?")
+    )
+      close();
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
@@ -526,8 +532,8 @@ export default function Designer({
               </SortableContext>
             </DndContext>
             <p>
-              Drag siblings to reorder. Add inside a selected section or choose
-              a parent in Settings.
+              Drag siblings to reorder. Select text and double-click to edit on
+              the canvas.
             </p>
             <LibraryPanel
               base={base}
@@ -560,10 +566,56 @@ export default function Designer({
             srcDoc={content}
             onLoad={(e) => {
               const frame = e.currentTarget.contentDocument;
+              if (!view)
+                frame?.addEventListener("dblclick", (event) => {
+                  const node = (
+                    event.target as HTMLElement
+                  ).closest<HTMLElement>("h1,h2,h3,p,a");
+                  const block = blocks.find(
+                    (item) => item.id === node?.id.slice(1),
+                  );
+                  if (
+                    !node ||
+                    !block ||
+                    !["h1", "h2", "h3", "p", "a"].includes(block.tag)
+                  )
+                    return;
+                  node.contentEditable = "plaintext-only";
+                  node.focus();
+                  const finish = () => {
+                    node.contentEditable = "false";
+                    const text = node.innerText;
+                    if (text.length > 20000) {
+                      node.textContent = block.text;
+                      W("Use at most 20,000 characters.");
+                      return;
+                    }
+                    if (text !== block.text)
+                      edit((d) => {
+                        const target = d.document.blocks.find(
+                          (item) => item.id === block.id,
+                        );
+                        if (target) target.text = text;
+                      });
+                  };
+                  node.onblur = () => {
+                    node.onblur = null;
+                    finish();
+                  };
+                  node.onkeydown = (key) => {
+                    if (key.key === "Escape") {
+                      node.textContent = block.text;
+                      node.blur();
+                    } else if (key.key === "Enter" && !key.shiftKey) {
+                      key.preventDefault();
+                      node.blur();
+                    }
+                  };
+                });
               frame?.addEventListener("click", (e) => {
                 e.preventDefault();
                 const id = (e.target as HTMLElement).closest("[id]")?.id;
-                if (id) S(id.slice(1));
+                if (id && !view) S(id.slice(1));
               });
             }}
           />
@@ -734,7 +786,7 @@ export default function Designer({
                   }
                 />
               </label>
-              {audit(d).map((msg) => (
+              {[...audit(d), ...contrastIssues(d, design.data)].map((msg) => (
                 <p key={msg}>{msg}</p>
               ))}
               {page.slug && (
@@ -748,6 +800,7 @@ export default function Designer({
                 </button>
               )}
             </details>
+            <PageOptions page={d} original={page.slug} edit={edit} />
           </aside>
         )}
       </div>

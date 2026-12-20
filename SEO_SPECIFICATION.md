@@ -1,2 +1,6 @@
 # Flow SEO acceptance
 Require one meaningful title and main heading, normalized site-relative paths, escaped metadata, applicable structured data, crawlable internal links, absolute canonical URLs, robots directives and consistent sitemap entries. Validate redirects and missing routes by HTTP status. Audit duplicate titles, orphan pages, language alternates and image descriptions. Separate technical errors from recommendations. No ranking guarantees.
+
+Current coverage includes per-draft title, description, canonical, Open Graph and card metadata, noindex, BlogPosting JSON-LD, feed.xml, sitemap.xml and robots.txt. The review reports missing links, orphaned pages, duplicates, estimated contrast and weight concerns. Redirect sources are unique and resolve to active draft paths directly. Both permanent and temporary routes are versioned with the release.
+
+Reference checks used the [WCAG contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), [Google redirect guidance](https://developers.google.com/search/docs/crawling-indexing/301-redirects), [article markup](https://developers.google.com/search/docs/appearance/structured-data/article) and the [RSS specification](https://www.rssboard.org/rss-specification). No ranking assumptions.

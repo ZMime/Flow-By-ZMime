@@ -87,6 +87,28 @@ content.post("/pages", async (c) => {
   await insertPage(c, s.id, p, c.get("user")!.id, id).run();
   return c.json({ id }, 201);
 });
+content.post("/pages/:page/duplicate", async (c) => {
+  const s = await access(c, "edit");
+  const input = z
+    .strictObject({
+      title: name,
+      slug: draft.shape.slug.min(1),
+      version: z.number().int().positive(),
+    })
+    .parse(await c.req.json());
+  const source = await readPage(c, s.id, c.req.param("page"));
+  if (source.version !== input.version)
+    fail(409, "This draft changed. Refresh before duplicating.");
+  const id = crypto.randomUUID();
+  const copy = draft.parse({
+    kind: source.kind,
+    title: input.title,
+    slug: input.slug,
+    document: { ...source.document, redirects: [] },
+  });
+  await insertPage(c, s.id, copy, c.get("user")!.id, id).run();
+  return c.json({ id }, 201);
+});
 content.post("/pages/:page", async (c) => {
   const s = await access(c, "edit");
   const p = draft

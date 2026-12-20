@@ -142,7 +142,7 @@ Never hardcode the following in deployments.
 - [ ] Multiple domains per website.
 - [ ] Primary domains.
 - [ ] Domain aliases.
-- [ ] Permanent redirects.
+- [x] Permanent redirects.
 - [ ] HTTPS enforcement.
 - [ ] SSL status monitoring.
 - [ ] DNS verification.
@@ -301,7 +301,7 @@ Never hardcode the following in deployments.
 - [ ] Breadcrumb navigation.
 - [ ] Element highlighting.
 - [ ] Responsive preview.
-- [ ] Inline text editing.
+- [x] Inline text editing.
 - [ ] Element locking.
 - [ ] Element visibility.
 - [x] Component insertion.
@@ -536,7 +536,7 @@ Never hardcode the following in deployments.
 - [ ] Scheduled publishing.
 - [ ] Published pages.
 - [ ] Archived pages.
-- [ ] Page duplication.
+- [x] Page duplication.
 - [ ] Page templates.
 - [ ] Page revisions.
 - [ ] Preview links.
@@ -553,7 +553,7 @@ Never hardcode the following in deployments.
 - [ ] Rich-text content.
 - [ ] Related posts.
 - [ ] Scheduled publishing.
-- [ ] RSS feeds.
+- [x] RSS feeds.
 - [ ] Author archives.
 - [ ] Category archives.
 - [ ] Tag archives.
@@ -605,13 +605,13 @@ Never hardcode the following in deployments.
 - [ ] Crawlable pagination.
 - [ ] HTTP status codes.
 - [ ] Custom 404 pages.
-- [ ] Permanent redirects.
-- [ ] Temporary redirects.
+- [x] Permanent redirects.
+- [x] Temporary redirects.
 - [ ] HTTPS enforcement.
 - [ ] WWW normalization.
 - [ ] Duplicate content prevention.
 - [ ] Hreflang.
-- [ ] RSS feeds.
+- [x] RSS feeds.
 - [ ] Index and noindex controls.
 - [ ] Search Console verification.
 - [ ] Broken link detection.

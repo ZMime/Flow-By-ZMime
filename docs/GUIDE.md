@@ -25,3 +25,10 @@ In Navigator, select an element. In Site library add a color, then Save style to
 Save selection copies an element and its children to Components. Insert a copy to customize it independently. A copy keeps its references to shared styles. Existing copies do not track changes to the source tree.
 
 To display collection items, choose collection in the element list. Choose the collection and mark only fields safe to make public. The first field starts selected. Choose up to six fields and one to twelve recent rows. The editor loads records when opened. Reopen it after changing items elsewhere. Publishing uses the latest records at review time. New collection data requires another review.
+
+## Posts and addresses
+Use the copy icon next to a page or post to create an independent draft. The copy has its own path, history and title, and starts without old redirects. Select a heading, paragraph or link on the canvas, then double-click to edit the text. Press Enter to commit or Escape to discard. Save draft to persist edits.
+
+For posts, fill in Post details to add an author, category, excerpt and comma-separated tags. Flow estimates reading time from the draft text. The published feed is at feed.xml relative to your public home page. Hide from search also removes a post from the feed. It remains public at its address.
+
+After editing a path, choose Keep links from the previous path in Redirects, or add another old path and choose 301 or 302. Use site-relative paths such as old-news without a leading slash. Each one must be unique and cannot be the current address of any active page. Review, save and publish the site. Rolling back a release also restores its redirects.
