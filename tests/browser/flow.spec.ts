@@ -954,7 +954,18 @@ test("installation, recovery and tenant boundaries", async ({
     p.head(addr, { headers: h }),
   ]);
   await expect.poll(async () => (await get(stats)).views).toBe(4);
+  expect((await guest.request.get(path + stats + "?format=csv")).status()).toBe(
+    404,
+  );
+  expect((await get(stats + "?days=30")).previous).toBeNull();
+  expect((await get(stats + "?slug=inactive")).views).toBe(0);
+  expect((await p.get(path + stats + "?slug=../bad")).status()).toBe(400);
   const totals = await get(stats);
+  expect(totals.previous.views).toBe(0);
+  const csv = await (await p.get(path + stats + "?format=csv&slug=")).text();
+  expect(csv).toContain('"Period","Current","4","1"');
+  expect(csv).not.toContain(form.f1);
+  expect(csv).not.toContain("secret");
   expect(totals.forms).toBe(1);
   expect(totals.referrers).toContainEqual({
     label: "google.com",
@@ -1007,6 +1018,19 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Analytics");
   await expect(page.getByText("Popular pages")).toBeVisible();
   await page.screenshot({ path: "output/playwright/analytics.png" });
+  await button("Inspect /");
+  await expect(page.getByText("Page · /", { exact: true })).toBeVisible();
+  await expect(page.getByText("Download analytics CSV")).toHaveAttribute(
+    "href",
+    /slug=$/,
+  );
+  await button("Today");
+  await expect(page.getByText("Download analytics CSV")).toHaveAttribute(
+    "href",
+    /days=1&slug=$/,
+  );
+  await button("All pages");
+  await expect(page.getByText("Popular pages")).toBeVisible();
   await button("Disable analytics");
   await expect(
     page.getByRole("button", { name: "Enable analytics" }),

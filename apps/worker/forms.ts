@@ -1,3 +1,4 @@
+import { csvCell } from "./csv";
 import { measure } from "./analytics";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -107,13 +108,6 @@ export async function receive(
   return reply(f.success, 200);
 }
 export const submissions = new Hono<App>();
-export function csvCell(input: string) {
-  const safe =
-    /^[\s\u0000-\u001f]*[=+@\-＝＋＠－]/u.test(input) || /^[\t\r\n]/.test(input)
-      ? "'" + input
-      : input;
-  return '"' + safe.replaceAll('"', '""') + '"';
-}
 submissions.get("/submissions", async (c) => {
   const s = await access(c, "manage");
   const before = z.uuid().optional().parse(c.req.query("before"));

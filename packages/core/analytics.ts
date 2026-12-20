@@ -12,6 +12,15 @@ export type Report = {
   enabled: boolean;
   version: number;
   days: number;
+  from: string;
+  through: string;
+  path: string | null;
+  previous: {
+    from: string;
+    through: string;
+    views: number;
+    forms: number;
+  } | null;
   views: number;
   forms: number;
   averageMs: number | null;
@@ -67,4 +76,21 @@ export function classify(headers: Headers, origin: string) {
     }
   } catch {}
   return { device, source, referrer };
+}
+
+export function daily(
+  report: Pick<Report, "from" | "days" | "trend">,
+): Count[] {
+  return Array.from({ length: report.days }, (_, i) => {
+    const label = new Date(Date.parse(report.from) + i * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    return (
+      report.trend.find((d) => d.label === label) ?? {
+        label,
+        views: 0,
+        forms: 0,
+      }
+    );
+  });
 }

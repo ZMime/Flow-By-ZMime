@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { classify } from "../../packages/core/analytics";
+import { classify, daily } from "../../packages/core/analytics";
 it("drops tracking opt-outs, known bots, raw referrers and unknown user agents", () => {
   const read = (h: Record<string, string>) =>
     classify(new Headers(h), "https://site.test");
@@ -21,4 +21,18 @@ it("drops tracking opt-outs, known bots, raw referrers and unknown user agents",
     referrer: "Other external",
     device: "Unknown",
   });
+});
+
+it("uses the server UTC window across leap days and fills missing dates", () => {
+  expect(
+    daily({
+      from: "2024-02-28",
+      days: 3,
+      trend: [{ label: "2024-02-29", views: 7, forms: 1 }],
+    }),
+  ).toEqual([
+    { label: "2024-02-28", views: 0, forms: 0 },
+    { label: "2024-02-29", views: 7, forms: 1 },
+    { label: "2024-03-01", views: 0, forms: 0 },
+  ]);
 });

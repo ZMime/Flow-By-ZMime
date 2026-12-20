@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { classify } from "../../packages/core/analytics";
+import { csvCell } from "./csv";
+import { draft } from "../../packages/engine";
+import { classify, daily } from "../../packages/core/analytics";
 import { access, query, login, audit, fail, type C, type App } from "./service";
 export function metrics(c: C, site: string) {
   const store = c.env.INSIGHTS;
@@ -31,7 +33,89 @@ analytics.get("/sites/:id/analytics", async (c) => {
   c.header("Cache-Control", "private, no-store");
   if (!c.env.INSIGHTS) return c.json({ available: false });
   const days = windowSize.parse(c.req.query("days"));
-  const data = await metrics(c, s.id).report(days);
+  const slug = draft.shape.slug.optional().parse(c.req.query("slug"));
+  const data = await metrics(c, s.id).report(
+    days,
+    slug === undefined ? undefined : "/" + slug,
+  );
+  if (c.req.query("format") === "csv") {
+    const rows: (string | number)[][] = [
+      [
+        "From UTC",
+        "Through UTC",
+        "Filter",
+        "Group",
+        "Label",
+        "Page views",
+        "Accepted forms",
+        "Mean Worker ms",
+      ],
+      [
+        data.from,
+        data.through,
+        data.path ?? "All",
+        "Period",
+        "Current",
+        data.views,
+        data.forms,
+        data.averageMs ?? "",
+      ],
+    ];
+    const prev = data.previous;
+    if (prev)
+      rows.push([
+        prev.from,
+        prev.through,
+        data.path ?? "All",
+        "Period",
+        "Previous",
+        prev.views,
+        prev.forms,
+        "",
+      ]);
+    for (const day of daily(data))
+      rows.push([
+        day.label,
+        day.label,
+        data.path ?? "All",
+        "Day",
+        day.label,
+        day.views,
+        day.forms,
+        "",
+      ]);
+    for (const group of [
+      "pages",
+      "sources",
+      "referrers",
+      "devices",
+      "countries",
+    ] as const)
+      for (const item of data[group])
+        rows.push([
+          data.from,
+          data.through,
+          data.path ?? "All",
+          group,
+          item.label,
+          item.views,
+          group === "pages" ? item.forms : "",
+          "",
+        ]);
+    await audit(c, "analytics.export", s.workspace, s.id).run();
+    return c.body(
+      "\ufeff" +
+        rows
+          .map((row) => row.map((v) => csvCell(String(v))).join(","))
+          .join("\r\n"),
+      200,
+      {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition":
+          'attachment; filename="flow-analytics-' + data.through + '.csv"',
+      },
+    );
+  }
   return c.json({ available: true, ...data });
 });
 analytics.post("/sites/:id/analytics", async (c) => {

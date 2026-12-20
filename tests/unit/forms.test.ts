@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { csvCell, validateForm } from "../../apps/worker/forms";
+import { csvCell } from "../../apps/worker/csv";
+import { validateForm } from "../../apps/worker/forms";
 import { element, formReady, starter } from "../../packages/engine";
 import { render } from "../../packages/engine/render";
 

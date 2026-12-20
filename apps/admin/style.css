@@ -691,3 +691,22 @@ input[type="checkbox"] {
   height: 8px;
   accent-color: #6740e5;
 }
+
+.ranking .metric-link {
+  color: var(--text);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  padding: 4px;
+  min-width: 0;
+  justify-content: start;
+}
+.comparison {
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--muted);
+  border-radius: 8px;
+}
+.comparison summary {
+  cursor: pointer;
+  font-size: 14px;
+}

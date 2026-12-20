@@ -77,6 +77,25 @@ export class SiteInsights extends DurableObject {
         ...args,
       )
       .one();
+    const date = (day: number) =>
+      new Date(day * dayMs).toISOString().slice(0, 10);
+    const previous =
+      days <= 15
+        ? {
+            from: date(start - days),
+            through: date(start - 1),
+            ...this.db
+              .exec<{ views: number; forms: number }>(
+                "SELECT coalesce(sum(views),0) views,coalesce(sum(forms),0) forms" +
+                  where +
+                  "AND dimension='total' AND day<?",
+                start - days,
+                ...(path === undefined ? [] : [path]),
+                start,
+              )
+              .one(),
+          }
+        : null;
     const group = (
       dimension: string,
       column = "label",
@@ -97,6 +116,10 @@ export class SiteInsights extends DurableObject {
     return {
       ...state,
       days,
+      path: path ?? null,
+      from: date(start),
+      through: date(start + days - 1),
+      previous,
       views: total.views,
       forms: total.forms,
       averageMs: total.views ? Math.round(total.elapsed / total.views) : null,

@@ -84,3 +84,6 @@ Added nested linked components, text and root style overrides, detachment, editi
 
 ## Library workflow access
 Added migration 0011 and six MCP tools under a distinct library grant. Existing permissions stay unchanged. Local strict checks, unit and installer tests, build and all browser scenarios passed. Tested explicit shared-write confirmation fields, missing scope, foreign access, competing component edits, invalid colors, linked and copied insertion, stale library versions and revocation. External provider testing remains with the operator.
+
+## Detailed traffic reports
+Site managers can filter by published path, compare short windows and download aggregate CSV reports. Verified path persistence, invalid path rejection, CSV scope and absence of private fields, leap-day rows and unavailable comparisons outside retention. Local production build, strict checking, 22 Vitest checks, three installer cases and all four Playwright scenarios passed.

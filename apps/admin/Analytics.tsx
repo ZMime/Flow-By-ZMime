@@ -1,7 +1,7 @@
 import { ChartNoAxesCombined } from "lucide-react";
 import { useState } from "react";
 import { api, Modal, useTask } from "./ui";
-import type { Report, Count } from "../../packages/core/analytics";
+import { daily, type Report, type Count } from "../../packages/core/analytics";
 type Result =
   | { available: false }
   | ({ available: true } & (
@@ -18,7 +18,15 @@ type Result =
           }[];
         }
     ));
-function Ranking({ title, rows }: { title: string; rows: Count[] }) {
+function Ranking({
+  title,
+  rows,
+  select,
+}: {
+  title: string;
+  rows: Count[];
+  select?: (path: string) => void;
+}) {
   if (!rows.length) return null;
   return (
     <section className="ranking">
@@ -26,7 +34,17 @@ function Ranking({ title, rows }: { title: string; rows: Count[] }) {
       {rows.map((row) => (
         <div key={row.label}>
           <div className="spread">
-            <span>{row.label}</span>
+            {select ? (
+              <button
+                className="metric-link"
+                aria-label={"Inspect " + row.label}
+                onClick={() => select(row.label)}
+              >
+                {row.label}
+              </button>
+            ) : (
+              <span>{row.label}</span>
+            )}
             <strong>
               {row.views}
               {row.forms > 0
@@ -45,19 +63,15 @@ function Ranking({ title, rows }: { title: string; rows: Count[] }) {
     </section>
   );
 }
-function Detail({ report }: { report: Report }) {
-  const trend = Array.from({ length: report.days }, (_, i) => {
-    const label = new Date(Date.now() - (report.days - i - 1) * 86400000)
-      .toISOString()
-      .slice(0, 10);
-    return (
-      report.trend.find((d) => d.label === label) ?? {
-        label,
-        views: 0,
-        forms: 0,
-      }
-    );
-  });
+function Detail({
+  report,
+  select,
+}: {
+  report: Report;
+  select: (path: string) => void;
+}) {
+  const trend = daily(report);
+  const prior = report.previous;
   const max = Math.max(1, ...trend.map((d) => d.views));
   return (
     <>
@@ -76,6 +90,18 @@ function Detail({ report }: { report: Report }) {
           </div>
         ))}
       </div>
+      {prior && (
+        <details className="comparison">
+          <summary>Previous period · {prior.views} views</summary>
+          <p>
+            {prior.from} – {prior.through} UTC
+          </p>
+          <p>
+            {prior.forms} accepted forms. The current period includes today so
+            far. Counts include only recorded traffic.
+          </p>
+        </details>
+      )}
       <h3>Views by day</h3>
       <div className="trend">
         {trend.map((d) => (
@@ -102,7 +128,9 @@ function Detail({ report }: { report: Report }) {
           </p>
         ))}
       </details>
-      <Ranking title="Popular pages" rows={report.pages} />
+      {!report.path && (
+        <Ranking title="Popular pages" rows={report.pages} select={select} />
+      )}
       <Ranking title="Traffic sources" rows={report.sources} />
       <Ranking title="Referrers" rows={report.referrers} />
       <Ranking title="Devices · estimated" rows={report.devices} />
@@ -128,8 +156,13 @@ export function Analytics({
   const { run, error, busy } = useTask();
   const path =
     (site ? "sites/" + site : "workspaces/" + workspace) + "/analytics";
-  const load = async (d = days, o = 0) => {
-    const r = await api<Result>(path + "?days=" + d + "&offset=" + o);
+  const current = data?.available && !("sites" in data) ? data.path : null;
+  const filter = (value: string | null) =>
+    value ? "&slug=" + encodeURIComponent(value.slice(1)) : "";
+  const load = async (d = days, o = 0, focus = current) => {
+    const r = await api<Result>(
+      path + "?days=" + d + "&offset=" + o + filter(focus),
+    );
     D(d);
     O(o);
     set(r);
@@ -224,7 +257,37 @@ export function Analytics({
                   >
                     {data.enabled ? "Disable analytics" : "Enable analytics"}
                   </button>
-                  <Detail report={data} />
+                  <div className="row">
+                    <a
+                      href={
+                        "/api/v1/" +
+                        path +
+                        "?format=csv&days=" +
+                        days +
+                        filter(data.path)
+                      }
+                      download
+                    >
+                      Download analytics CSV
+                    </a>
+                    {data.path && (
+                      <button
+                        disabled={busy}
+                        onClick={() => run(() => load(days, 0, null))}
+                      >
+                        All pages
+                      </button>
+                    )}
+                  </div>
+                  {data.path && (
+                    <h3 style={{ overflowWrap: "anywhere" }}>
+                      Page · {data.path}
+                    </h3>
+                  )}
+                  <Detail
+                    report={data}
+                    select={(path) => run(() => load(days, 0, path))}
+                  />
                 </>
               )}
             </>
