@@ -12,3 +12,11 @@ Open gates include fresh-account provisioning, hosted CI/CD, free-plan CPU suita
 Local workerd + Chrome suite passed with two additive migrations, duplicate slug protection, conditional revisions, cross-site page denial, collection type checks, heading edits on a sandboxed canvas, undo/redo, loading and re-saving an older version, and Tiptap post creation. Four unit tests passed. The first designer test exposed ambiguous Text labels, now separated. The requested GitHub project supersedes the proposed name. Preserved its initial commit. Owner will run live Cloudflare checks.
 
 Open work includes full media validation and variants, full collection relationships, dynamic binding, taxonomy, schedules, custom classes, components, tokens, advanced elements and interactions. Only new sites get a starter. Designer controls beyond the listed tests require further coverage.
+
+## Phases 4–5 · static releases
+The Chrome and local Worker suite passed publish review, public HTML without scripts, blog HTML, sitemap, 404, stale version rejection, unchanged bytes on failure, new content on activation, stale pointer conflict, byte-identical rollback and foreign release denial. Axe passed on an isolated copy of the public home HTML. Production CSP correctly blocked script injection by axe on the served page itself. Cache hits and custom domains need remote checks. No Lighthouse score or field measurements yet.
+
+Host mappings are an explicit operator configuration pending verified DNS automation. Temporary URLs are under /s/{site}/. Scope is 25 active pages and 12 distinct images per release. No scheduler, redirect manager or per-page activation yet. Phases 6–10 remain open. Do not rely on this build for live client work.
+
+## Repository and marketing preview
+Added standalone landing/index.html for flow.zmime.com. Fixed a skipped heading level found by axe. Tests passed at 1440 and 375 pixels with no horizontal overflow. Current local run passed strict TypeScript, six unit tests, the production build, the main Playwright and landing scenarios and a separate setup race.

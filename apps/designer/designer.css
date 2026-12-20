@@ -1,1 +1,133 @@
-.designer{position:fixed;inset:0;background:var(--bg);z-index:4;display:flex;flex-direction:column}.designer header{margin:0;padding:10px 15px;border-bottom:1px solid var(--line);justify-content:space-between;flex-wrap:wrap;gap:8px}.designer .row{gap:3px}.designer button{font-size:13px;padding:9px}.designer header strong{max-width:20vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.editor-grid{display:grid;grid-template-columns:215px 1fr 275px;flex:1;min-height:0}.editor-grid.preview{grid-template-columns:1fr}.editor-grid aside{overflow:auto;padding:18px 14px;font-size:13px}.editor-grid h2{font-size:16px}.editor-grid .spread{margin:0}.editor-grid select,.editor-grid input,.editor-grid textarea{padding:8px 6px}.editor-grid input[type=color]{height:38px}.editor-grid label{font-size:12px;text-transform:capitalize}.editor-grid .pair{gap:2px 10px}.editor-grid .row select{margin:10px 0}.editor-grid summary{margin:16px 0 8px;cursor:pointer;font-weight:650;font-size:14px;border-top:1px solid var(--line);padding-top:15px}.canvas{overflow:auto;text-align:center;background:var(--muted);padding:18px;min-width:0}.canvas iframe{border:0;background:white;display:inline-block;height:100%;box-shadow:0 4px 16px #25224115;color-scheme:light}.layer{display:flex;gap:0;align-items:center}.layer button:first-child{touch-action:none;padding:6px}.layer button:last-child{flex:1;justify-content:start;text-align:left}.tiptap{padding:8px;min-height:135px;border:1px solid var(--line);border-radius:8px}.tiptap p{color:var(--text)}@media(max-width:940px){.editor-grid:not(.preview){grid-template-columns:40% 60%;grid-template-rows:40vh 1fr}.editor-grid .canvas{grid-row:1;grid-column:1/-1;padding:5px}.designer header{margin:0}.editor-grid aside{padding:10px}.editor-grid .pair{display:block}}
+.designer {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+}
+.designer header {
+  margin: 0;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.designer .row {
+  gap: 3px;
+}
+.designer button {
+  font-size: 13px;
+  padding: 9px;
+}
+.designer header strong {
+  max-width: 20vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.editor-grid {
+  display: grid;
+  grid-template-columns: 215px 1fr 275px;
+  flex: 1;
+  min-height: 0;
+}
+.editor-grid.preview {
+  grid-template-columns: 1fr;
+}
+.editor-grid aside {
+  overflow: auto;
+  padding: 18px 14px;
+  font-size: 13px;
+}
+.editor-grid h2 {
+  font-size: 16px;
+}
+.editor-grid .spread {
+  margin: 0;
+}
+.editor-grid select,
+.editor-grid input,
+.editor-grid textarea {
+  padding: 8px 6px;
+}
+.editor-grid input[type="color"] {
+  height: 38px;
+}
+.editor-grid label {
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.editor-grid .pair {
+  gap: 2px 10px;
+}
+.editor-grid .row select {
+  margin: 10px 0;
+}
+.editor-grid summary {
+  margin: 16px 0 8px;
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.canvas {
+  overflow: auto;
+  text-align: center;
+  background: var(--muted);
+  padding: 18px;
+  min-width: 0;
+}
+.canvas iframe {
+  border: 0;
+  background: white;
+  display: inline-block;
+  height: 100%;
+  box-shadow: 0 4px 16px #25224115;
+  color-scheme: light;
+}
+.layer {
+  display: flex;
+  gap: 0;
+  align-items: center;
+}
+.layer button:first-child {
+  touch-action: none;
+  padding: 6px;
+}
+.layer button:last-child {
+  flex: 1;
+  justify-content: start;
+  text-align: left;
+}
+.tiptap {
+  padding: 8px;
+  min-height: 135px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tiptap p {
+  color: var(--text);
+}
+@media (max-width: 940px) {
+  .editor-grid:not(.preview) {
+    grid-template-columns: 40% 60%;
+    grid-template-rows: 40vh 1fr;
+  }
+  .editor-grid .canvas {
+    grid-row: 1;
+    grid-column: 1/-1;
+    padding: 5px;
+  }
+  .designer header {
+    margin: 0;
+  }
+  .editor-grid aside {
+    padding: 10px;
+  }
+  .editor-grid .pair {
+    display: block;
+  }
+}

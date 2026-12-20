@@ -1,29 +1,142 @@
-import {draft,type Asset,type Block,type Draft,type Style} from './index'
-export const escape=(v:string)=>v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
-function rules(style:Style){
- return Object.entries(style).map(([key,v])=>key.replace(/[A-Z]/g,a=>'-'+a.toLowerCase())+':'+v+(typeof v==='number'?'px':'')).join(';')
+import { draft, type Asset, type Block, type Draft, type Style } from "./index";
+export const escape = (v: string) =>
+  v
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+function rules(style: Style) {
+  return Object.entries(style)
+    .map(
+      ([key, v]) =>
+        key.replace(/[A-Z]/g, (a) => "-" + a.toLowerCase()) +
+        ":" +
+        v +
+        (typeof v === "number" ? "px" : ""),
+    )
+    .join(";");
 }
-export function render(input:Draft,locale:string,base:string,media:string,assets:Asset[],selected?:string){
- const page=draft.parse(input),{blocks,noindex,description}=page.document
- let css='*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}h1,h2,h3{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}p{margin:.6em 0}img{height:auto;max-width:100%}a{color:inherit}'
- for(const key of ['style','tablet','mobile'] as const){
- const styles=blocks.filter(b=>Object.keys(b[key]).length).map(b=>'#b'+b.id+'{'+rules(b[key])+'}').join('')
- if(styles)css+=key==='style'?styles:'@media(max-width:'+(key==='tablet'?900:540)+'px){'+styles+'}'
- }
- if(selected!==undefined)css+='main [id]{cursor:pointer;min-height:20px}main [id]:hover{outline:1px dashed #6740e5}'+(blocks.some(b=>b.id===selected)?'#b'+selected+'{outline:2px solid #6740e5;outline-offset:2px}':'')
- function children(id:string|null):string{return blocks.filter(b=>b.parent===id).map(html).join('')}
- function html(b:Block):string{
- const attrs=' id="b'+b.id+'"',tag=b.tag==='rich'?'div':b.tag
- if(tag==='img'){
- const a=assets.find(a=>a.id===b.image)
- return a?'<img'+attrs+' src="'+escape(media+a.id)+'" alt="'+escape(b.text)+'" width="'+a.width+'" height="'+a.height+'">':selected!==undefined?'<div'+attrs+'>Choose an image</div>':''
- }
- const rich=b.rich?.content.map(p=>'<p>'+(p.content??[]).map(part=>(part.marks??[]).reduce((out,m)=>{
- const t={bold:'strong',italic:'em',strike:'s',code:'code',underline:'u'}[m.type]
- return '<'+t+'>'+out+'</'+t+'>'
- },escape(part.text))).join('')+'</p>').join('')
- return '<'+tag+attrs+(tag==='a'?' href="'+escape(base+(b.href||''))+'"':'')+'>'+(b.tag==='rich'?rich||(selected!==undefined?'Write rich text…':''):escape(b.text))+children(b.id)+'</'+tag+'>'
- }
- const url=base+page.slug
- return '<!doctype html><html lang="'+escape(locale)+'" dir="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(page.title)+'</title><meta name="description" content="'+escape(description)+'"><meta name="robots" content="'+(noindex?'noindex':'index')+',follow"><link rel="canonical" href="'+escape(url)+'"><meta property="og:title" content="'+escape(page.title)+'"><meta property="og:description" content="'+escape(description)+'"><meta property="og:url" content="'+escape(url)+'"><style>'+css+'</style></head><body><main>'+(page.kind==='post'?'<article>'+children(null)+'</article>':children(null))+'</main></body></html>'
+export function render(
+  input: Draft,
+  locale: string,
+  base: string,
+  media: string,
+  assets: Asset[],
+  selected?: string,
+) {
+  const page = draft.parse(input),
+    { blocks, noindex, description } = page.document;
+  let css =
+    "*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}h1,h2,h3{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}p{margin:.6em 0}img{height:auto;max-width:100%}a{color:inherit}";
+  for (const key of ["style", "tablet", "mobile"] as const) {
+    const styles = blocks
+      .filter((b) => Object.keys(b[key]).length)
+      .map((b) => "#b" + b.id + "{" + rules(b[key]) + "}")
+      .join("");
+    if (styles)
+      css +=
+        key === "style"
+          ? styles
+          : "@media(max-width:" +
+            (key === "tablet" ? 900 : 540) +
+            "px){" +
+            styles +
+            "}";
+  }
+  if (selected !== undefined)
+    css +=
+      "main [id]{cursor:pointer;min-height:20px}main [id]:hover{outline:1px dashed #6740e5}" +
+      (blocks.some((b) => b.id === selected)
+        ? "#b" + selected + "{outline:2px solid #6740e5;outline-offset:2px}"
+        : "");
+  function children(id: string | null): string {
+    return blocks
+      .filter((b) => b.parent === id)
+      .map(html)
+      .join("");
+  }
+  function html(b: Block): string {
+    const attrs = ' id="b' + b.id + '"',
+      tag = b.tag === "rich" ? "div" : b.tag;
+    if (tag === "img") {
+      const a = assets.find((a) => a.id === b.image);
+      return a
+        ? "<img" +
+            attrs +
+            ' src="' +
+            escape(media + a.id) +
+            '" alt="' +
+            escape(b.text) +
+            '" width="' +
+            a.width +
+            '" height="' +
+            a.height +
+            '">'
+        : selected !== undefined
+          ? "<div" + attrs + ">Choose an image</div>"
+          : "";
+    }
+    const rich = b.rich?.content
+      .map(
+        (p) =>
+          "<p>" +
+          (p.content ?? [])
+            .map((part) =>
+              (part.marks ?? []).reduce((out, m) => {
+                const t = {
+                  bold: "strong",
+                  italic: "em",
+                  strike: "s",
+                  code: "code",
+                  underline: "u",
+                }[m.type];
+                return "<" + t + ">" + out + "</" + t + ">";
+              }, escape(part.text)),
+            )
+            .join("") +
+          "</p>",
+      )
+      .join("");
+    return (
+      "<" +
+      tag +
+      attrs +
+      (tag === "a" ? ' href="' + escape(base + (b.href || "")) + '"' : "") +
+      ">" +
+      (b.tag === "rich"
+        ? rich || (selected !== undefined ? "Write rich text…" : "")
+        : escape(b.text)) +
+      children(b.id) +
+      "</" +
+      tag +
+      ">"
+    );
+  }
+  const url = base + page.slug;
+  return (
+    '<!doctype html><html lang="' +
+    escape(locale) +
+    '" dir="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>' +
+    escape(page.title) +
+    '</title><meta name="description" content="' +
+    escape(description) +
+    '"><meta name="robots" content="' +
+    (noindex ? "noindex" : "index") +
+    ',follow"><link rel="canonical" href="' +
+    escape(url) +
+    '"><meta property="og:title" content="' +
+    escape(page.title) +
+    '"><meta property="og:description" content="' +
+    escape(description) +
+    '"><meta property="og:url" content="' +
+    escape(url) +
+    '"><style>' +
+    css +
+    "</style></head><body><main>" +
+    (page.kind === "post"
+      ? "<article>" + children(null) + "</article>"
+      : children(null)) +
+    "</main></body></html>"
+  );
 }

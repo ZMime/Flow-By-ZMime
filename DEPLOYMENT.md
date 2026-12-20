@@ -13,3 +13,9 @@ A missing database table means provisioning or migrations failed. Inspect Worker
 ![Installation system checks](docs/welcome.png)
 
 ![Website dashboard](docs/websites.png)
+
+## Host the landing page separately
+For flow.zmime.com, create a separate static project in Workers & Pages. Serve the landing directory, with no build command or secrets. It contains a standalone index.html and does not install Flow. Check the generated preview before assigning a domain you control. Do not attach the marketing hostname to the private CMS. For the CMS itself use the root Worker project with its D1 and R2 bindings. Static Pages alone cannot run the administration API.
+
+## Manual website domains for operators
+An advanced optional FLOW_DOMAINS variable contains a JSON object mapping lowercase hostnames to exact site UUIDs from their temporary URLs. Use only verified domains you own. Verify there is no existing website or conflicting record. Never include the admin hostname. Configure the mapping before manually attaching the corresponding Worker Custom Domain in Cloudflare. Wait for TLS issuance, then explicitly publish to write canonical URLs using the first matching hostname. Verify the public page, missing URLs, and rejection of /api/v1/state. Remove the domain binding before removing the mapping. No DNS or TLS automation operates in this build.

@@ -1,6 +1,20 @@
-import {defineConfig} from '@playwright/test'
-import {randomUUID} from 'node:crypto'
-const folder='.wrangler/qa/'+randomUUID()
-const baseURL='http://127.0.0.1:8974'
-process.env.QA_KEY??=randomUUID()
-export default defineConfig({testDir:process.env.RACE?"tests/race":"tests/browser",workers:1,timeout:60000,use:{actionTimeout:6500,baseURL,channel:process.env.CI?undefined:'chrome'},webServer:{command:`pnpm local --persist-to ${folder} && pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8974 --persist-to ${folder} --var FLOW_SETUP_KEY:${process.env.QA_KEY}`,url:baseURL,timeout:60000}})
+import { defineConfig } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+const folder = ".wrangler/qa/" + randomUUID();
+const baseURL = "http://127.0.0.1:8974";
+process.env.QA_KEY ??= randomUUID();
+export default defineConfig({
+  testDir: process.env.RACE ? "tests/race" : "tests/browser",
+  workers: 1,
+  timeout: 60000,
+  use: {
+    actionTimeout: 6500,
+    baseURL,
+    channel: process.env.CI ? undefined : "chrome",
+  },
+  webServer: {
+    command: `pnpm local --persist-to ${folder} && pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8974 --persist-to ${folder} --var FLOW_SETUP_KEY:${process.env.QA_KEY}`,
+    url: baseURL,
+    timeout: 60000,
+  },
+});

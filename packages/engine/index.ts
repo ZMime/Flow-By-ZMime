@@ -1,60 +1,213 @@
-import {z} from 'zod'
-import {name,type SiteInput} from '../core'
-export const tags=['section','div','header','footer','article','aside','nav','h1','h2','h3','p','a','img','rich'] as const
-export const containers:readonly string[]=tags.slice(0,7)
-const hex=z.string().regex(/^#[a-fA-F0-9]{6}$/)
-const size=z.number().int().min(0).max(240)
-export const style=z.strictObject({
- color:hex,backgroundColor:hex,fontSize:size.min(10),padding:size,gap:size,margin:size,borderRadius:size,
- fontWeight:z.enum(['400','500','600','700','800']),fontFamily:z.enum(['system-ui','Georgia','monospace']),
- textAlign:z.enum(['left','center','right']),display:z.enum(['block','grid','flex','none']),
- flexDirection:z.enum(['row','column']),alignItems:z.enum(['center','start','end','stretch']),justifyContent:z.enum(['center','start','end','space-between']),
- gridTemplateColumns:z.enum(['1fr','1fr 1fr','1fr 1fr 1fr']),maxWidth:z.number().int().min(50).max(2400)
-}).partial()
-export type Style=z.infer<typeof style>
-const path=z.string().max(160).regex(/^([a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*)?$/)
-const rich=z.strictObject({type:z.literal('doc'),content:z.array(z.strictObject({type:z.literal('paragraph'),content:z.array(z.strictObject({type:z.literal('text'),text:z.string().min(1).max(20000),marks:z.array(z.strictObject({type:z.enum(['bold','italic','strike','code','underline'])})).max(5).optional()})).max(500).optional()})).max(200)})
-export const block=z.strictObject({id:z.uuid(),parent:z.uuid().nullable(),tag:z.enum(tags),text:z.string().max(20000),href:path.optional(),image:z.string().regex(/^[a-f0-9]{64}$/).optional(),rich:rich.optional(),style,tablet:style,mobile:style})
-export type Block=z.infer<typeof block>
-export const doc=z.strictObject({schema:z.literal(1),description:z.string().max(320),noindex:z.boolean(),blocks:z.array(block).max(150)}).refine(d=>{
- const parents=new Map<string,number>()
- const ids=new Set<string>()
- for(const b of d.blocks){
- const depth=b.parent===null?0:(parents.get(b.parent)??99)+1
- if(ids.has(b.id)||depth>8)return false
- ids.add(b.id)
- if(containers.includes(b.tag))parents.set(b.id,depth)
- }
- return true
-},'Invalid element tree')
-export type Doc=z.infer<typeof doc>
-export const draft=z.strictObject({title:name,slug:path,kind:z.enum(['page','post']),document:doc})
-export type Draft=z.infer<typeof draft>
-export type Page=Draft&{id:string;version:number;archived:number;updated:number}
-export type Summary=Omit<Page,'document'>
-export type Asset={id:string;name:string;width:number;height:number;bytes:number}
-export function element(tag:Block['tag'],text='',style:Style={},parent:string|null=null):Block{
- return {id:crypto.randomUUID(),parent,tag,text,style,tablet:{},mobile:{}}
+import { z } from "zod";
+import { name, type SiteInput } from "../core";
+export const tags = [
+  "section",
+  "div",
+  "header",
+  "footer",
+  "article",
+  "aside",
+  "nav",
+  "h1",
+  "h2",
+  "h3",
+  "p",
+  "a",
+  "img",
+  "rich",
+] as const;
+export const containers: readonly string[] = tags.slice(0, 7);
+const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
+const size = z.number().int().min(0).max(240);
+export const style = z
+  .strictObject({
+    color: hex,
+    backgroundColor: hex,
+    fontSize: size.min(10),
+    padding: size,
+    gap: size,
+    margin: size,
+    borderRadius: size,
+    fontWeight: z.enum(["400", "500", "600", "700", "800"]),
+    fontFamily: z.enum(["system-ui", "Georgia", "monospace"]),
+    textAlign: z.enum(["left", "center", "right"]),
+    display: z.enum(["block", "grid", "flex", "none"]),
+    flexDirection: z.enum(["row", "column"]),
+    alignItems: z.enum(["center", "start", "end", "stretch"]),
+    justifyContent: z.enum(["center", "start", "end", "space-between"]),
+    gridTemplateColumns: z.enum(["1fr", "1fr 1fr", "1fr 1fr 1fr"]),
+    maxWidth: z.number().int().min(50).max(2400),
+  })
+  .partial();
+export type Style = z.infer<typeof style>;
+const path = z
+  .string()
+  .max(160)
+  .regex(/^([a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*)?$/);
+const rich = z.strictObject({
+  type: z.literal("doc"),
+  content: z
+    .array(
+      z.strictObject({
+        type: z.literal("paragraph"),
+        content: z
+          .array(
+            z.strictObject({
+              type: z.literal("text"),
+              text: z.string().min(1).max(20000),
+              marks: z
+                .array(
+                  z.strictObject({
+                    type: z.enum([
+                      "bold",
+                      "italic",
+                      "strike",
+                      "code",
+                      "underline",
+                    ]),
+                  }),
+                )
+                .max(5)
+                .optional(),
+            }),
+          )
+          .max(500)
+          .optional(),
+      }),
+    )
+    .max(200),
+});
+export const block = z.strictObject({
+  id: z.uuid(),
+  parent: z.uuid().nullable(),
+  tag: z.enum(tags),
+  text: z.string().max(20000),
+  href: path.optional(),
+  image: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  rich: rich.optional(),
+  style,
+  tablet: style,
+  mobile: style,
+});
+export type Block = z.infer<typeof block>;
+export const doc = z
+  .strictObject({
+    schema: z.literal(1),
+    description: z.string().max(320),
+    noindex: z.boolean(),
+    blocks: z.array(block).max(150),
+  })
+  .refine((d) => {
+    const parents = new Map<string, number>();
+    const ids = new Set<string>();
+    for (const b of d.blocks) {
+      const depth = b.parent === null ? 0 : (parents.get(b.parent) ?? 99) + 1;
+      if (ids.has(b.id) || depth > 8) return false;
+      ids.add(b.id);
+      if (containers.includes(b.tag)) parents.set(b.id, depth);
+    }
+    return true;
+  }, "Invalid element tree");
+export type Doc = z.infer<typeof doc>;
+export const draft = z.strictObject({
+  title: name,
+  slug: path,
+  kind: z.enum(["page", "post"]),
+  document: doc,
+});
+export type Draft = z.infer<typeof draft>;
+export type Page = Draft & {
+  id: string;
+  version: number;
+  archived: number;
+  updated: number;
+};
+export type Summary = Omit<Page, "document">;
+export type Asset = {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  bytes: number;
+};
+export function element(
+  tag: Block["tag"],
+  text = "",
+  style: Style = {},
+  parent: string | null = null,
+): Block {
+  return {
+    id: crypto.randomUUID(),
+    parent,
+    tag,
+    text,
+    style,
+    tablet: {},
+    mobile: {},
+  };
 }
-export function starter(site:SiteInput):Draft{
- const journal=site.template==='Journal'
- const hero=element('section','',{backgroundColor:journal?'#f6f2e8':'#ece7ff',color:journal?'#193d34':'#241857',padding:64,fontFamily:journal?'Georgia':'system-ui'})
- hero.mobile.padding=24
- const title=element('h1',site.name,{fontSize:76,fontWeight:'600'},hero.id)
- title.mobile.fontSize=40
- const blocks=site.template==='Blank'?[element('h1',site.name)]:[hero,element('p',journal?'FIELD NOTES   /   01':'INDEPENDENT STUDIO',{fontSize:13,fontWeight:'600'},hero.id),title,element('p',journal?'Stories and observations from the world around us.':'We bring ideas to life through strategy, design and technology.',{fontSize:22,maxWidth:520},hero.id)]
- return {title:site.name,slug:'',kind:'page',document:{schema:1,blocks,description:'',noindex:false}}
+export function starter(site: SiteInput): Draft {
+  const journal = site.template === "Journal";
+  const hero = element("section", "", {
+    backgroundColor: journal ? "#f6f2e8" : "#ece7ff",
+    color: journal ? "#193d34" : "#241857",
+    padding: 64,
+    fontFamily: journal ? "Georgia" : "system-ui",
+  });
+  hero.mobile.padding = 24;
+  const title = element(
+    "h1",
+    site.name,
+    { fontSize: 76, fontWeight: "600" },
+    hero.id,
+  );
+  title.mobile.fontSize = 40;
+  const blocks =
+    site.template === "Blank"
+      ? [element("h1", site.name)]
+      : [
+          hero,
+          element(
+            "p",
+            journal ? "FIELD NOTES   /   01" : "INDEPENDENT STUDIO",
+            { fontSize: 13, fontWeight: "600" },
+            hero.id,
+          ),
+          title,
+          element(
+            "p",
+            journal
+              ? "Stories and observations from the world around us."
+              : "We bring ideas to life through strategy, design and technology.",
+            { fontSize: 22, maxWidth: 520 },
+            hero.id,
+          ),
+        ];
+  return {
+    title: site.name,
+    slug: "",
+    kind: "page",
+    document: { schema: 1, blocks, description: "", noindex: false },
+  };
 }
-export function tree(blocks:Block[],parent:string|null=null):Block[]{
- return blocks.filter(b=>b.parent===parent).flatMap(b=>[b,...tree(blocks,b.id)])
+export function tree(blocks: Block[], parent: string | null = null): Block[] {
+  return blocks
+    .filter((b) => b.parent === parent)
+    .flatMap((b) => [b, ...tree(blocks, b.id)]);
 }
-export function audit(page:Draft){
- const {blocks,description}=page.document
- const issues:string[]=[]
- if(!description)issues.push('Add a search description.')
- if(blocks.filter(b=>b.tag==='h1').length!==1)issues.push('Use one main heading.')
- if(blocks.some(b=>b.tag==='img'&&!b.text.trim()))issues.push('Check alternative text for images.')
- if(blocks.some(b=>b.tag==='img'&&!b.image))issues.push('Choose an image for each image block.')
- if(blocks.length>100)issues.push('Consider simplifying the page layout.')
- return issues
+export function audit(page: Draft) {
+  const { blocks, description } = page.document;
+  const issues: string[] = [];
+  if (!description) issues.push("Add a search description.");
+  if (blocks.filter((b) => b.tag === "h1").length !== 1)
+    issues.push("Use one main heading.");
+  if (blocks.some((b) => b.tag === "img" && !b.text.trim()))
+    issues.push("Check alternative text for images.");
+  if (blocks.some((b) => b.tag === "img" && !b.image))
+    issues.push("Choose an image for each image block.");
+  if (blocks.length > 100) issues.push("Consider simplifying the page layout.");
+  return issues;
 }

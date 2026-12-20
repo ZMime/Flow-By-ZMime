@@ -1,114 +1,314 @@
-import {Hono} from 'hono'
-import {z} from 'zod'
-import {access,audit,fail,query,type App,type C} from './service'
-import {draft,type Draft,type Doc,type Page} from '../../packages/engine'
-import {name} from '../../packages/core'
-import {createHash} from 'node:crypto'
-export const content=new Hono<App>()
-export function insertPage(c:C,site:string,p:Draft,author:string,id=crypto.randomUUID()){
- return query(c,'INSERT INTO pages(site,id,title,slug,kind,document,author,updated) VALUES(?,?,?,?,?,?,?,?)',site,id,p.title,p.slug,p.kind,JSON.stringify(p.document),author,Date.now())
+import { Hono } from "hono";
+import { z } from "zod";
+import { access, audit, fail, query, type App, type C } from "./service";
+import { draft, type Draft, type Doc, type Page } from "../../packages/engine";
+import { name } from "../../packages/core";
+import { createHash } from "node:crypto";
+export const content = new Hono<App>();
+export function insertPage(
+  c: C,
+  site: string,
+  p: Draft,
+  author: string,
+  id = crypto.randomUUID(),
+) {
+  return query(
+    c,
+    "INSERT INTO pages(site,id,title,slug,kind,document,author,updated) VALUES(?,?,?,?,?,?,?,?)",
+    site,
+    id,
+    p.title,
+    p.slug,
+    p.kind,
+    JSON.stringify(p.document),
+    author,
+    Date.now(),
+  );
 }
-export async function checkAssets(c:C,site:string,d:Doc){
- const ids=[...new Set(d.blocks.flatMap(b=>b.image?[b.image]:[]))]
- if(ids.length>30)fail(400,'Use up to 30 different images per page.')
- if(ids.length&&await query(c,'SELECT count(*) n FROM assets WHERE site=? AND id IN (SELECT value FROM json_each(?))',site,JSON.stringify(ids)).first<number>('n')!==ids.length)fail(400,'Select images belonging to this site.')
+export async function checkAssets(c: C, site: string, d: Doc) {
+  const ids = [...new Set(d.blocks.flatMap((b) => (b.image ? [b.image] : [])))];
+  if (ids.length > 30) fail(400, "Use up to 30 different images per page.");
+  if (
+    ids.length &&
+    (await query(
+      c,
+      "SELECT count(*) n FROM assets WHERE site=? AND id IN (SELECT value FROM json_each(?))",
+      site,
+      JSON.stringify(ids),
+    ).first<number>("n")) !== ids.length
+  )
+    fail(400, "Select images belonging to this site.");
 }
-export function decode(row:Omit<Page,'document'>&{document:string}):Page{
- const page={...row,document:JSON.parse(row.document)}
- draft.parse({kind:page.kind,title:page.title,document:page.document,slug:page.slug})
- return page
+export function decode(
+  row: Omit<Page, "document"> & { document: string },
+): Page {
+  const page = { ...row, document: JSON.parse(row.document) };
+  draft.parse({
+    kind: page.kind,
+    title: page.title,
+    document: page.document,
+    slug: page.slug,
+  });
+  return page;
 }
-content.get('/pages',async c=>{
- const s=await access(c)
- return c.json((await query(c,'SELECT id,title,slug,kind,version,archived,updated FROM pages WHERE site=? ORDER BY slug',s.id).all()).results)
-})
-content.get('/pages/:page',async c=>{
- const s=await access(c)
- const row=await query(c,'SELECT id,title,slug,kind,version,archived,updated,document FROM pages WHERE site=? AND id=?',s.id,c.req.param('page')).first<Parameters<typeof decode>[0]>()
- if(!row)fail(404,'Page unavailable.')
- return c.json(decode(row))
-})
-content.post('/pages',async c=>{
- const s=await access(c,'edit')
- const p=draft.parse(await c.req.json())
- await checkAssets(c,s.id,p.document)
- const id=crypto.randomUUID()
- await insertPage(c,s.id,p,c.get('user')!.id,id).run()
- return c.json({id},201)
-})
-content.post('/pages/:page',async c=>{
- const s=await access(c,'edit')
- const p=draft.extend({version:z.number().int().positive(),archived:z.boolean()}).parse(await c.req.json())
- await checkAssets(c,s.id,p.document)
- const res=await query(c,"UPDATE pages SET title=?,slug=?,document=?,archived=?,version=version+1,author=?,updated=? WHERE site=? AND id=? AND version=? AND kind=? AND (slug<>'' OR (?='' AND ?=0))",p.title,p.slug,JSON.stringify(p.document),Number(p.archived),c.get('user')!.id,Date.now(),s.id,c.req.param('page'),p.version,p.kind,p.slug,Number(p.archived)).run()
- if(!res.meta.changes)fail(409,'This draft changed, or the home page address is protected. Reload before saving.')
- return c.json({version:p.version+1})
-})
-content.get('/pages/:page/versions',async c=>{
- const s=await access(c)
- const before=z.coerce.number().int().positive().parse(c.req.query('before')??2147483647)
- return c.json((await query(c,'SELECT version,created,title FROM page_versions WHERE site=? AND page=? AND version<? ORDER BY version DESC LIMIT 30',s.id,c.req.param('page'),before).all()).results)
-})
-content.get('/pages/:page/versions/:v',async c=>{
- const s=await access(c)
- const row=await query(c,'SELECT title,slug,document FROM page_versions WHERE site=? AND page=? AND version=?',s.id,c.req.param('page'),c.req.param('v')).first<{title:string;slug:string;document:string}>()
- if(!row)fail(404,'Revision unavailable.')
- return c.json({...row,document:JSON.parse(row.document)})
-})
-content.get('/media',async c=>{
- const s=await access(c)
- return c.json((await query(c,'SELECT id,name,width,height,bytes FROM assets WHERE site=? ORDER BY created DESC',s.id).all()).results)
-})
-content.post('/media',async c=>{
- const s=await access(c,'edit')
- const data=z.strictObject({name,base64:z.base64().max(230000)}).parse(await c.req.json())
- const bytes=Buffer.from(data.base64,'base64')
- if(bytes.length<45||bytes.subarray(0,16).toString('hex')!=='89504e470d0a1a0a0000000d49484452'||bytes.subarray(-8).toString('hex')!=='49454e44ae426082')fail(400,'Choose a valid PNG image.')
- const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20)
- if(!width||!height||width>2400||height>2400)fail(400,'Image dimensions exceed 2400 pixels.')
- const id=createHash('sha256').update(bytes).digest('hex')
- await c.env.BUCKET.put('sites/'+s.id+'/media/'+id,bytes)
- await c.env.DB.batch([query(c,'INSERT OR IGNORE INTO assets VALUES(?,?,?,?,?,?,?)',s.id,id,data.name,width,height,bytes.length,Date.now()),audit(c,'asset.added',s.workspace,s.id)])
- return c.json({id})
-})
-content.get('/media/:asset',async c=>{
- const s=await access(c)
- const id=z.string().regex(/^[0-9a-f]{64}$/).parse(c.req.param('asset'))
- const obj=await c.env.BUCKET.get('sites/'+s.id+'/media/'+id)
- if(!obj)return c.notFound()
- c.header('Content-Security-Policy',"default-src 'none';sandbox")
- return c.body(obj.body,200,{'Content-Type':'image/png'})
-})
-const fields=z.array(z.strictObject({label:name,type:z.enum(['text','number','email','url','boolean']),required:z.boolean()})).min(1).max(20).refine(a=>new Set(a.map(f=>f.label)).size===a.length)
-content.get('/collections',async c=>{
- const s=await access(c)
- return c.json((await query(c,'SELECT id,name,fields FROM collections WHERE site=? ORDER BY name',s.id).all<{id:string;name:string;fields:string}>()).results.map(r=>({...r,fields:JSON.parse(r.fields)})))
-})
-content.post('/collections',async c=>{
- const s=await access(c,'edit')
- const data=z.strictObject({name,fields}).parse(await c.req.json())
- const id=crypto.randomUUID()
- await c.env.DB.batch([query(c,'INSERT INTO collections VALUES(?,?,?,?)',s.id,id,data.name,JSON.stringify(data.fields)),audit(c,'collection.created',s.workspace,s.id)])
- return c.json({id},201)
-})
-content.get('/collections/:collection',async c=>{
- const s=await access(c)
- const offset=z.coerce.number().int().nonnegative().parse(c.req.query('offset')??0)
- return c.json((await query(c,'SELECT id,data,version FROM collection_items WHERE site=? AND collection=? ORDER BY rowid DESC LIMIT 25 OFFSET ?',s.id,c.req.param('collection'),offset).all<{id:string;data:string;version:number}>()).results.map(r=>({...r,data:JSON.parse(r.data)})))
-})
-content.post('/collections/:collection',async c=>{
- const s=await access(c,'edit'),id=c.req.param('collection')
- const raw=await query(c,'SELECT fields FROM collections WHERE site=? AND id=?',s.id,id).first<string>('fields')
- if(!raw)fail(404,'Collection unavailable.')
- const schema=fields.parse(JSON.parse(raw))
- const input=z.strictObject({data:z.array(z.unknown()).length(schema.length),item:z.uuid().optional(),version:z.number().int().positive().optional()}).parse(await c.req.json())
- const data=schema.map((f,i)=>{
- const value=input.data[i]
- if(!f.required&&value===null)return null
- return {text:z.string().trim().min(1).max(3000),email:z.email(),number:z.number(),boolean:z.boolean(),url:z.url({protocol:/^https$/})}[f.type].parse(value)
- })
- const item=input.item??crypto.randomUUID()
- const result=await (input.item?query(c,'UPDATE collection_items SET data=?,version=version+1 WHERE site=? AND collection=? AND id=? AND version=?',JSON.stringify(data),s.id,id,item,input.version??0):query(c,'INSERT INTO collection_items VALUES(?,?,?,?,1)',s.id,id,item,JSON.stringify(data))).run()
- if(!result.meta.changes)fail(409,'Reload this collection before saving.')
- return c.json({id:item})
-})
+content.get("/pages", async (c) => {
+  const s = await access(c);
+  return c.json(
+    (
+      await query(
+        c,
+        "SELECT id,title,slug,kind,version,archived,updated FROM pages WHERE site=? ORDER BY slug",
+        s.id,
+      ).all()
+    ).results,
+  );
+});
+content.get("/pages/:page", async (c) => {
+  const s = await access(c);
+  const row = await query(
+    c,
+    "SELECT id,title,slug,kind,version,archived,updated,document FROM pages WHERE site=? AND id=?",
+    s.id,
+    c.req.param("page"),
+  ).first<Parameters<typeof decode>[0]>();
+  if (!row) fail(404, "Page unavailable.");
+  return c.json(decode(row));
+});
+content.post("/pages", async (c) => {
+  const s = await access(c, "edit");
+  const p = draft.parse(await c.req.json());
+  await checkAssets(c, s.id, p.document);
+  const id = crypto.randomUUID();
+  await insertPage(c, s.id, p, c.get("user")!.id, id).run();
+  return c.json({ id }, 201);
+});
+content.post("/pages/:page", async (c) => {
+  const s = await access(c, "edit");
+  const p = draft
+    .extend({ version: z.number().int().positive(), archived: z.boolean() })
+    .parse(await c.req.json());
+  await checkAssets(c, s.id, p.document);
+  const res = await query(
+    c,
+    "UPDATE pages SET title=?,slug=?,document=?,archived=?,version=version+1,author=?,updated=? WHERE site=? AND id=? AND version=? AND kind=? AND (slug<>'' OR (?='' AND ?=0))",
+    p.title,
+    p.slug,
+    JSON.stringify(p.document),
+    Number(p.archived),
+    c.get("user")!.id,
+    Date.now(),
+    s.id,
+    c.req.param("page"),
+    p.version,
+    p.kind,
+    p.slug,
+    Number(p.archived),
+  ).run();
+  if (!res.meta.changes)
+    fail(
+      409,
+      "This draft changed, or the home page address is protected. Reload before saving.",
+    );
+  return c.json({ version: p.version + 1 });
+});
+content.get("/pages/:page/versions", async (c) => {
+  const s = await access(c);
+  const before = z.coerce
+    .number()
+    .int()
+    .positive()
+    .parse(c.req.query("before") ?? 2147483647);
+  return c.json(
+    (
+      await query(
+        c,
+        "SELECT version,created,title FROM page_versions WHERE site=? AND page=? AND version<? ORDER BY version DESC LIMIT 30",
+        s.id,
+        c.req.param("page"),
+        before,
+      ).all()
+    ).results,
+  );
+});
+content.get("/pages/:page/versions/:v", async (c) => {
+  const s = await access(c);
+  const row = await query(
+    c,
+    "SELECT title,slug,document FROM page_versions WHERE site=? AND page=? AND version=?",
+    s.id,
+    c.req.param("page"),
+    c.req.param("v"),
+  ).first<{ title: string; slug: string; document: string }>();
+  if (!row) fail(404, "Revision unavailable.");
+  return c.json({ ...row, document: JSON.parse(row.document) });
+});
+content.get("/media", async (c) => {
+  const s = await access(c);
+  return c.json(
+    (
+      await query(
+        c,
+        "SELECT id,name,width,height,bytes FROM assets WHERE site=? ORDER BY created DESC",
+        s.id,
+      ).all()
+    ).results,
+  );
+});
+content.post("/media", async (c) => {
+  const s = await access(c, "edit");
+  const data = z
+    .strictObject({ name, base64: z.base64().max(230000) })
+    .parse(await c.req.json());
+  const bytes = Buffer.from(data.base64, "base64");
+  if (
+    bytes.length < 45 ||
+    bytes.subarray(0, 16).toString("hex") !==
+      "89504e470d0a1a0a0000000d49484452" ||
+    bytes.subarray(-8).toString("hex") !== "49454e44ae426082"
+  )
+    fail(400, "Choose a valid PNG image.");
+  const width = bytes.readUInt32BE(16),
+    height = bytes.readUInt32BE(20);
+  if (!width || !height || width > 2400 || height > 2400)
+    fail(400, "Image dimensions exceed 2400 pixels.");
+  const id = createHash("sha256").update(bytes).digest("hex");
+  await c.env.BUCKET.put("sites/" + s.id + "/media/" + id, bytes);
+  await c.env.DB.batch([
+    query(
+      c,
+      "INSERT OR IGNORE INTO assets VALUES(?,?,?,?,?,?,?)",
+      s.id,
+      id,
+      data.name,
+      width,
+      height,
+      bytes.length,
+      Date.now(),
+    ),
+    audit(c, "asset.added", s.workspace, s.id),
+  ]);
+  return c.json({ id });
+});
+content.get("/media/:asset", async (c) => {
+  const s = await access(c);
+  const id = z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .parse(c.req.param("asset"));
+  const obj = await c.env.BUCKET.get("sites/" + s.id + "/media/" + id);
+  if (!obj) return c.notFound();
+  c.header("Content-Security-Policy", "default-src 'none';sandbox");
+  return c.body(obj.body, 200, { "Content-Type": "image/png" });
+});
+const fields = z
+  .array(
+    z.strictObject({
+      label: name,
+      type: z.enum(["text", "number", "email", "url", "boolean"]),
+      required: z.boolean(),
+    }),
+  )
+  .min(1)
+  .max(20)
+  .refine((a) => new Set(a.map((f) => f.label)).size === a.length);
+content.get("/collections", async (c) => {
+  const s = await access(c);
+  return c.json(
+    (
+      await query(
+        c,
+        "SELECT id,name,fields FROM collections WHERE site=? ORDER BY name",
+        s.id,
+      ).all<{ id: string; name: string; fields: string }>()
+    ).results.map((r) => ({ ...r, fields: JSON.parse(r.fields) })),
+  );
+});
+content.post("/collections", async (c) => {
+  const s = await access(c, "edit");
+  const data = z.strictObject({ name, fields }).parse(await c.req.json());
+  const id = crypto.randomUUID();
+  await c.env.DB.batch([
+    query(
+      c,
+      "INSERT INTO collections VALUES(?,?,?,?)",
+      s.id,
+      id,
+      data.name,
+      JSON.stringify(data.fields),
+    ),
+    audit(c, "collection.created", s.workspace, s.id),
+  ]);
+  return c.json({ id }, 201);
+});
+content.get("/collections/:collection", async (c) => {
+  const s = await access(c);
+  const offset = z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .parse(c.req.query("offset") ?? 0);
+  return c.json(
+    (
+      await query(
+        c,
+        "SELECT id,data,version FROM collection_items WHERE site=? AND collection=? ORDER BY rowid DESC LIMIT 25 OFFSET ?",
+        s.id,
+        c.req.param("collection"),
+        offset,
+      ).all<{ id: string; data: string; version: number }>()
+    ).results.map((r) => ({ ...r, data: JSON.parse(r.data) })),
+  );
+});
+content.post("/collections/:collection", async (c) => {
+  const s = await access(c, "edit"),
+    id = c.req.param("collection");
+  const raw = await query(
+    c,
+    "SELECT fields FROM collections WHERE site=? AND id=?",
+    s.id,
+    id,
+  ).first<string>("fields");
+  if (!raw) fail(404, "Collection unavailable.");
+  const schema = fields.parse(JSON.parse(raw));
+  const input = z
+    .strictObject({
+      data: z.array(z.unknown()).length(schema.length),
+      item: z.uuid().optional(),
+      version: z.number().int().positive().optional(),
+    })
+    .parse(await c.req.json());
+  const data = schema.map((f, i) => {
+    const value = input.data[i];
+    if (!f.required && value === null) return null;
+    return {
+      text: z.string().trim().min(1).max(3000),
+      email: z.email(),
+      number: z.number(),
+      boolean: z.boolean(),
+      url: z.url({ protocol: /^https$/ }),
+    }[f.type].parse(value);
+  });
+  const item = input.item ?? crypto.randomUUID();
+  const result = await (
+    input.item
+      ? query(
+          c,
+          "UPDATE collection_items SET data=?,version=version+1 WHERE site=? AND collection=? AND id=? AND version=?",
+          JSON.stringify(data),
+          s.id,
+          id,
+          item,
+          input.version ?? 0,
+        )
+      : query(
+          c,
+          "INSERT INTO collection_items VALUES(?,?,?,?,1)",
+          s.id,
+          id,
+          item,
+          JSON.stringify(data),
+        )
+  ).run();
+  if (!result.meta.changes) fail(409, "Reload this collection before saving.");
+  return c.json({ id: item });
+});

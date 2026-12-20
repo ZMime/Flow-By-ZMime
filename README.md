@@ -12,3 +12,12 @@ Use Node 24, pnpm 9.15.2 and tar. If working from the source download, copy conf
 See [installation](DEPLOYMENT.md), [safety](SECURITY.md), [contributing](CONTRIBUTING.md), [test instructions](TESTING.md) and [architecture](ARCHITECTURE.md). The complete project specification describes the intended product.
 
 Licensed under [AGPL-3.0-or-later](LICENSE). Modified network deployments must offer corresponding source. Review the source archive before distribution.
+
+## Two different deployments
+
+- **CMS** uses the root Worker project, D1 and R2. Open the assigned Worker URL to set up the administrator.
+- **Marketing website** uses only [landing/index.html](landing/index.html). Serve the landing folder as a separate static site for flow.zmime.com.
+
+[Installation and hosting guide](DEPLOYMENT.md) · [Using Flow](docs/GUIDE.md)
+
+![Visual designer](docs/designer.png)

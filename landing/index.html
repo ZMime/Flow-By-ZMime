@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Flow by ZMime is an open-source visual CMS for multiple websites. Design pages, edit posts and publish static websites in your own Cloudflare account."
+    />
+    <title>Flow by ZMime — A visual CMS on your Cloudflare account</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        color: #19182a;
+        font:
+          16px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      body {
+        margin: 0;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      a:focus-visible {
+        outline: 3px solid #6140dd;
+        outline-offset: 5px;
+      }
+      nav,
+      footer,
+      section {
+        max-width: 1240px;
+        margin: auto;
+        padding: 24px 5%;
+        display: flex;
+        align-items: center;
+        gap: 32px;
+      }
+      nav,
+      footer {
+        font-size: 14px;
+        font-weight: 550;
+      }
+      .brand {
+        font-size: 30px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        letter-spacing: -1.7px;
+        font-weight: 750;
+        margin-right: auto;
+      }
+      .brand small {
+        font-size: 14px;
+        font-weight: 500;
+        color: #605f70;
+        letter-spacing: -0.4px;
+        margin-top: 7px;
+      }
+      .brand svg {
+        width: 35px;
+      }
+      .hero {
+        isolation: isolate;
+        position: relative;
+        margin: 0 2%;
+        overflow: hidden;
+        border-radius: 32px;
+        background: linear-gradient(
+          #f3efff 4%,
+          #dfd6ff 43%,
+          #cbb9ff 57%,
+          #ffd2c6 76%,
+          #fff2be
+        );
+        text-align: center;
+        padding: clamp(52px, 6vw, 96px) 5% clamp(225px, 23vw, 425px);
+      }
+      .mountains {
+        position: absolute;
+        bottom: -1px;
+        left: 0;
+        width: 100%;
+        height: clamp(230px, 27vw, 495px);
+        mask-image: linear-gradient(transparent, black 12%);
+        z-index: -1;
+      }
+      .tag {
+        font-size: 13px;
+        color: #5132b2;
+        border: 1px solid #c4b6f1;
+        padding: 7px 14px;
+        background: #ffffff75;
+        border-radius: 99px;
+        font-weight: 550;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        line-height: 1.04;
+        letter-spacing: -0.035em;
+        word-spacing: 0.035em;
+      }
+      h1 {
+        font-size: clamp(50px, 7.3vw, 110px);
+        margin: 28px 0 22px;
+        font-weight: 680;
+      }
+      h1 em {
+        font-style: normal;
+        color: #6034d7;
+      }
+      p {
+        color: #514f65;
+        max-width: 565px;
+      }
+      .hero p {
+        font-size: clamp(17px, 1.55vw, 22px);
+        margin: 0 auto 29px;
+        letter-spacing: -0.022em;
+        color: #413d56;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        display: inline-flex;
+        gap: 12px;
+        align-items: center;
+        padding: 15px 23px;
+        background: white;
+        border-radius: 12px;
+        color: #292639;
+        font-size: 15px;
+        font-weight: 600;
+        box-shadow: 0 2px 4px #32177912;
+      }
+      .primary {
+        color: white;
+        background: #6436df;
+      }
+      .btn:hover {
+        text-decoration: none;
+        box-shadow: 0 5px 20px #41248833;
+        transform: translateY(-1px);
+      }
+      .btn svg {
+        width: 20px;
+        height: 20px;
+      }
+      section {
+        align-items: start;
+        padding-block: 88px;
+        gap: 6%;
+      }
+      article {
+        flex: 1;
+      }
+      h2 {
+        font-size: 42px;
+      }
+      article h2 {
+        font-size: 24px;
+        letter-spacing: -0.035em;
+      }
+      article b {
+        display: block;
+        color: #6336df;
+        font-size: 14px;
+        margin-bottom: 18px;
+      }
+      #install {
+        border-top: 1px solid #e4e3ee;
+      }
+      #install > div {
+        flex: 1;
+      }
+      ol {
+        margin: 0;
+        flex: 1.2;
+        line-height: 1.6;
+        padding-left: 24px;
+      }
+      li {
+        padding: 0 0 18px 7px;
+      }
+      li::marker {
+        font-weight: 700;
+        color: #6137cd;
+      }
+      #install a {
+        color: #5738bf;
+        text-decoration: underline;
+      }
+      footer {
+        border-top: 1px solid #e4e3ee;
+        color: #595671;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 740px) {
+        nav {
+          gap: 16px;
+          padding: 16px 5%;
+        }
+        .brand {
+          font-size: 25px;
+        }
+        .brand small,
+        nav .hide {
+          display: none;
+        }
+        .hero {
+          border-radius: 19px;
+          padding-inline: 16px;
+        }
+        .mountains {
+          width: 160%;
+          left: -30%;
+        }
+        .actions {
+          gap: 10px;
+        }
+        .btn {
+          font-size: 14px;
+          padding: 13px 16px;
+        }
+        section {
+          display: block;
+          padding: 48px 7%;
+        }
+        article + article,
+        ol {
+          margin-top: 38px;
+        }
+        h2 {
+          font-size: 35px;
+        }
+        h1 {
+          font-size: clamp(39px, 10vw, 66px);
+        }
+        footer {
+          gap: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Main">
+      <a class="brand" href="#"
+        ><svg viewBox="0 0 40 40" fill="#7045f8" aria-hidden="true">
+          <path
+            d="M2 16 9 5Q10 3 14 3H39L32 14Q31 16 27 16ZM2 31l7-11q1-2 5-2h15l-7 11q-1 2-5 2h-4l-4 6H2Z"
+          /></svg
+        >Flow <small>by ZMime</small></a
+      >
+      <a class="hide" href="#features">Features</a
+      ><a href="#install">Installation</a
+      ><a
+        class="hide"
+        href="https://github.com/ZMime/Flow-By-ZMime/blob/main/DEPLOYMENT.md"
+        >Docs</a
+      ><a href="https://github.com/ZMime/Flow-By-ZMime">GitHub ↗</a>
+    </nav>
+    <main>
+      <div class="hero">
+        <span class="tag">Open source &nbsp;·&nbsp; Developer preview</span>
+        <h1>Design visually.<br /><em>Host it yourself.</em></h1>
+        <p>
+          Build and publish multiple websites with one visual CMS. Your content,
+          designs and files stay in your Cloudflare account.
+        </p>
+        <div class="actions">
+          <a
+            class="btn primary"
+            href="https://deploy.workers.cloudflare.com/?url=https://github.com/ZMime/Flow-By-ZMime"
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path
+                d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8M8 14l4-4 4 4m-4-4v12"
+              /></svg
+            >Deploy to Cloudflare</a
+          ><a class="btn" href="#install">Read the setup guide ↓</a>
+        </div>
+        <svg
+          aria-hidden="true"
+          class="mountains"
+          viewBox="0 0 1600 430"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <radialGradient id="halo">
+              <stop stop-color="#fff4c1" />
+              <stop offset="1" stop-color="#ffcfbe" stop-opacity="0" />
+            </radialGradient>
+            <filter id="print">
+              <feTurbulence
+                baseFrequency=".45"
+                numOctaves="4"
+                stitchTiles="stitch"
+              />
+            </filter>
+            <linearGradient id="lake" x2="0" y2="1">
+              <stop stop-color="#ffdabd" />
+              <stop offset="1" stop-color="#a887f2" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="804" cy="221" rx="390" ry="215" fill="url(#halo)" />
+          <circle cx="804" cy="220" r="91" fill="#fff7dc" />
+          <g
+            fill="none"
+            stroke="#5b4782"
+            stroke-width="3"
+            stroke-linecap="round"
+          >
+            <path
+              d="M571 118q9 0 14 8 5-8 15-8m28-20q7-1 10 5 6-7 13-6m-42 52q9 0 13 6 3-5 10-5m411-48q9-1 14 6 6-8 17-7m-65 32q6 0 11 4 2-6 10-6"
+            />
+          </g>
+          <path
+            fill="#d19add"
+            d="M0 100 95 112 197 167 271 142 404 191 456 171 550 219 606 201 673 222 716 211 820 248 869 221 909 227 1000 177 1098 199 1160 158 1212 183 1337 107 1400 121 1480 85 1600 78V430H0Z"
+          />
+          <path
+            fill="#a470d8"
+            d="M0 100 143 143 262 209 391 190 486 228 525 220 655 253 790 277 858 271 991 218 1060 232 1174 190 1222 204 1360 152 1450 141 1600 22V430H0Z"
+          />
+          <path
+            fill="#8051c6"
+            d="M0 57 78 108 142 135 258 145 339 190 382 202 490 260 658 292 830 310 906 267 1042 258 1140 240 1245 212 1321 181 1422 163 1600 109V430H0Z"
+          />
+          <path
+            fill="#5c38af"
+            d="M0 106 140 150 195 173 311 232 418 255 586 309 990 316 1150 273 1220 263 1345 207 1494 175 1600 103V430H0Z"
+          />
+          <path fill="url(#lake)" d="M400 302H1210V430H400Z" />
+          <path
+            fill="#382277"
+            d="M0 152 120 194 255 230 310 259 462 281 550 320 730 366 767 430H0ZM1600 127 1510 177 1380 223 1300 231 1227 271 1120 298 1030 345 856 412 809 430H1600Z"
+          />
+          <path
+            fill="#201549"
+            d="M0 182 155 251 294 295 382 311 498 367 625 389 796 430H0ZM1600 228 1510 239 1370 299 1200 347 1036 366 895 420 801 430H1600Z"
+          />
+          <path filter="url(#print)" opacity=".2" d="M0 0H1600V430H0Z" />
+        </svg>
+      </div>
+      <section id="features" aria-label="Features">
+        <article>
+          <b>01 / Organize</b>
+          <h2>One home for your sites</h2>
+          <p>
+            Group projects into workspaces. Invite a client to review one site
+            while keeping your other projects private.
+          </p>
+        </article>
+        <article>
+          <b>02 / Design</b>
+          <h2>Edit the page you see</h2>
+          <p>
+            Select a heading, adjust spacing or write a post. Check the layout
+            on a phone and reload earlier drafts from the editor.
+          </p>
+        </article>
+        <article>
+          <b>03 / Publish</b>
+          <h2>Go live with static HTML</h2>
+          <p>
+            Review saved drafts before publishing. Switch back to a previous
+            release without losing the changes you’re working on.
+          </p>
+        </article>
+      </section>
+      <section id="install">
+        <div>
+          <h2>Try Flow on Cloudflare</h2>
+          <p>
+            This preview is for testing. Use a fresh project and review
+            Cloudflare’s storage requirements and charges before enabling R2.
+          </p>
+          <a href="https://github.com/ZMime/Flow-By-ZMime/blob/main/PROGRESS.md"
+            >Check tested features and limits ↗</a
+          >
+        </div>
+        <ol>
+          <li>
+            Choose
+            <a
+              href="https://deploy.workers.cloudflare.com/?url=https://github.com/ZMime/Flow-By-ZMime"
+              >Deploy to Cloudflare</a
+            >. Sign in, connect your Git account and select new database and
+            storage resources.
+          </li>
+          <li>
+            Save a random setup key of 32 or more characters in your password
+            manager. Set it as the <code>FLOW_SETUP_KEY</code> secret during
+            deployment.
+          </li>
+          <li>
+            Open your new Worker address. Enter your private key, create an
+            administrator and choose a starter website.
+          </li>
+        </ol>
+      </section>
+    </main>
+    <footer>
+      <strong>Flow by ZMime</strong
+      ><a href="https://github.com/ZMime/Flow-By-ZMime/blob/main/LICENSE"
+        >AGPL-3.0-or-later</a
+      ><a href="https://github.com/ZMime/Flow-By-ZMime/issues"
+        >Report an issue ↗</a
+      >
+    </footer>
+  </body>
+</html>

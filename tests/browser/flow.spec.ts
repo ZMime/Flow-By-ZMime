@@ -1,105 +1,254 @@
-import {test,expect} from '@playwright/test'
-import {AxeBuilder} from '@axe-core/playwright'
-test('installation, recovery and tenant boundaries',async ({page,browser,baseURL})=>{
- page.on('pageerror',error=>console.log(error.message));page.on('console',m=>{if(m.type()==='error') console.log(m.text().slice(0,160))})
- const mail='owner@example.org',password='test-long-password',key=process.env.QA_KEY!
- const path='/api/v1/',headers={Origin:baseURL!},p=page.request
- const post=(url:string,data:unknown)=>p.post(path+url,{data,headers})
- const site={name:'Orchid',template:'Studio',kind:'Portfolio',locale:'en',timezone:'UTC'}
- const claim={name:'Admin',email:mail,password,key:'x'.repeat(40),workspace:'Team',site}
- expect((await post('setup',claim)).status()).toBe(403)
- expect((await p.post(path+'setup',{data:claim})).status()).toBe(403)
- await page.goto('/')
- const button=(name:string)=>page.getByRole('button',{name,exact:true}).click()
- const fill=(name:string,value:string)=>page.getByLabel(name,{exact:true}).fill(value)
- await expect(page.getByText('Connected')).toHaveCount(3)
- await page.screenshot({path:'output/playwright/welcome.png'})
- const axe=async()=>expect((await new AxeBuilder({page}).analyze()).violations.map(x=>x.id)).toEqual([])
- await axe()
- await page.setViewportSize({width:390,height:844})
- await button('Get started')
- await fill('Full name','Admin')
- await page.reload()
- await expect(page.getByLabel('Full name')).toHaveValue('Admin')
- await fill('Setup key',key);await fill('Email address',mail);await fill('Password',password)
- await button('Continue')
- await fill('Workspace name','Team');await fill('Website name',site.name)
- await button('Review setup')
- await button('Create workspace')
- await expect(page.getByRole('heading',{name:'All websites'})).toBeVisible()
- await expect(page.getByText('Orchid',{exact:true})).toBeVisible({timeout:7000})
- await page.setViewportSize({width:1400,height:880})
- await page.screenshot({path:'output/playwright/websites.png'})
- await axe()
- expect((await post('setup',{...claim,key})).status()).toBe(409)
- const state=async()=> (await p.get(path+'state')).json()
- const a=(await state()).sites[0].id
- const workspace=(await (await post('workspaces',{name:'Other'})).json()).id
- const b=(await (await post('sites',{...site,workspace})).json()).id
- expect((await state()).sites).toHaveLength(2)
- const guest=await browser.newContext({baseURL})
- const g=(url:string,data:unknown)=>guest.request.post(path+url,{data,headers})
- expect((await g('sites/'+a+'/archive',{archived:true})).status()).toBe(401)
- const {code}=await (await post('sites/'+a+'/invite',{role:'viewer'})).json()
- const join={code,name:'Guest',email:'guest@example.org',password}
- expect((await g('join',join)).ok()).toBeTruthy()
- expect((await g('join',join)).status()).toBe(403)
- expect((await (await guest.request.get(path+'state')).json()).sites.map((s:{id:string})=>s.id)).toEqual([a])
- expect((await g('sites/'+a+'/archive',{archived:true})).status()).toBe(404)
- expect((await g('sites',{...site,workspace})).status()).toBe(404)
- expect((await guest.request.get(path+'sites/'+b+'/history')).status()).toBe(404)
- expect((await post('sites/'+a+'/archive',{archived:true})).ok()).toBeTruthy()
- expect((await post('sites/'+a+'/archive',{archived:false})).ok()).toBeTruthy()
- const pages='sites/'+a+'/pages'
- const home=(await (await p.get(path+pages)).json())[0]
- const pageURL=pages+'/'+home.id
- const {title,document,slug,kind,version}=await (await p.get(path+pageURL)).json()
- const payload={title,document,slug,kind,version,archived:false}
- expect((await g(pageURL,payload)).status()).toBe(404)
- expect((await post(pageURL,payload)).ok()).toBeTruthy()
- expect((await post(pageURL,payload)).status()).toBe(409)
- expect((await (await p.get(path+pageURL+'/versions')).json())).toHaveLength(2)
- expect((await p.get(path+'sites/'+b+'/pages/'+home.id)).status()).toBe(404)
- expect((await post(pages,{title,document,slug,kind})).status()).toBe(409)
- const collections='sites/'+a+'/collections'
- const collection=(await (await post(collections,{name:'Reviews',fields:[{label:'Stars',type:'number',required:true}]})).json()).id
- expect((await post(collections+'/'+collection,{data:['text']})).status()).toBe(400)
- expect((await post(collections+'/'+collection,{data:[4]})).ok()).toBeTruthy()
- expect((await post('sites/'+b+'/collections/'+collection,{data:[5]})).status()).toBe(404)
- await page.getByRole('button',{name:/Orchid/}).click()
- await page.locator('button.listing').first().click()
- await page.getByRole('button',{name:/h1 Orchid/}).click()
- await page.getByRole('textbox',{name:'Text',exact:true}).fill('Hello world')
- await expect(page.frameLocator('iframe').getByRole('heading',{name:'Hello world'})).toBeVisible()
- await button('Undo')
- await expect(page.frameLocator('iframe').getByRole('heading',{name:'Orchid'})).toBeVisible()
- await button('Redo')
- await button('Save draft')
- await expect(page.getByText('v3',{exact:true})).toBeVisible()
- await page.screenshot({path:'output/playwright/designer.png'})
- await button('Versions')
- await page.getByRole('button',{name:/Load v1/}).click()
- await button('Save draft')
- await expect(page.getByText('v4',{exact:true})).toBeVisible()
- await button('Close designer')
- await button('Blog')
- await button('New post')
- await fill('Title','News')
- await page.locator('input[name=slug]').fill('news')
- await button('Create draft')
- await page.getByRole('button',{name:'rich',exact:true}).click()
- await page.locator('.tiptap').fill('New article')
- await button('Save draft')
- await expect(page.getByText('v2',{exact:true})).toBeVisible()
- await button('Close designer')
- await guest.close()
- const recovery=await (await post('security',{action:'recovery',password})).json()
- const reset={email:mail,password:password+'1',code:recovery.code}
- expect((await post('recover',reset)).ok()).toBeTruthy()
- expect((await post('recover',reset)).status()).toBe(403)
- expect((await state()).user).toBeNull()
- expect((await post('login',{email:mail,password})).status()).toBe(401)
- expect((await post('login',{email:mail,password:reset.password})).ok()).toBeTruthy()
- expect((await post('logout',{})).ok()).toBeTruthy()
- expect((await state()).user).toBeNull()
-})
+import { test, expect } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+test("installation, recovery and tenant boundaries", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const mail = "owner@example.org",
+    password = "test-long-password",
+    key = process.env.QA_KEY!;
+  const path = "/api/v1/",
+    headers = { Origin: baseURL! },
+    p = page.request;
+  const post = (url: string, data: unknown) =>
+    p.post(path + url, { data, headers });
+  const site = {
+    name: "Orchid",
+    template: "Studio",
+    kind: "Portfolio",
+    locale: "en",
+    timezone: "UTC",
+  };
+  const claim = {
+    name: "Admin",
+    email: mail,
+    password,
+    key: "x".repeat(40),
+    workspace: "Team",
+    site,
+  };
+  expect((await post("setup", claim)).status()).toBe(403);
+  expect((await p.post(path + "setup", { data: claim })).status()).toBe(403);
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const fill = (name: string, value: string) =>
+    page.getByLabel(name, { exact: true }).fill(value);
+  await expect(page.getByText("Connected")).toHaveCount(3);
+  await page.screenshot({ path: "output/playwright/welcome.png" });
+  const axe = async () =>
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.map((x) => x.id),
+    ).toEqual([]);
+  await axe();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("Get started");
+  await fill("Full name", "Admin");
+  await page.reload();
+  await expect(page.getByLabel("Full name")).toHaveValue("Admin");
+  await fill("Setup key", key);
+  await fill("Email address", mail);
+  await fill("Password", password);
+  await button("Continue");
+  await fill("Workspace name", "Team");
+  await fill("Website name", site.name);
+  await button("Review setup");
+  await button("Create workspace");
+  await expect(
+    page.getByRole("heading", { name: "All websites" }),
+  ).toBeVisible();
+  await expect(page.getByText("Orchid", { exact: true })).toBeVisible({
+    timeout: 7000,
+  });
+  await page.setViewportSize({ width: 1400, height: 880 });
+  await page.screenshot({ path: "output/playwright/websites.png" });
+  await axe();
+  expect((await post("setup", { ...claim, key })).status()).toBe(409);
+  const state = async () => (await p.get(path + "state")).json();
+  const a = (await state()).sites[0].id;
+  const workspace = (await (await post("workspaces", { name: "Other" })).json())
+    .id;
+  const b = (await (await post("sites", { ...site, workspace })).json()).id;
+  expect((await state()).sites).toHaveLength(2);
+  const guest = await browser.newContext({ baseURL });
+  const g = (url: string, data: unknown) =>
+    guest.request.post(path + url, { data, headers });
+  expect(
+    (await g("sites/" + a + "/archive", { archived: true })).status(),
+  ).toBe(401);
+  const { code } = await (
+    await post("sites/" + a + "/invite", { role: "viewer" })
+  ).json();
+  const join = { code, name: "Guest", email: "guest@example.org", password };
+  expect((await g("join", join)).ok()).toBeTruthy();
+  expect((await g("join", join)).status()).toBe(403);
+  expect(
+    (await (await guest.request.get(path + "state")).json()).sites.map(
+      (s: { id: string }) => s.id,
+    ),
+  ).toEqual([a]);
+  expect(
+    (await g("sites/" + a + "/archive", { archived: true })).status(),
+  ).toBe(404);
+  expect((await g("sites", { ...site, workspace })).status()).toBe(404);
+  expect(
+    (await guest.request.get(path + "sites/" + b + "/history")).status(),
+  ).toBe(404);
+  expect(
+    (await post("sites/" + a + "/archive", { archived: true })).ok(),
+  ).toBeTruthy();
+  expect(
+    (await post("sites/" + a + "/archive", { archived: false })).ok(),
+  ).toBeTruthy();
+  const pages = "sites/" + a + "/pages";
+  const home = (await (await p.get(path + pages)).json())[0];
+  const pageURL = pages + "/" + home.id;
+  const { title, document, slug, kind, version } = await (
+    await p.get(path + pageURL)
+  ).json();
+  const payload = { title, document, slug, kind, version, archived: false };
+  expect((await g(pageURL, payload)).status()).toBe(404);
+  expect((await post(pageURL, payload)).ok()).toBeTruthy();
+  expect((await post(pageURL, payload)).status()).toBe(409);
+  expect(await (await p.get(path + pageURL + "/versions")).json()).toHaveLength(
+    2,
+  );
+  expect(
+    (await p.get(path + "sites/" + b + "/pages/" + home.id)).status(),
+  ).toBe(404);
+  expect((await post(pages, { title, document, slug, kind })).status()).toBe(
+    409,
+  );
+  const collections = "sites/" + a + "/collections";
+  const collection = (
+    await (
+      await post(collections, {
+        name: "Reviews",
+        fields: [{ label: "Stars", type: "number", required: true }],
+      })
+    ).json()
+  ).id;
+  expect(
+    (await post(collections + "/" + collection, { data: ["text"] })).status(),
+  ).toBe(400);
+  expect(
+    (await post(collections + "/" + collection, { data: [4] })).ok(),
+  ).toBeTruthy();
+  expect(
+    (
+      await post("sites/" + b + "/collections/" + collection, { data: [5] })
+    ).status(),
+  ).toBe(404);
+  await page.getByRole("button", { name: /Orchid/ }).click();
+  await page.locator("button.listing").first().click();
+  await page.getByRole("button", { name: /h1 Orchid/ }).click();
+  await page
+    .getByRole("textbox", { name: "Text", exact: true })
+    .fill("Hello world");
+  await expect(
+    page.frameLocator("iframe").getByRole("heading", { name: "Hello world" }),
+  ).toBeVisible();
+  await button("Undo");
+  await expect(
+    page.frameLocator("iframe").getByRole("heading", { name: "Orchid" }),
+  ).toBeVisible();
+  await button("Redo");
+  await button("Save draft");
+  await expect(page.getByText("v3", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "output/playwright/designer.png" });
+  await button("Versions");
+  await page.getByRole("button", { name: /Load v1/ }).click();
+  await button("Save draft");
+  await expect(page.getByText("v4", { exact: true })).toBeVisible();
+  await button("Close designer");
+  await button("Blog");
+  await button("New post");
+  await fill("Title", "News");
+  await page.locator("input[name=slug]").fill("news");
+  await button("Create draft");
+  await page.getByRole("button", { name: "rich", exact: true }).click();
+  await page.locator(".tiptap").fill("New article");
+  await button("Save draft");
+  await expect(page.getByText("v2", { exact: true })).toBeVisible();
+  await button("Close designer");
+  const pub = "sites/" + a + "/";
+  const live = "/s/" + a + "/";
+  const get = async (url: string) => (await p.get(path + url)).json();
+  const review = await get(pub + "report");
+  expect((await p.get(live)).status()).toBe(404);
+  expect(
+    (
+      await g(pub + "publish", { versions: review.versions, etag: null })
+    ).status(),
+  ).toBe(404);
+  await button("Publish");
+  await button("Publish website");
+  await expect(page.getByText("View live website")).toBeVisible();
+  const first = await get(pub + "releases");
+  expect(first.active).toBeTruthy();
+  const html = await (await p.get(live)).text();
+  expect(html).toContain("<title>Orchid</title>");
+  expect(html).not.toContain("<script");
+  expect(await (await p.get(live + "blog/news")).text()).toContain(
+    "New article",
+  );
+  expect(await (await p.get(live + "sitemap.xml")).text()).toContain(
+    live + "blog/news",
+  );
+  expect((await p.get(live + "unknown")).status()).toBe(404);
+  expect(
+    (await post(pageURL, { ...payload, title: "Changed", version: 4 })).ok(),
+  ).toBeTruthy();
+  expect(
+    (
+      await post(pub + "publish", {
+        versions: review.versions,
+        etag: first.etag,
+      })
+    ).status(),
+  ).toBe(409);
+  expect(await (await p.get(live)).text()).toBe(html);
+  const updated = await get(pub + "report");
+  expect(
+    (
+      await post(pub + "publish", {
+        versions: updated.versions,
+        etag: first.etag,
+      })
+    ).status(),
+  ).toBe(201);
+  expect(await (await p.get(live)).text()).toContain("<title>Changed</title>");
+  const second = await get(pub + "releases");
+  expect(
+    (
+      await post(pub + "activate", { id: first.active, etag: first.etag })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (
+      await post(pub + "activate", { id: first.active, etag: second.etag })
+    ).ok(),
+  ).toBeTruthy();
+  expect(await (await p.get(live)).text()).toBe(html);
+  expect(
+    (
+      await post("sites/" + b + "/activate", { id: first.active, etag: null })
+    ).status(),
+  ).toBe(404);
+  expect((await p.get("/s/" + b + "/")).status()).toBe(404);
+  await guest.close();
+  const recovery = await (
+    await post("security", { action: "recovery", password })
+  ).json();
+  const reset = { email: mail, password: password + "1", code: recovery.code };
+  expect((await post("recover", reset)).ok()).toBeTruthy();
+  expect((await post("recover", reset)).status()).toBe(403);
+  expect((await state()).user).toBeNull();
+  expect((await post("login", { email: mail, password })).status()).toBe(401);
+  expect(
+    (await post("login", { email: mail, password: reset.password })).ok(),
+  ).toBeTruthy();
+  expect((await post("logout", {})).ok()).toBeTruthy();
+  expect((await state()).user).toBeNull();
+});

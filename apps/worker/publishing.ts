@@ -1,0 +1,280 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { access, audit, fail, query, type App, type C } from "./service";
+import { decode } from "./content";
+import { audit as inspect, type Asset, type Page } from "../../packages/engine";
+import { escape, render } from "../../packages/engine/render";
+import type { Site } from "../../packages/core";
+
+export const publishing = new Hono<App>();
+const root = (site: string) => "sites/" + site + "/";
+const prefix = (site: string, release: string) =>
+  root(site) + "releases/" + release + "/";
+const pointer = (site: string) => root(site) + "active.json";
+const uuid = z.uuid();
+type Active = { id: string | null; origin: string };
+async function active(c: C, site: string) {
+  const obj = await c.env.BUCKET.get(pointer(site));
+  return { value: obj ? await obj.json<Active>() : null, etag: obj?.etag };
+}
+function domainMap(c: C) {
+  return z
+    .record(z.string(), uuid)
+    .parse(JSON.parse(c.env.FLOW_DOMAINS || "{}"));
+}
+function siteURL(c: C, id: string) {
+  const primary = Object.entries(domainMap(c)).find(
+    ([, value]) => value === id,
+  )?.[0];
+  return primary
+    ? "https://" + primary + "/"
+    : new URL(c.req.url).origin + "/s/" + id + "/";
+}
+export async function publicRoute(c: C) {
+  const url = new URL(c.req.url);
+  const mapped = Object.entries(domainMap(c)).find(
+    ([key]) => key === url.host,
+  )?.[1];
+  const match = url.pathname.match(/^\/s\/([a-f0-9-]{36})\/(.*)$/);
+  if (!mapped && !match) return null;
+  const id = mapped ?? match![1],
+    path = mapped ? url.pathname.slice(1) : match![2];
+  if (!uuid.safeParse(id).success || !["GET", "HEAD"].includes(c.req.method))
+    return c.notFound();
+  const { value } = await active(c, id);
+  if (!value?.id || (!mapped && value.origin !== url.origin))
+    return c.notFound();
+  const dir = prefix(id, value.id);
+  const png = /^_media\/[0-9a-f]{64}$/.test(path);
+  const xml = path === "sitemap.xml",
+    txt = path === "robots.txt";
+  if (!png && !xml && !txt && !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(path))
+    return c.notFound();
+  const file =
+    png || xml || txt ? path : "pages/" + (path || "_home") + ".html";
+  const cache = (caches as CacheStorage & { default: Cache }).default;
+  const key = new Request(url.origin + "/_flow_cache/" + dir + file);
+  const hit = await cache.match(key);
+  let response = hit;
+  if (!response) {
+    const obj = await c.env.BUCKET.get(dir + file);
+    if (!obj) return c.notFound();
+    response = new Response(obj.body, {
+      headers: {
+        "Content-Type": png
+          ? "image/png"
+          : xml
+            ? "application/xml; charset=utf-8"
+            : txt
+              ? "text/plain; charset=utf-8"
+              : "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy":
+          "sandbox; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+    c.executionCtx.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+  }
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-cache");
+  return new Response(c.req.method === "HEAD" ? null : response.body, {
+    headers,
+  });
+}
+async function snapshot(c: C, s: Site) {
+  const records = (
+    await query(
+      c,
+      "SELECT id,title,kind,slug,document,version,archived,updated FROM pages WHERE site=? AND archived=0 ORDER BY slug LIMIT 26",
+      s.id,
+    ).all<Parameters<typeof decode>[0]>()
+  ).results;
+  if (!records.length || records[0].slug !== "")
+    fail(409, "Create a home page with an empty path first.");
+  if (records.length > 25)
+    fail(400, "Publish up to 25 pages per site in this preview.");
+  const pages = records.map(decode);
+  const assets = (
+    await query(
+      c,
+      "SELECT id,name,width,height,bytes FROM assets WHERE site=?",
+      s.id,
+    ).all<Asset>()
+  ).results;
+  const media = new Set<string>();
+  const base = siteURL(c, s.id),
+    warnings: string[] = [],
+    files = new Map<string, string>();
+  let bytes = 0;
+  const add = (name: string, value: string) => {
+    files.set(name, value);
+    bytes += new TextEncoder().encode(value).length;
+  };
+  for (const p of pages) {
+    for (const block of p.document.blocks) {
+      if (block.tag === "img") {
+        if (!block.image || !assets.some((a) => a.id === block.image))
+          fail(
+            400,
+            "Choose a valid image on " + p.title + " before publishing.",
+          );
+        media.add(block.image);
+      }
+      if (
+        block.tag === "a" &&
+        !pages.some((x) => x.slug === (block.href || ""))
+      )
+        warnings.push(
+          p.title + " · Link to missing page /" + (block.href || ""),
+        );
+    }
+    warnings.push(...inspect(p).map((issue) => p.title + " · " + issue));
+    const html = render(
+      { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
+      s.locale,
+      base,
+      base + "_media/",
+      assets,
+    );
+    const pageBytes =
+      new TextEncoder().encode(html).length +
+      assets
+        .filter((a) => p.document.blocks.some((b) => b.image === a.id))
+        .reduce((sum, a) => sum + a.bytes, 0);
+    if (pageBytes > 200000)
+      warnings.push(p.title + " · Initial HTML and images exceed 200 KB.");
+    add("pages/" + (p.slug || "_home") + ".html", html);
+  }
+  if (media.size > 12)
+    fail(400, "Use up to 12 distinct images per release in this preview.");
+  for (const id of media) bytes += assets.find((a) => a.id === id)!.bytes;
+  add(
+    "sitemap.xml",
+    '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+      pages
+        .filter((p) => !p.document.noindex)
+        .map((p) => "<url><loc>" + escape(base + p.slug) + "</loc></url>")
+        .join("") +
+      "</urlset>",
+  );
+  add(
+    "robots.txt",
+    "User-agent: *\nAllow: /\nSitemap: " + base + "sitemap.xml\n",
+  );
+  return {
+    media,
+    files,
+    report: {
+      base,
+      bytes,
+      warnings,
+      versions: pages.map((p) => p.id + ":" + p.version),
+      count: pages.length,
+    },
+  };
+}
+async function activate(
+  c: C,
+  s: Site,
+  id: string | null,
+  expected: string | null,
+) {
+  const result = await c.env.BUCKET.put(
+    pointer(s.id),
+    JSON.stringify({ id, origin: new URL(c.req.url).origin }),
+    {
+      onlyIf: expected ? { etagMatches: expected } : { etagDoesNotMatch: "*" },
+    },
+  );
+  if (!result)
+    fail(
+      409,
+      "Another release changed the live site. Refresh before publishing again.",
+    );
+}
+publishing.get("/releases", async (c) => {
+  const s = await access(c);
+  const { value, etag } = await active(c, s.id);
+  const releases = (
+    await query(
+      c,
+      "SELECT id,created,files,bytes,base FROM releases WHERE site=? ORDER BY created DESC LIMIT 50",
+      s.id,
+    ).all()
+  ).results;
+  return c.json({
+    active: value?.id ?? null,
+    base: siteURL(c, s.id),
+    etag: etag ?? null,
+    releases,
+  });
+});
+publishing.get("/report", async (c) => {
+  const s = await access(c);
+  return c.json((await snapshot(c, s)).report);
+});
+const expected = z.string().max(128).nullable();
+publishing.post("/publish", async (c) => {
+  const s = await access(c, "publish");
+  const input = z
+    .strictObject({ etag: expected, versions: z.array(z.string()).max(25) })
+    .parse(await c.req.json());
+  const { media, files, report } = await snapshot(c, s);
+  if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
+    fail(409, "A draft changed. Review the current pages before publishing.");
+  const id = crypto.randomUUID(),
+    dir = prefix(s.id, id);
+  for (const [name, value] of files) await c.env.BUCKET.put(dir + name, value);
+  for (const asset of media) {
+    const src = await c.env.BUCKET.get(root(s.id) + "media/" + asset);
+    if (!src)
+      fail(
+        409,
+        "The selected image is unavailable. Previous release retained.",
+      );
+    await c.env.BUCKET.put(dir + "_media/" + asset, await src.arrayBuffer());
+  }
+  await c.env.DB.batch([
+    query(
+      c,
+      "INSERT INTO releases VALUES(?,?,?,?,?,?,?)",
+      s.id,
+      id,
+      Date.now(),
+      c.get("user")!.id,
+      files.size + media.size,
+      report.bytes,
+      report.base,
+    ),
+    audit(c, "release.staged." + id, s.workspace, s.id),
+  ]);
+  await activate(c, s, id, input.etag);
+  return c.json({ id }, 201);
+});
+publishing.post("/activate", async (c) => {
+  const s = await access(c, "publish");
+  const input = z
+    .strictObject({ etag: expected, id: uuid.nullable() })
+    .parse(await c.req.json());
+  if (
+    input.id &&
+    (!(await query(
+      c,
+      "SELECT 1 FROM releases WHERE site=? AND id=?",
+      s.id,
+      input.id,
+    ).first()) ||
+      !(await c.env.BUCKET.head(prefix(s.id, input.id) + "pages/_home.html")))
+  )
+    fail(404, "Release unavailable.");
+  await audit(
+    c,
+    "activation.requested." + (input.id || "offline"),
+    s.workspace,
+    s.id,
+  ).run();
+  await activate(c, s, input.id, input.etag);
+  return c.json({ ok: true });
+});

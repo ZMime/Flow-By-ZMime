@@ -1,25 +1,61 @@
-import {HTTPException} from "hono/http-exception"
-import {drizzle} from 'drizzle-orm/d1'
-import {sql} from 'drizzle-orm'
-import {can,type Site,type User} from '../../packages/core'
-import type {Context} from 'hono'
-export type Bindings={DB:D1Database;BUCKET:R2Bucket;ASSETS:Fetcher;FLOW_SETUP_KEY?:string;FLOW_ADMIN_HOST?:string}
-export type App={Bindings:Bindings;Variables:{user:User|null;origin:string|null;session:string}}
-export type C=Context<App>
-export function fail(status:400|401|403|404|409|429|503,message:string):never{throw new HTTPException(status,{message})}
-export const login=(c:C)=>c.get('user')??fail(401,'Sign in to continue.')
-export const query=(c:C,q:string,...args:unknown[])=>c.env.DB.prepare(q).bind(...args)
-export const audit=(c:C,action:string,workspace:string|null=null,site:string|null=null,actor=login(c).id)=>query(c,'INSERT INTO audit_logs(actor,action,workspace,site,created) VALUES(?,?,?,?,?)',actor,action,workspace,site,Date.now())
-export async function sitesFor(c:C,id?:string){
- const user=login(c).id
- return drizzle(c.env.DB).all<Site>(sql`SELECT s.*,coalesce(w.role,m.role) AS role FROM sites s
+import { HTTPException } from "hono/http-exception";
+import { drizzle } from "drizzle-orm/d1";
+import { sql } from "drizzle-orm";
+import { can, type Site, type User } from "../../packages/core";
+import type { Context } from "hono";
+export type Bindings = {
+  DB: D1Database;
+  BUCKET: R2Bucket;
+  ASSETS: Fetcher;
+  FLOW_SETUP_KEY?: string;
+  FLOW_ADMIN_HOST?: string;
+  FLOW_DOMAINS?: string;
+};
+export type App = {
+  Bindings: Bindings;
+  Variables: { user: User | null; origin: string | null; session: string };
+};
+export type C = Context<App>;
+export function fail(
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 503,
+  message: string,
+): never {
+  throw new HTTPException(status, { message });
+}
+export const login = (c: C) =>
+  c.get("user") ?? fail(401, "Sign in to continue.");
+export const query = (c: C, q: string, ...args: unknown[]) =>
+  c.env.DB.prepare(q).bind(...args);
+export const audit = (
+  c: C,
+  action: string,
+  workspace: string | null = null,
+  site: string | null = null,
+  actor = login(c).id,
+) =>
+  query(
+    c,
+    "INSERT INTO audit_logs(actor,action,workspace,site,created) VALUES(?,?,?,?,?)",
+    actor,
+    action,
+    workspace,
+    site,
+    Date.now(),
+  );
+export async function sitesFor(c: C, id?: string) {
+  const user = login(c).id;
+  return drizzle(c.env.DB)
+    .all<Site>(sql`SELECT s.*,coalesce(w.role,m.role) AS role FROM sites s
  LEFT JOIN workspace_members w ON w.workspace=s.workspace AND w.user=${user}
  LEFT JOIN site_members m ON m.site=s.id AND m.user=${user}
  WHERE (s.workspace IN (SELECT workspace FROM workspace_members WHERE user=${user}) OR s.id IN (SELECT site FROM site_members WHERE user=${user}))
- ${id?sql`AND s.id=${id}`:sql``} ORDER BY s.created DESC`)
+ ${id ? sql`AND s.id=${id}` : sql``} ORDER BY s.created DESC`);
 }
-export async function access(c:C,op:Parameters<typeof can>[1]='read'){
- const site=(await sitesFor(c,c.req.param('id')||fail(404,'Unknown site.')))[0]
- if(!site||!can(site.role,op)||(site.archived&&op!=='manage'))fail(404,'Website unavailable or permission missing.')
- return site
+export async function access(c: C, op: Parameters<typeof can>[1] = "read") {
+  const site = (
+    await sitesFor(c, c.req.param("id") || fail(404, "Unknown site."))
+  )[0];
+  if (!site || !can(site.role, op) || (site.archived && op !== "manage"))
+    fail(404, "Website unavailable or permission missing.");
+  return site;
 }
