@@ -20,6 +20,8 @@ test("CSS timelines and keyboard disclosures work without client scripts", async
     effect: "zoom",
     duration: 100,
   };
+  const points = [{ at: 45, x: 11, y: 7, scale: 112, rotate: 12, opacity: 80 }];
+  link.motion.points = points;
   const scroll = element("p", "Scroll");
   scroll.motion = { ...defaultMotion, trigger: "scroll" };
   const visible = element("p", "Entry");
@@ -40,6 +42,13 @@ test("CSS timelines and keyboard disclosures work without client scripts", async
   await expect(page.getByText("Always open")).toBeVisible();
   await page.locator("a").focus();
   await expect(page.locator("a")).not.toHaveCSS("transform", "none");
+  const keys = await page
+    .locator("a")
+    .evaluate((el) =>
+      (el.getAnimations()[0].effect as KeyframeEffect).getKeyframes(),
+    );
+  expect(keys.map((k) => k.offset)).toEqual([0, 0.45, 1]);
+  expect(keys[1].transform).toContain("rotate(12deg)");
   await expect(page.getByText("Scroll", { exact: true })).toHaveCSS(
     "animation-name",
     "flow-scroll-rise",

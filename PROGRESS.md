@@ -75,3 +75,6 @@ Migration 0010 adds separate author and analytics grants with per-connection dra
 
 ## Verification after the workflow changes
 Strict checking, 18 Vitest unit tests, three update-manager tests, four Playwright scenarios, three starter checks, the production build, the Worker dry run and the production dependency audit passed locally. The default setup race also verifies that analytics is unavailable without the optional binding. Both nine-run Lighthouse measurements missed the Studio zero blocking time threshold while all three performance scores were 100. See [the lab log](PERFORMANCE_BUDGETS.md). CI and installer action references are pinned. The scheduled update workflow is distributed as an opt-in template only.
+
+## Motion sequences
+Added up to five editable intermediate keyframes per effect. Existing single effects still work. Strict types, 19 Vitest checks, three installer tests, the production build and all four Playwright scenarios passed. Chrome checked the intermediate pose, keyframe offsets, undo and reduced motion. Cross-browser validation remains open.

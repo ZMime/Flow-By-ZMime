@@ -153,3 +153,32 @@
 .library p {
   font-size: 12px;
 }
+
+.motion-track {
+  height: 3px;
+  background: var(--line);
+  position: relative;
+  margin: 22px 10px;
+}
+.motion-track i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: #7955f4;
+  border: 1px solid white;
+  border-radius: 2px;
+  transform: translate(-50%, -35%) rotate(45deg);
+}
+.motion-point {
+  background: var(--muted);
+  border-radius: 10px;
+  padding: 10px;
+}
+.editor-grid aside .motion-point summary {
+  border: 0;
+  padding-top: 0;
+}
+.motion-point input[type="range"] {
+  width: 100%;
+  padding: 0;
+}

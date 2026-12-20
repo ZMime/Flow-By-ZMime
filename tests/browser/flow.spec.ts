@@ -614,12 +614,16 @@ test("installation, recovery and tenant boundaries", async ({
   await page
     .getByRole("combobox", { name: "Trigger", exact: true })
     .selectOption("load");
+  await button("Add keyframe");
+  await page.getByRole("slider", { name: "Rotation 1" }).press("ArrowRight");
   await button("Preview");
   const disclosure = page.frameLocator("iframe").locator("details");
-  await expect(disclosure).toHaveCSS("animation-name", "flow-load-rise");
+  await expect(disclosure).toHaveCSS("animation-name", /^flow-load-rise-/);
   await disclosure.locator("summary").click();
   await expect(disclosure).toHaveAttribute("open", "");
   await button("Preview");
+  await button("Undo");
+  await button("Undo");
   await button("Undo");
   await button("Undo");
   await page.getByLabel("Element type").selectOption("collection");
