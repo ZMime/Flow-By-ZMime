@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { State } from "../../packages/core";
 import { api, defaults, Logo, SiteFields, Submit, Tools, useTask } from "./ui";
+import { supported, authenticate } from "./Passkeys";
 import Dashboard from "./Dashboard";
 import Landscape from "./Landscape";
 import "@fontsource-variable/inter/index.css";
@@ -311,7 +312,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                   {join
                     ? "Create an account to accept this private invitation."
                     : recover
-                      ? "Enter your single-use recovery code. This signs you out on every device, invalidates integration keys and removes the authenticator."
+                      ? "Enter your single-use recovery code. This signs you out on every device, invalidates integration keys and removes passkeys and the authenticator."
                       : "Sign in to manage your websites."}
                 </p>
                 {credentials}
@@ -369,6 +370,20 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                       : "Sign in"}
               </Submit>
             </div>
+            {!setup && !join && !recover && supported() && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await authenticate(otp);
+                    await load();
+                  })
+                }
+              >
+                Sign in with a passkey
+              </button>
+            )}
             {!setup && !join && (
               <button
                 type="button"

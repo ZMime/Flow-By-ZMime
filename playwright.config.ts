@@ -2,7 +2,9 @@ import { generateKeyPairSync } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 const folder = ".wrangler/qa/" + randomUUID();
-const baseURL = "http://127.0.0.1:8974";
+const baseURL = process.env.RACE
+  ? "http://localhost:8974"
+  : "http://127.0.0.1:8974";
 process.env.QA_KEY ??= randomUUID();
 if (!process.env.QA_RELEASE_KEY) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -33,7 +35,7 @@ export default defineConfig({
   },
   webServer: {
     command: `node scripts/qa-config.mjs && pnpm local --persist-to ${folder} && pnpm exec wrangler dev --config .flow-qa.json --test-scheduled --local --ip 127.0.0.1 --port 8974 --persist-to ${folder} --var FLOW_MCP_ISSUER:https://issuer.example.org --var 'FLOW_MCP_JWKS:${process.env.QA_PUBLIC}' --var FLOW_SETUP_KEY:${process.env.QA_KEY}`,
-    url: baseURL,
+    url: "http://127.0.0.1:8974",
     timeout: 60000,
   },
 });

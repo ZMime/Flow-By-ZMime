@@ -4,6 +4,7 @@ import { extensions } from "./extensions";
 import { approvals } from "./publicationTools";
 import { layouts } from "./layouts";
 import { keys, external } from "./integrations";
+import { passkeyRoutes } from "./passkeys";
 import { factors, requireFactor } from "./authenticator";
 import { analytics } from "./analytics";
 import { notices, dailyCheck } from "./notices";
@@ -294,6 +295,7 @@ api.post("/setup", async (c) => {
   cookie(c, secret);
   return c.json({ id: s }, 201);
 });
+passkeyRoutes(api, session, cookie);
 api.post("/login", async (c) => {
   await throttle(c, "login", 12);
   const data = z
@@ -404,13 +406,21 @@ api.post("/security", async (c) => {
   if (input.action === "password") {
     if (input.password === input.next)
       fail(400, "Choose a different password.");
-    const updated = await query(
-      c,
-      "UPDATE users SET password=?,epoch=epoch+1,recovery=NULL WHERE id=? AND password=?",
-      hashPassword(input.next),
-      user.id,
-      record,
-    ).run();
+    const [, updated] = await c.env.DB.batch([
+      query(
+        c,
+        "DELETE FROM passkeys WHERE user=(SELECT id FROM users WHERE id=? AND password=?)",
+        user.id,
+        record,
+      ),
+      query(
+        c,
+        "UPDATE users SET password=?,epoch=epoch+1,recovery=NULL WHERE id=? AND password=?",
+        hashPassword(input.next),
+        user.id,
+        record,
+      ),
+    ]);
     if (!updated.meta.changes)
       fail(409, "Your password changed. Sign in again.");
     cookie(c, "");
@@ -445,7 +455,13 @@ api.post("/recover", async (c) => {
   const input = z
     .strictObject({ email, password, code: z.string().length(64) })
     .parse(await c.req.json());
-  const [, reset] = await c.env.DB.batch<{ id: string }>([
+  const [, , reset] = await c.env.DB.batch<{ id: string }>([
+    query(
+      c,
+      "DELETE FROM passkeys WHERE user=(SELECT id FROM users WHERE email=? AND recovery=?)",
+      input.email,
+      digest(input.code),
+    ),
     query(
       c,
       "DELETE FROM authenticators WHERE user=(SELECT id FROM users WHERE email=? AND recovery=?)",

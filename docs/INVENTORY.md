@@ -919,7 +919,7 @@ Never hardcode the following in deployments.
 - [ ] Secure password reset.
 - [ ] Email verification where configured.
 - [x] Two-factor authentication.
-- [ ] Passkeys where supported.
+- [x] Passkeys where supported.
 - [x] Session management.
 - [x] Session revocation.
 - [x] Invitation links.

@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0021 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0022 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -161,3 +161,7 @@ Migration 0020 stores per-submission jobs. SQLite tests with mock HTTP verified 
 Migration 0021 adds separately scoped publication requests. Local race coverage verified a private edit stayed off the public site, one winning activation, single-post scheduling, preview-only calls, repeated request IDs, competing approvals, rollback, rejection, revocation and stale review failures.
 
 Strict checking, 55 unit tests, three update-manager cases, build, Worker dry run and all four local Playwright scenarios passed for migrations 0020–0021.
+
+## Passkey sign-in
+Migration 0022 adds passkey credentials and short-lived single-use challenges. SimpleWebAuthn verifies user presence and verification on the installation origin. Account recovery and password changes clear credentials in the same transaction. Strict checking, 55 unit cases, three installer cases, build, dry run and production dependency audit passed. Local Chromium exercised registration, login, replay rejection and competing removals with a virtual authenticator. Physical devices and hosted domains remain untested.
+All four browser scenarios passed on the resumed run, including passkey removal after recovery.

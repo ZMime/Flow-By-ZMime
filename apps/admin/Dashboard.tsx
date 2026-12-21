@@ -1,4 +1,5 @@
 import { templates } from "../../packages/core";
+import { supported, Passkeys } from "./Passkeys";
 import { Domains } from "./Domains";
 import { Extensions } from "./Extensions";
 import { Keys } from "./Keys";
@@ -506,7 +507,7 @@ function Manage({
                 This signs you out on every device and invalidates your
                 integration keys.
                 {action === "password"
-                  ? " Your old recovery code will also expire. Generate a new one after signing in."
+                  ? " Your passkeys and old recovery code will also expire. Generate a new one after signing in."
                   : ""}
               </p>
             )}
@@ -599,6 +600,9 @@ function Manage({
           </Submit>
         )}
       </form>
+      {title === "Account" && factor && supported() && (
+        <Passkeys factor={factor.enabled} />
+      )}
     </Modal>
   );
 }

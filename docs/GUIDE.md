@@ -134,3 +134,8 @@ In Submissions, check the alert channels above retention settings. Each submissi
 After publishing a full release on this build, select a page or post under Release scope. The compiler uses live revisions for everything else, including pages now archived in the editor. Other unpublished drafts stay private. Generated navigation, feeds, archives and sitemaps reflect the resulting release. If shared settings, styles or collection data changed, review a whole-site release. Use the same staging and scheduling options for individual pages. Removing live pages requires a full release.
 
 To review connected requests open MCP and refresh requests. Inspect the actual drafts or release history independently. Approval immediately publishes, schedules or switches releases. Rejection consumes the request. An expired or failed request requires a new review.
+
+## Passkeys
+Open Account → Passkeys on the installed HTTPS administration domain or localhost. Numeric loopback addresses use password sign-in. Confirm your current password and any enabled authenticator code, enter a device label and follow the browser prompt. Save up to ten discoverable passkeys. At login enter your authenticator code if enabled before choosing Sign in with a passkey.
+
+Remove a lost key in Account and end any existing sessions separately. Password changes and successful recovery remove every registered passkey. Keep a password and recovery code available.

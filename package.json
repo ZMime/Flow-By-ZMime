@@ -30,6 +30,8 @@
     "@fontsource-variable/inter": "^5.2.0",
     "@modelcontextprotocol/sdk": "1",
     "@radix-ui/react-dialog": "^1.1.0",
+    "@simplewebauthn/browser": "13",
+    "@simplewebauthn/server": "13",
     "@tailwindcss/vite": "^4.1.0",
     "@tiptap/react": "3",
     "@tiptap/starter-kit": "3",

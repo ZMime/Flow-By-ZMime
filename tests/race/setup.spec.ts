@@ -3,6 +3,7 @@ import { importJWK, SignJWT } from "jose";
 import { test, expect } from "@playwright/test";
 test("only one deployment owner can claim, losing transaction leaves no user", async ({
   request,
+  page,
   baseURL,
 }) => {
   const headers = { Origin: baseURL! };
@@ -56,6 +57,106 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     ).status(),
   ).toBe(401);
 
+  await test.step("Register, verify and revoke a discoverable passkey", async () => {
+    const owner = claims[results.findIndex((r) => r.status() === 201)];
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    expect((await page.request.get("/api/v1/passkeys")).status()).toBe(401);
+    await page.context().addCookies((await request.storageState()).cookies);
+    await page.goto("/");
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true }).click();
+    const open = async () => {
+      await page.locator("button.account").click();
+      await page.getByText(/^Passkeys \(/).click();
+      await page.getByLabel("Confirm account password").fill(owner.password);
+    };
+    await open();
+    await page.getByLabel("Device label").fill("Local key");
+    const confirmed = page.waitForResponse(
+      (r) => r.url().endsWith("/passkeys/confirm"),
+      { timeout: 9000 },
+    );
+    await button("Add passkey");
+    const registration = await confirmed;
+    expect(registration.status(), await registration.text()).toBe(201);
+    const replay = (url: string, data: unknown) =>
+      page.request.post("/api/v1/passkeys/" + url, { headers, data });
+    expect(
+      (await replay("confirm", registration.request().postDataJSON())).status(),
+    ).toBe(401);
+    await expect(page.getByText("Remove Local key")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await button("Sign out");
+    const logged = page.waitForResponse(
+      (r) => r.url().endsWith("/passkeys/login"),
+      { timeout: 9000 },
+    );
+    await button("Sign in with a passkey");
+    const result = await logged;
+    expect(result.status(), await result.text()).toBe(200);
+    expect(
+      (await replay("login", result.request().postDataJSON())).status(),
+    ).toBe(401);
+    await open();
+    const [savedKey] = await (
+      await page.request.get("/api/v1/passkeys")
+    ).json();
+    expect(
+      (
+        await replay("remove", {
+          id: savedKey.id,
+          password: "wrong-password-value",
+        })
+      ).status(),
+    ).toBe(401);
+    const remove = () =>
+      replay("remove", { id: savedKey.id, password: owner.password });
+    expect(
+      (await Promise.all([remove(), remove()])).map((r) => r.status()).sort(),
+    ).toEqual([200, 404]);
+    expect(await (await page.request.get("/api/v1/passkeys")).json()).toEqual(
+      [],
+    );
+    await page.getByLabel("Device label").fill("Recovery test");
+    await button("Add passkey");
+    await expect(page.getByText("Remove Recovery test")).toBeVisible();
+    const { code } = await (
+      await page.request.post("/api/v1/security", {
+        headers,
+        data: { action: "recovery", password: owner.password },
+      })
+    ).json();
+    const credentials = {
+      email: owner.email,
+      password: owner.password + "-restored",
+    };
+    expect(
+      (
+        await page.request.post("/api/v1/recover", {
+          headers,
+          data: { ...credentials, code },
+        })
+      ).status(),
+    ).toBe(200);
+    await page.close();
+    expect(
+      (
+        await request.post("/api/v1/login", { headers, data: credentials })
+      ).status(),
+    ).toBe(200);
+    expect(await (await request.get("/api/v1/passkeys")).json()).toEqual([]);
+  });
   await test.step("Editorial workflows in an isolated installation", async () => {
     const path = "/api/v1/",
       p = request,
