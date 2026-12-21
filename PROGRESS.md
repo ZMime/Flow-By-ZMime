@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0013 for media organization and retention. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 32 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0014 for media organization, retention and integration keys. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 32 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -111,3 +111,6 @@ Added cross-site draft SEO checks, per-site logical bytes and backup dates, priv
 
 ## Static page sizes and MCP
 Added six read tools and browser review of per-page HTML and image bytes. Local checks passed for authorized and foreign sites, analytics scope, UI size details and newsletter and lead presets. All four browser scenarios, strict TypeScript, 26 unit checks, three installer checks, build and local dry run passed. No field performance is inferred from static bytes.
+
+## Read-only API access
+Migration 0014 adds expiring single-site API keys. Strict checks, 28 unit tests, three installer tests, all four browser scenarios, build and dry run passed. Real local HTTP SDK tests covered access scopes, foreign sites, simultaneous creation and revocation, session-only denial, pagination, filtering, invalid parameters and dashboard key display. Integration writes and webhooks are not provided.

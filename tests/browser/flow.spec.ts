@@ -1,3 +1,4 @@
+import { flowClient } from "../../packages/sdk";
 import { sign } from "node:crypto";
 import { element } from "../../packages/engine";
 import { unzipSync, strFromU8 } from "fflate";
@@ -189,6 +190,56 @@ test("installation, recovery and tenant boundaries", async ({
   const pub = "sites/" + a + "/";
   const live = "/s/" + a + "/";
   const get = async (url: string) => (await p.get(path + url)).json();
+  const draftKey = { label: "Private draft test", scope: "drafts", days: 1 };
+  expect((await g(pub + "keys", draftKey)).status()).toBe(404);
+  expect(
+    (await post(pub + "keys", { ...draftKey, scope: "admin" })).status(),
+  ).toBe(400);
+  const keyList = await Promise.all([
+    post(pub + "keys", draftKey),
+    post(pub + "keys", { ...draftKey, scope: "usage" }),
+  ]);
+  const draftsKey = await keyList[0].json(),
+    usageKey = await keyList[1].json();
+  const sdk = flowClient(baseURL!, a, draftsKey.secret);
+  const other = flowClient(baseURL!, b, draftsKey.secret);
+  const totalsClient = flowClient(baseURL!, a, usageKey.secret);
+  const spec = await get("integrations/openapi.json");
+  expect(Object.keys(spec.paths)).toHaveLength(3);
+  expect((await p.get(path + "integrations/" + a + "/pages")).status()).toBe(
+    401,
+  );
+  const firstPage = await sdk.pages({ limit: 1 });
+  expect(firstPage.next).toBe(1);
+  expect((await sdk.pages({ offset: firstPage.next! })).items[0].slug).toBe(
+    "blog/news",
+  );
+  expect(
+    (await sdk.pages({ kind: "post", sort: "recent" })).items,
+  ).toHaveLength(1);
+  expect((await sdk.page(firstPage.items[0].id)).document.schema).toBe(1);
+  await expect(other.pages()).rejects.toMatchObject({ status: 403 });
+  await expect(sdk.usage()).rejects.toMatchObject({ status: 403 });
+  await expect(sdk.pages({ limit: 100 })).rejects.toMatchObject({
+    status: 400,
+  });
+  await expect(totalsClient.pages()).rejects.toMatchObject({ status: 403 });
+  expect((await totalsClient.usage()).pages).toBe(2);
+  expect((await get(pub + "keys"))[0]).not.toHaveProperty("secret");
+  const revokeKey = () => post(pub + "keys/" + draftsKey.id + "/revoke", {});
+  expect(
+    (await Promise.all([revokeKey(), revokeKey()]))
+      .map((x) => x.status())
+      .sort(),
+  ).toEqual([200, 404]);
+  await expect(sdk.pages()).rejects.toMatchObject({ status: 403 });
+  await button("API keys");
+  await fill("Integration name", "Temporary test");
+  await button("Create API key");
+  await expect(page.getByLabel("New API key")).toBeVisible();
+  await button("Hide key");
+  await expect(page.getByLabel("New API key")).toHaveCount(0);
+  await button("Close");
   const review = await get(pub + "report");
   expect(review.weights[0].html).toBeGreaterThan(0);
   expect(review.weights[0].total).toBe(

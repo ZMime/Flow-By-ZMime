@@ -25,3 +25,6 @@ The optional analytics class uses one namespace ID per site. Only site managers 
 
 ## Update trust
 Store the pinned release public key and channel policy outside upstream control. Isolate release signing from installation and CI. Updates do not require a Worker API token. Only the installation owner can inspect release notices. The Worker can verify metadata with a separately pinned public key. It has no signing, checkout, installation or deployment capability. Never run candidate validation with private signing keys or production credentials accessible to the process. Treat a production signing key change as a separate, independently reviewed operation.
+
+## Integration keys
+The read API stores a digest for each random bearer credential. A key authorizes one site and one read scope. Requests check the issuing user's account epoch, workspace role, site archive state and key expiry. Archiving suspends access. Revoke unwanted keys before restoring a site. Password recovery and signing out all devices invalidate the issuer's keys. Keep tokens out of logs, frontend code, shared documents and query strings.

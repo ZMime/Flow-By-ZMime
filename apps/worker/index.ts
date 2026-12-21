@@ -1,4 +1,5 @@
 export { SiteInsights } from "./insights";
+import { keys, external } from "./integrations";
 import { analytics } from "./analytics";
 import { notices, dailyCheck } from "./notices";
 import { expireSubmissions } from "./retention";
@@ -498,6 +499,8 @@ app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   await throttle(c, "mcp", 120);
   return mcp(c);
 });
+api.route("/integrations", external);
+api.route("/sites/:id", keys);
 api.route("/", notices);
 api.route("/", analytics);
 api.route("/sites/:id", submissions);

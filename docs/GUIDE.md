@@ -87,3 +87,6 @@ The form builder offers newsletter signup and lead enquiry presets. These collec
 Select a workspace, then Review websites. Choose up to ten active sites and run checks. Expand the notes for draft SEO and link warnings. Managers also see logical file sizes and backup dates.
 
 Choose the sites again after reading the results. Review staging creates private releases after confirmation. Review publishing requires a separate confirmation before all reviewed drafts go live. Each request checks current permissions and versions. A conflict on one website does not roll back other websites. If a request fails, inspect that site's release history before starting a new review.
+
+## Read-only API access
+Site managers can create expiring API keys with either draft or usage access. See [the integration guide](API.md) for the server SDK, key rotation and OpenAPI discovery.

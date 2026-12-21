@@ -901,17 +901,17 @@ Never hardcode the following in deployments.
 
 ## 21. REST API and developer SDK
 
-- [ ] OpenAPI documentation.
-- [ ] Authentication.
-- [ ] Scoped API credentials.
-- [ ] Pagination.
-- [ ] Filtering.
-- [ ] Sorting.
+- [x] OpenAPI documentation.
+- [x] Authentication.
+- [x] Scoped API credentials.
+- [x] Pagination.
+- [x] Filtering.
+- [x] Sorting.
 - [ ] Rate limiting.
 - [ ] Consistent error responses.
 - [ ] Idempotency.
 - [ ] Webhooks.
-- [ ] API versioning.
+- [x] API versioning.
 
 ## 22. Authentication and authorization
 
