@@ -20,6 +20,8 @@ const key = (site: string, id: string) =>
 const image = z.object({
   id: z.string().regex(/^[a-f0-9]{64}$/),
   name,
+  folder: z.string().max(64).optional(),
+  alt: z.string().max(300).optional(),
   width: z.number(),
   height: z.number(),
   bytes: z.number(),
@@ -118,7 +120,7 @@ async function capture(c: C, s: Site) {
     ),
     query(
       c,
-      "SELECT id,name,width,height,bytes FROM assets WHERE site=? LIMIT 13",
+      "SELECT a.id,name,width,height,bytes,coalesce(folder,'') folder,coalesce(alt,'') alt FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? LIMIT 13",
       s.id,
     ),
     query(
@@ -282,6 +284,17 @@ async function restore(
         Date.now(),
       ),
     );
+    if (asset.folder || asset.alt)
+      q.push(
+        query(
+          c,
+          "INSERT INTO media_details VALUES(?,?,?,?,1)",
+          id,
+          asset.id,
+          asset.folder ?? "",
+          asset.alt ?? "",
+        ),
+      );
   }
   for (const p of data.pages) {
     const pageId = crypto.randomUUID();

@@ -214,6 +214,7 @@ export type Page = Draft & {
 };
 export type Summary = Omit<Page, "document">;
 export type Asset = {
+  alt?: string;
   id: string;
   name: string;
   width: number;

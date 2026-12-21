@@ -482,6 +482,24 @@ test("installation, recovery and tenant boundaries", async ({
     (await p.get(path + "sites/" + b + "/media/" + image.id)).status(),
   ).toBe(404);
   expect((await g(pub + "backups", {})).status()).toBe(404);
+  const detailsPath = "media/" + image.id + "/details";
+  const details = { version: 0, folder: "Garden", alt: "Seedling" };
+  expect((await g(pub + detailsPath, details)).status()).toBe(404);
+  expect((await post("sites/" + b + "/" + detailsPath, details)).status()).toBe(
+    409,
+  );
+  const saveDetails = () => post(pub + detailsPath, details);
+  expect(
+    (await Promise.all([saveDetails(), saveDetails()]))
+      .map((r) => r.status())
+      .sort(),
+  ).toEqual([200, 409]);
+  expect((await get(pub + "media"))[0]).toMatchObject({
+    ...details,
+    version: 1,
+    drafts: 0,
+    components: 0,
+  });
   const backup = await (await post(pub + "backups", {})).json();
   const saved = await get(pub + "backups/" + backup.id);
   expect(saved.images[0].data).toBe(png);
@@ -499,6 +517,10 @@ test("installation, recovery and tenant boundaries", async ({
     })
   ).json();
   const copy = "sites/" + restored.id + "/";
+  expect((await get(copy + "media"))[0]).toMatchObject({
+    folder: "Garden",
+    alt: "Seedling",
+  });
   expect(await get(copy + "pages")).toHaveLength(2);
   expect((await get(copy + "collections"))[0].name).toBe("Reviews");
   expect((await get(copy + "releases")).active).toBeNull();
@@ -573,6 +595,32 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(200);
   expect(await (await p.get(live)).text()).toBe(html);
   const base = "sites/" + imported.id + "/";
+  await button("Media");
+  await page.getByLabel("Media folder").selectOption({ label: "Garden" });
+  await expect(page.getByAltText("Seedling")).toBeVisible();
+  await page.getByLabel("Media folder").selectOption("");
+  const photo = await page.evaluate(() => {
+    const el = document.createElement("canvas");
+    el.width = 64;
+    el.height = 32;
+    const ctx = el.getContext("2d")!;
+    ctx.fillStyle = "#0d835b";
+    ctx.fillRect(0, 0, 64, 32);
+    return el.toDataURL().split(",")[1];
+  });
+  await page
+    .getByLabel("Drop images here or choose files")
+    .setInputFiles({
+      name: "leaf.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(photo, "base64"),
+    });
+  const leaf = page.locator("figure").filter({ hasText: "leaf.png" });
+  await leaf.getByText("Image details").click();
+  await button("Crop image");
+  await button("Save crop");
+  await expect(page.getByText("Crop leaf.png · 32 × 32")).toBeVisible();
+  await button("Pages");
   await page.locator("button.listing").first().click();
   const heading = page.frameLocator("iframe").locator("h1");
   await heading.click();

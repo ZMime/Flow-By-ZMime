@@ -199,11 +199,48 @@ content.get("/media", async (c) => {
     (
       await query(
         c,
-        "SELECT id,name,width,height,bytes FROM assets WHERE site=? ORDER BY created DESC",
+        `SELECT a.id,name,width,height,bytes,created,coalesce(folder,'') folder,coalesce(alt,'') alt,coalesce(version,0) version,
+ (SELECT count(DISTINCT p.id) FROM pages p,json_each(p.document,'$.blocks') b WHERE p.site=a.site AND p.archived=0 AND json_extract(b.value,'$.image')=a.id) drafts,
+ (SELECT count(DISTINCT json_extract(t.value,'$.id')) FROM site_design d,json_each(d.data,'$.components') t,json_each(t.value,'$.blocks') b WHERE d.site=a.site AND json_extract(b.value,'$.image')=a.id) components
+ FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? ORDER BY created DESC`,
         s.id,
       ).all()
     ).results,
   );
+});
+content.post("/media/:asset/details", async (c) => {
+  const s = await access(c, "edit");
+  const id = z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .parse(c.req.param("asset"));
+  const { version, folder, alt } = z
+    .strictObject({
+      version: z.number().int().nonnegative(),
+      folder: z.string().trim().max(64),
+      alt: z.string().trim().max(300),
+    })
+    .parse(await c.req.json());
+  const result = await query(
+    c,
+    `INSERT INTO media_details(site,asset,folder,alt,version)
+ SELECT site,id,?,?,1 FROM assets WHERE site=? AND id=? AND (?=0 OR EXISTS (SELECT 1 FROM media_details WHERE site=? AND asset=? AND version=?))
+ ON CONFLICT(site,asset) DO UPDATE SET folder=excluded.folder,alt=excluded.alt,version=media_details.version+1 WHERE media_details.version=?
+ RETURNING version`,
+    folder,
+    alt,
+    s.id,
+    id,
+    version,
+    s.id,
+    id,
+    version,
+    version,
+  ).first();
+  if (!result)
+    fail(409, "Image unavailable or changed. Refresh before editing.");
+  await audit(c, "media.details", s.workspace, s.id).run();
+  return c.json(result);
 });
 content.post("/media", async (c) => {
   const s = await access(c, "edit");

@@ -393,7 +393,7 @@ Never hardcode the following in deployments.
 - [ ] Border radius.
 - [ ] Shadows.
 - [ ] Opacity.
-- [ ] Filters.
+- [x] Filters.
 - [ ] Transforms.
 - [ ] Transitions.
 - [ ] Z-index.
@@ -599,7 +599,7 @@ Never hardcode the following in deployments.
 - [ ] Favicons.
 - [ ] Semantic HTML.
 - [ ] Heading hierarchy.
-- [ ] Image alt text.
+- [x] Image alt text.
 - [ ] Internal links.
 - [ ] Breadcrumbs.
 - [ ] Crawlable pagination.
@@ -965,17 +965,17 @@ Never hardcode the following in deployments.
 ## 24. Media management
 
 - [ ] Drag-and-drop uploads.
-- [ ] Media folders.
+- [x] Media folders.
 - [ ] Search.
 - [ ] Filters.
-- [ ] File metadata.
+- [x] File metadata.
 - [ ] Image alt text.
-- [ ] Image dimensions.
+- [x] Image dimensions.
 - [ ] Image replacement.
 - [ ] File usage tracking.
 - [ ] Responsive image variants.
-- [ ] Image cropping.
-- [ ] Focal point selection.
+- [x] Image cropping.
+- [x] Focal point selection.
 - [ ] Image compression.
 - [ ] WebP and AVIF generation where supported.
 - [ ] SVG sanitization.

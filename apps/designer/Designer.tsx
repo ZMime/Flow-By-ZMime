@@ -857,7 +857,7 @@ export default function Designer({
               base={base}
               edit={editable}
               pick={(a) => {
-                update({ image: a.id });
+                update({ image: a.id, text: a.alt || "" });
                 void run(refresh);
                 M("");
               }}

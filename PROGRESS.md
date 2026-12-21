@@ -99,3 +99,6 @@ Implemented per-draft language and translation groups, alternate links, static n
 
 ## Owner infrastructure checks
 Added on-demand Worker, D1 and R2 read checks, aggregate backup coverage, logical file sizes and recent unsuccessful scheduled publication states. All 24 unit tests, three installer tests, four browser scenarios, strict TypeScript, production build and local Worker dry run passed. Browser tests checked two concurrent requests, guest denial, refresh, recorded file sizes and a scheduling conflict. The previous setup error did not recur. These checks do not measure billing, capacity, TLS expiry, deployment state or external availability. No deployment changes.
+
+## Organize media
+Migration 0012 adds site-scoped media details. Local strict checks, unit and installer tests, build, dry run and four browser scenarios passed. Verified concurrent saves, guest and cross-site denial, backup restoration, folder filtering and square crop output. Responsive formats and vector uploads remain open.

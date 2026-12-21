@@ -76,3 +76,6 @@ Every group needs a version in the site language. Review flags missing languages
 As installation owner, open Infrastructure and choose Refresh checks. A successful response confirms that the admin Worker and D1 can serve the report. The R2 check reads object metadata. Neither verifies writes or recovery. Scheduled publishing lists the last ten conflicts, failed jobs or revoked authorizations without exposing content or account details.
 
 Snapshot counts cover active sites. The latest snapshot date and recorded byte totals include archived sites. A missing snapshot warrants a review in Backups. Keep independent recovery copies. For account usage, SSL, DNS, deployment health and charges consult your provider. A failed Worker or database may prevent the dashboard itself from opening.
+
+## Organize media
+Drop up to 12 PNG, JPEG or WebP images into Media. Files are resized and encoded as PNG locally. Uploads run one at a time and earlier successes remain if a later file fails. Use Image details to save a folder and suggested alt text for new placements. Reference counts show direct uses in active drafts and component definitions. Choose Crop image to adjust focus, aspect ratio and zoom, then save a separate copy. Identical files are deduplicated.

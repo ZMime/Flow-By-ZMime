@@ -201,65 +201,213 @@ export function Media({
   edit: boolean;
   pick?: (asset: Asset) => void;
 }) {
-  const [items, I] = useState<Asset[]>([]),
-    [q, Q] = useState("");
+  type Photo = Asset & {
+    version: number;
+    folder: string;
+    drafts: number;
+    components: number;
+    created: number;
+  };
+  const [items, I] = useState<Photo[]>([]),
+    [q, Q] = useState(""),
+    [folder, F] = useState(""),
+    [shape, S] = useState(""),
+    [crop, C] = useState<Photo>(),
+    [aspect, A] = useState(1),
+    [x, X] = useState(50),
+    [y, Y] = useState(50),
+    [zoom, Z] = useState(1);
   const { run, error, busy } = useTask();
-  async function refresh() {
-    I(await api(base + "media"));
-  }
+  const url = (i: Asset) => "/api/v1/" + base + "media/" + i.id;
+  const refresh = async () => I(await api(base + "media"));
   useEffect(() => {
     void run(refresh);
   }, [base]);
+  async function upload(file: Blob, name: string, trim = false) {
+    if (
+      file.size > 10000000 ||
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+    )
+      throw Error("Choose a PNG, JPEG or WebP below 10 MB.");
+    const img = await createImageBitmap(file);
+    try {
+      const canvas = document.createElement("canvas");
+      const w = trim
+          ? Math.min(img.width, img.height * aspect) / zoom
+          : img.width,
+        h = trim ? w / aspect : img.height;
+      let ratio = Math.min(1, 1600 / Math.max(w, h)),
+        base64 = "";
+      do {
+        canvas.width = Math.max(1, Math.round(w * ratio));
+        canvas.height = Math.max(1, Math.round(h * ratio));
+        canvas
+          .getContext("2d")!
+          .drawImage(
+            img,
+            ((img.width - w) * x) / 100,
+            ((img.height - h) * y) / 100,
+            w,
+            h,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          );
+        base64 = canvas.toDataURL("image/png").split(",")[1];
+        ratio *= 0.82;
+      } while (base64.length > 230000);
+      await api(base + "media", { name: name.slice(0, 80), base64 });
+    } finally {
+      img.close();
+    }
+  }
+  function files(list: File[]) {
+    void run(async () => {
+      if (list.length > 12) throw Error("Upload up to 12 images together.");
+      try {
+        for (const f of list) await upload(f, f.name);
+      } finally {
+        F("");
+        Q("");
+        S("");
+        await refresh();
+      }
+    });
+  }
   return (
     <>
       <div className="spread">
         <h2>Media library</h2>
         {edit && (
-          <label>
-            Upload a photo
+          <label
+            className="listing"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (!busy) files(Array.from(e.dataTransfer.files));
+            }}
+          >
+            Drop images here or choose files
             <input
               type="file"
+              multiple
               accept="image/png,image/jpeg,image/webp"
               disabled={busy}
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                void run(async () => {
-                  if (
-                    file.size > 10000000 ||
-                    !["image/png", "image/jpeg", "image/webp"].includes(
-                      file.type,
-                    )
-                  )
-                    throw Error("Choose a PNG, JPEG or WebP below 10 MB.");
-                  const img = await createImageBitmap(file),
-                    canvas = document.createElement("canvas");
-                  let ratio = Math.min(
-                      1,
-                      1600 / Math.max(img.width, img.height),
-                    ),
-                    base64 = "";
-                  do {
-                    canvas.width = Math.max(1, Math.round(img.width * ratio));
-                    canvas.height = Math.max(1, Math.round(img.height * ratio));
-                    canvas
-                      .getContext("2d")!
-                      .drawImage(img, 0, 0, canvas.width, canvas.height);
-                    base64 = canvas.toDataURL("image/png").split(",")[1];
-                    ratio *= 0.82;
-                  } while (base64.length > 230000);
-                  img.close();
-                  await api(base + "media", {
-                    name: file.name.slice(0, 80),
-                    base64,
-                  });
-                  await refresh();
-                });
+                files(Array.from(e.target.files ?? []));
+                e.target.value = "";
               }}
             />
           </label>
         )}
       </div>
+      <div className="row">
+        <select
+          aria-label="Media folder"
+          value={folder}
+          onChange={(e) => F(e.target.value)}
+        >
+          <option value="">All folders</option>
+          {Array.from(new Set(items.map((i) => i.folder)))
+            .sort()
+            .map((f) => (
+              <option key={f} value={"_" + f}>
+                {f || "Unfiled"}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="Image shape"
+          value={shape}
+          onChange={(e) => S(e.target.value)}
+        >
+          <option value="">All shapes</option>
+          <option>Portrait</option>
+          <option>Landscape</option>
+          <option>Square</option>
+        </select>
+      </div>
+      {crop && edit && (
+        <section className="listing">
+          <h3>Crop a copy</h3>
+          <div
+            style={{
+              overflow: "hidden",
+              width: "min(100%,320px)",
+              aspectRatio: aspect,
+            }}
+          >
+            <img
+              src={url(crop)}
+              alt="Crop preview"
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                objectPosition: x + "% " + y + "%",
+                transform: "scale(" + zoom + ")",
+                transformOrigin: x + "% " + y + "%",
+              }}
+            />
+          </div>
+          <label>
+            Aspect ratio
+            <select value={aspect} onChange={(e) => A(Number(e.target.value))}>
+              <option value={1}>Square</option>
+              <option value={16 / 9}>Landscape 16:9</option>
+              <option value={4 / 5}>Portrait 4:5</option>
+            </select>
+          </label>
+          <label>
+            Horizontal focus
+            <input
+              type="range"
+              value={x}
+              onChange={(e) => X(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            Vertical focus
+            <input
+              type="range"
+              value={y}
+              onChange={(e) => Y(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            Zoom
+            <input
+              type="range"
+              min="1"
+              max="4"
+              step=".1"
+              value={zoom}
+              onChange={(e) => Z(Number(e.target.value))}
+            />
+          </label>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await upload(
+                  await (await fetch(url(crop))).blob(),
+                  "Crop " + crop.name,
+                  true,
+                );
+                C(undefined);
+                Q("");
+                F("");
+                S("");
+                await refresh();
+              })
+            }
+          >
+            Save crop
+          </button>
+          <button onClick={() => C(undefined)}>Cancel crop</button>
+        </section>
+      )}
       {error}
       <input
         aria-label="Filter images"
@@ -275,13 +423,80 @@ export function Media({
       )}
       <div className="cards">
         {items
-          .filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
+          .filter(
+            (i) =>
+              (!folder || folder === "_" + i.folder) &&
+              (!shape ||
+                shape ===
+                  (i.width === i.height
+                    ? "Square"
+                    : i.width > i.height
+                      ? "Landscape"
+                      : "Portrait")) &&
+              [i.name, i.folder, i.alt]
+                .join(" ")
+                .toLowerCase()
+                .includes(q.toLowerCase()),
+          )
           .map((i) => (
             <figure key={i.id}>
-              <img src={"/api/v1/" + base + "media/" + i.id} alt={i.name} />
+              <img
+                src={"/api/v1/" + base + "media/" + i.id}
+                alt={i.alt || i.name}
+              />
               <figcaption>
                 {i.name} · {i.width} × {i.height}
               </figcaption>
+              <small>
+                {i.bytes.toLocaleString()} bytes ·{" "}
+                {new Date(i.created).toLocaleDateString()} · Direct references
+                in {i.drafts} drafts and {i.components} components
+              </small>
+              {edit && (
+                <details>
+                  <summary>Image details</summary>
+                  <form
+                    key={i.version}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = new FormData(e.currentTarget);
+                      void run(async () => {
+                        await api(base + "media/" + i.id + "/details", {
+                          version: i.version,
+                          folder: data.get("folder"),
+                          alt: data.get("alt"),
+                        });
+                        await refresh();
+                      });
+                    }}
+                  >
+                    <label>
+                      Folder
+                      <input
+                        name="folder"
+                        defaultValue={i.folder}
+                        maxLength={64}
+                      />
+                    </label>
+                    <label>
+                      Default alt text
+                      <input name="alt" defaultValue={i.alt} maxLength={300} />
+                    </label>
+                    <button disabled={busy}>Save details</button>
+                  </form>
+                  <button
+                    onClick={() => {
+                      C(i);
+                      X(50);
+                      Y(50);
+                      Z(1);
+                      A(1);
+                    }}
+                  >
+                    Crop image
+                  </button>
+                </details>
+              )}
               {pick && <button onClick={() => pick(i)}>Select image</button>}
             </figure>
           ))}
