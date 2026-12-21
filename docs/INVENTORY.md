@@ -920,8 +920,8 @@ Never hardcode the following in deployments.
 - [ ] Email verification where configured.
 - [ ] Two-factor authentication.
 - [ ] Passkeys where supported.
-- [ ] Session management.
-- [ ] Session revocation.
+- [x] Session management.
+- [x] Session revocation.
 - [x] Invitation links.
 - [x] Recovery codes.
 - [ ] Optional OAuth login.

@@ -1624,6 +1624,33 @@ test("installation, recovery and tenant boundaries", async ({
     page.getByRole("button", { name: "Update 123.0.1" }),
   ).toBeVisible();
   expect((await get("updates/status")).release.sha256).toBe(metadata.sha256);
+  const secondary = await browser.newContext({ baseURL });
+  const signin = () =>
+    secondary.request.post(path + "login", {
+      headers,
+      data: { email: mail, password },
+    });
+  expect((await signin()).ok()).toBe(true);
+  const sessions = await get("sessions");
+  expect(sessions).toHaveLength(2);
+  const otherSession = sessions.find((s: { current: boolean }) => !s.current);
+  expect(otherSession).not.toHaveProperty("digest");
+  const terminate = "sessions/" + otherSession.id + "/revoke";
+  expect((await g(terminate, {})).status()).toBe(404);
+  const end = () => post(terminate, {});
+  expect(
+    (await Promise.all([end(), end()])).map((x) => x.status()).sort(),
+  ).toEqual([200, 404]);
+  expect(
+    (await (await secondary.request.get(path + "state")).json()).user,
+  ).toBeNull();
+  expect((await signin()).ok()).toBe(true);
+  await page.locator("button.account").click();
+  await page.getByText("Active sessions (2)").click();
+  await button("End session");
+  await expect(page.getByText("Active sessions (1)")).toBeVisible();
+  await button("Close");
+  await secondary.close();
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })
@@ -1631,10 +1658,26 @@ test("installation, recovery and tenant boundaries", async ({
   const reset = { email: mail, password: password + "1", code: recovery.code };
   expect((await post("recover", reset)).ok()).toBeTruthy();
   expect((await post("recover", reset)).status()).toBe(403);
+  await expect(totalsClient.usage()).rejects.toMatchObject({ status: 403 });
   expect((await state()).user).toBeNull();
   expect((await post("login", { email: mail, password })).status()).toBe(401);
   expect(
     (await post("login", { email: mail, password: reset.password })).ok(),
+  ).toBeTruthy();
+  const changePassword = (current: string) =>
+    post("security", {
+      action: "password",
+      password: current,
+      next: password + "2",
+    });
+  expect((await changePassword(password)).status()).toBe(403);
+  expect((await changePassword(reset.password)).ok()).toBeTruthy();
+  expect((await state()).user).toBeNull();
+  expect(
+    (await post("login", { email: mail, password: reset.password })).status(),
+  ).toBe(401);
+  expect(
+    (await post("login", { email: mail, password: password + "2" })).ok(),
   ).toBeTruthy();
   expect((await post("logout", {})).ok()).toBeTruthy();
   expect((await state()).user).toBeNull();

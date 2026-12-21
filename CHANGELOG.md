@@ -13,3 +13,5 @@ Added CSS motion timelines and disclosures, optional first-party analytics, an i
 Added keyframe editing, linked components and history, page traffic comparisons, aggregate CSV export and owner-only signed update notices. Apply migration 0011 for the six new MCP library tools. Existing connections receive no new privileges. Online update checks are disabled by default.
 
 Added language metadata to drafts and MCP authoring, per-language sitemaps, static language navigation and owner infrastructure checks. Existing drafts keep the site's default language. No new migration or permission is required.
+
+Added media folders, image cropping, bulk upload, form presets and redirects, optional submission retention, workspace SEO and batch publishing, six MCP inspection tools, a read-only integration API, TypeScript SDK, individual session revocation and password changes. Preserve bindings and apply 0012 through 0014 for this preview. Integrations require explicit per-site grants. Automatic submission deletion remains off unless a manager enables it.

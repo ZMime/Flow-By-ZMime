@@ -90,3 +90,6 @@ Choose the sites again after reading the results. Review staging creates private
 
 ## Read-only API access
 Site managers can create expiring API keys with either draft or usage access. See [the integration guide](API.md) for the server SDK, key rotation and OpenAPI discovery.
+
+## Manage active sessions
+Select your name in the sidebar and open Active sessions. Flow marks your current browser and lists expiry times and short references for other sessions. End session signs out one other session. Sign out all devices requires your password and invalidates your API keys. Changing your password also invalidates recovery codes. Sign in again to generate a new code. External OAuth grants must be revoked separately.

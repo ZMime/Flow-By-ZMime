@@ -114,3 +114,6 @@ Added six read tools and browser review of per-page HTML and image bytes. Local 
 
 ## Read-only API access
 Migration 0014 adds expiring single-site API keys. Strict checks, 28 unit tests, three installer tests, all four browser scenarios, build and dry run passed. Real local HTTP SDK tests covered access scopes, foreign sites, simultaneous creation and revocation, session-only denial, pagination, filtering, invalid parameters and dashboard key display. Integration writes and webhooks are not provided.
+
+## Account sessions
+Added individual session revocation and authenticated password changes. Verified another user's denial, simultaneous revocations, secondary browser logout, dashboard refresh after revocation, recovery invalidating integration keys, rejection of the old password and reauthentication. Local strict checking, 28 unit tests, three updater cases, build, dry run and all four browser scenarios passed. MFA, passkeys and external login remain open.

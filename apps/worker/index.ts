@@ -312,11 +312,60 @@ api.post("/logout", async (c) => {
   cookie(c, "");
   return c.json({ ok: true });
 });
+async function activeSessions(c: C) {
+  const sessions = await query(
+    c,
+    `SELECT s.digest,s.expires FROM sessions s JOIN users u ON s.user=u.id AND s.epoch=u.epoch
+ WHERE s.user=? AND s.expires>? ORDER BY s.expires DESC`,
+    login(c).id,
+    Date.now(),
+  ).all<{ digest: string; expires: number }>();
+  return sessions.results.map((row) => ({
+    ...row,
+    id: digest("session-reference:" + row.digest),
+    current: row.digest === c.get("session"),
+  }));
+}
+api.get("/sessions", async (c) =>
+  c.json(
+    (await activeSessions(c)).map(({ id, current, expires }) => ({
+      id,
+      current,
+      expires,
+    })),
+  ),
+);
+api.post("/sessions/:ref/revoke", async (c) => {
+  const ref = z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .parse(c.req.param("ref"));
+  const target = (await activeSessions(c)).find(
+    (s) => s.id === ref && !s.current,
+  );
+  if (!target) fail(404, "Other session unavailable.");
+  const result = await query(
+    c,
+    "DELETE FROM sessions WHERE digest=? AND user=?",
+    target.digest,
+    login(c).id,
+  ).run();
+  if (!result.meta.changes) fail(404, "Session is already closed.");
+  await audit(c, "session.revoked").run();
+  return c.json({ ok: true });
+});
 api.post("/security", async (c) => {
   const user = login(c);
   await throttle(c, "security", 8);
   const input = z
-    .strictObject({ password, action: z.enum(["recovery", "revoke"]) })
+    .discriminatedUnion("action", [
+      z.strictObject({
+        password,
+        action: z.literal("password"),
+        next: password,
+      }),
+      z.strictObject({ password, action: z.enum(["recovery", "revoke"]) }),
+    ])
     .parse(await c.req.json());
   const record = await query(
     c,
@@ -325,6 +374,22 @@ api.post("/security", async (c) => {
   ).first<string>("password");
   if (!record || !verify(input.password, record))
     fail(403, "Check your current password.");
+  if (input.action === "password") {
+    if (input.password === input.next)
+      fail(400, "Choose a different password.");
+    const updated = await query(
+      c,
+      "UPDATE users SET password=?,epoch=epoch+1,recovery=NULL WHERE id=? AND password=?",
+      hashPassword(input.next),
+      user.id,
+      record,
+    ).run();
+    if (!updated.meta.changes)
+      fail(409, "Your password changed. Sign in again.");
+    cookie(c, "");
+    await audit(c, "password.changed").run();
+    return c.json({ code: null });
+  }
   const code = token();
   const revoke = input.action === "revoke";
   const [result] = await c.env.DB.batch([

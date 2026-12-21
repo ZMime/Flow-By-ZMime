@@ -290,6 +290,11 @@ function Manage({
   close,
   load,
 }: Props & { title: string; close: () => void; w: string; current?: Site }) {
+  const [sessions, setSessions] = useState<
+    { id: string; current: boolean; expires: number }[]
+  >([]);
+  const [action, setAction] = useState("recovery");
+  const loadSessions = async () => setSessions(await api("sessions"));
   const [workspace, W] = useState(w || state.workspaces[0]?.id),
     [value, S] = useState(defaults),
     [code, C] = useState(""),
@@ -303,6 +308,7 @@ function Manage({
     U(await api(base + "members"));
   }
   useEffect(() => {
+    if (title === "Account") void run(loadSessions);
     if (title === "Collaborators") void run(refresh);
     if (title === "Activity")
       void run(async () => L(await api(base + "history")));
@@ -360,15 +366,78 @@ function Manage({
         ) : title === "Account" ? (
           <>
             <p>{state.user?.email}</p>
+            <details>
+              <summary>Active sessions ({sessions.length})</summary>
+              {sessions.map((item) => (
+                <div key={item.id} className="listing">
+                  <strong>
+                    {item.current ? "This browser" : "Other session"} ·{" "}
+                    {item.id.slice(0, 8)}
+                  </strong>
+                  <p>Expires {new Date(item.expires).toLocaleString()}</p>
+                  {!item.current && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await api("sessions/" + item.id + "/revoke", {});
+                          await loadSessions();
+                        })
+                      }
+                    >
+                      End session
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(loadSessions)}
+              >
+                Refresh sessions
+              </button>
+            </details>
             <label>
               Security action
-              <select name="action">
+              <select
+                name="action"
+                value={action}
+                onChange={(e) => {
+                  setAction(e.target.value);
+                  C("");
+                }}
+              >
                 <option value="recovery">
                   Replace single-use recovery code
                 </option>
                 <option value="revoke">Sign out all devices</option>
+                <option value="password">Change password</option>
               </select>
             </label>
+            {action !== "recovery" && (
+              <p role="alert">
+                This signs you out on every device and invalidates your
+                integration keys.
+                {action === "password"
+                  ? " Your old recovery code will also expire. Generate a new one after signing in."
+                  : ""}
+              </p>
+            )}
+            {action === "password" && (
+              <label>
+                New password
+                <input
+                  name="next"
+                  type="password"
+                  minLength={12}
+                  maxLength={256}
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+            )}
             <label>
               Current password
               <input
