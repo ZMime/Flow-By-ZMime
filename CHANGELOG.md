@@ -15,3 +15,5 @@ Added keyframe editing, linked components and history, page traffic comparisons,
 Added language metadata to drafts and MCP authoring, per-language sitemaps, static language navigation and owner infrastructure checks. Existing drafts keep the site's default language. No new migration or permission is required.
 
 Added media folders, image cropping, bulk upload, form presets and redirects, optional submission retention, workspace SEO and batch publishing, six MCP inspection tools, a read-only integration API, TypeScript SDK, individual session revocation and password changes. Preserve bindings and apply 0012 through 0014 for this preview. Integrations require explicit per-site grants. Automatic submission deletion remains off unless a manager enables it.
+
+Migration 0015 adds optional site extensions for designer presets and SEO checks. Only versioned declarative JSON manifests are accepted. Users retain previously inserted content when extensions are removed.

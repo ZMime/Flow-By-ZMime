@@ -53,3 +53,15 @@ The three script and transfer checks passed. The nine local Lighthouse mobile si
 |Studio|100|601 ms|601 ms|0|4.5 ms|
 
 Blank and Studio failed the zero median blocking time assertion. Each starter had at least one run with zero blocking time. Lighthouse marked the long tasks unattributable. The cause remains unresolved. No thresholds changed.
+
+## Measurement on 34aa635
+
+All three static transfer checks and all configured Lighthouse assertions passed on the unchanged thresholds. Nine local mobile simulations produced these medians.
+
+|Starter|Performance|FCP|LCP|CLS|TBT|
+|---|---:|---:|---:|---:|---:|
+|Blank|100|602 ms|602 ms|0|0 ms|
+|Journal|100|625 ms|625 ms|0|0 ms|
+|Studio|100|602 ms|602 ms|0|0 ms|
+
+One Blank run reached 28.5 ms blocking time and one Journal run reached 20 ms. The other seven measured zero. The variation seen in earlier measurements persists. These static checks do not measure deployed edge or field performance.

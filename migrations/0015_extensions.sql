@@ -1,0 +1,5 @@
+CREATE TABLE site_extensions (
+ site TEXT PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
+ version INTEGER NOT NULL,
+ registry TEXT NOT NULL
+);

@@ -1,3 +1,4 @@
+import { Extensions } from "./Extensions";
 import { Keys } from "./Keys";
 import { Portfolio } from "./Portfolio";
 import { Analytics } from "./Analytics";
@@ -152,6 +153,10 @@ export default function Dashboard({ state, load }: Props) {
                     <Analytics site={current.id} key={"stats" + current.id} />
                     <Inbox key={"inbox" + current.id} site={current.id} />
                     <Backups site={current.id} reload={load} />
+                    <Extensions
+                      key={"extensions" + current.id}
+                      site={current.id}
+                    />
                     <Keys key={"keys" + current.id} site={current.id} />
                     <Connections site={current.id} />
                     <button onClick={() => M("Collaborators")}>

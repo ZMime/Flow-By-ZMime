@@ -29,3 +29,27 @@ for (;;) {
 Lists default to 25 results ordered by slug. Set limit between 1 and 50. Offset pagination reflects current data, so concurrent edits can change ordering. Use a separate client with a usage key to call `usage()`.
 
 The integration routes share a limit of 120 requests per ten minutes per client address. FlowError exposes the HTTP status. A 401 indicates missing or malformed credentials, 403 indicates invalid scope or a disabled key, 404 indicates an unavailable page and 429 indicates throttling. Revoke a key from the issuing site to stop future access. Rotate by testing a replacement before revoking the old key. Do not log request headers or draft bodies.
+
+## Declarative site extensions
+
+Save the following as a JSON file. Open a site as a manager, choose Extensions, select the file and check its capabilities. Install disabled and then enable. Reopen the designer to load updated presets.
+
+```json
+{
+  "api": 1,
+  "id": "studio-card",
+  "version": 1,
+  "name": "Studio card",
+  "permissions": ["designer.preset", "seo.review"],
+  "preset": {
+    "heading": "Visit our studio",
+    "text": "Open Fridays by appointment.",
+    "style": { "backgroundColor": "#fff4dd", "padding": 32, "gap": 12 }
+  },
+  "seo": { "maxTitle": 60, "minDescription": 80 }
+}
+```
+
+Each manifest must declare exactly the capabilities it supplies. Either part is optional. Remove its matching permission too. The schema and lifecycle functions are in `packages/sdk/extensions.ts`. A site accepts up to 12 manifests. The manager file picker limits files to 16 KB. Updates require the same ID and a higher positive integer version. A new or updated manifest is disabled until explicitly enabled. Review checks read draft metadata locally. Presets insert ordinary editable blocks and never execute scripts. The manifest cannot add network calls, arbitrary HTML or handlers.
+
+Disable or remove the extension to stop offering the preset and stop producing its SEO notes after refresh. Existing blocks and published files remain. Site content snapshots preserve the inserted blocks. Extension settings are separate from content backups and clones, so retain each manifest and reinstall it on a new site.

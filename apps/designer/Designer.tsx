@@ -59,6 +59,7 @@ import {
 } from "../../packages/engine";
 import { render } from "../../packages/engine/render";
 import { Modal, api, useTask } from "../admin/ui";
+import { presetBlocks, type Registry } from "../../packages/sdk/extensions";
 import { Media } from "../admin/Content";
 import { change, history, move } from "./store";
 import "./designer.css";
@@ -217,12 +218,16 @@ export default function Designer({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const [extensions, setExtensions] = useState<Registry>();
   const refresh = async () => A(await api(base + "media"));
   useEffect(() => {
     void run(async () => {
       const [lib, options] = await Promise.all([
         api<Design>(base + "design"),
         api<Collection[]>(base + "collections"),
+        editable
+          ? api<Registry>(base + "extensions").then(setExtensions)
+          : undefined,
         refresh(),
       ]);
       setDesign(lib);
@@ -502,6 +507,24 @@ export default function Designer({
               Drag siblings to reorder. Select text and double-click to edit on
               the canvas.
             </p>
+            {extensions?.items.map(
+              ({ manifest: m, enabled }) =>
+                enabled &&
+                m.preset && (
+                  <button
+                    key={m.id}
+                    onClick={() => {
+                      const added = presetBlocks(m.preset!);
+                      edit((v) => {
+                        v.document.blocks.push(...added);
+                      });
+                      S(added[0].id);
+                    }}
+                  >
+                    Insert {m.name} preset
+                  </button>
+                ),
+            )}
             <LibraryPanel
               base={base}
               design={design}

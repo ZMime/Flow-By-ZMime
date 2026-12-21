@@ -10,6 +10,8 @@ import {
   type Manifest,
 } from "./releases";
 import { checkLinks, designFor, getRecords } from "./design";
+import { extensionsFor } from "./extensions";
+import { extensionIssues } from "../../packages/sdk/extensions";
 import { digest } from "../../packages/auth";
 import {
   feed,
@@ -198,6 +200,7 @@ export async function snapshot(
     ).all<Asset>()
   ).results;
   const design = await designFor(c, s.id);
+  const plugins = await extensionsFor(c, s.id);
   for (const p of pages) {
     try {
       p.document = resolveDocument(p.document, design.data).document;
@@ -263,6 +266,7 @@ export async function snapshot(
         );
     }
     warnings.push(
+      ...extensionIssues(plugins, p),
       ...[...inspect(p), ...contrastIssues(p, design.data)].map(
         (issue) => p.title + " · " + issue,
       ),
@@ -348,7 +352,9 @@ export async function snapshot(
       warnings,
       versions: [
         ...pages.map((p) => p.id + ":" + p.version),
-        digest(JSON.stringify([base, design.version, records])),
+        digest(
+          JSON.stringify([base, design.version, records, plugins.version]),
+        ),
       ],
       count: pages.length,
     },

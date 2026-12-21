@@ -1171,15 +1171,15 @@ Never hardcode the following in deployments.
 
 ## 34. Plugin and extension architecture
 
-- [ ] Versioned plugin manifests.
-- [ ] Declared permissions.
-- [ ] Plugin compatibility checks.
-- [ ] Extension lifecycle.
+- [x] Versioned plugin manifests.
+- [x] Declared permissions.
+- [x] Plugin compatibility checks.
+- [x] Extension lifecycle.
 - [ ] Custom designer components.
 - [ ] Custom CMS field types.
 - [ ] Dashboard extensions.
 - [ ] Publishing hooks.
-- [ ] SEO extensions.
+- [x] SEO extensions.
 - [ ] MCP tool extensions.
 - [ ] Webhook integrations.
 

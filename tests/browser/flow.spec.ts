@@ -240,6 +240,75 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Hide key");
   await expect(page.getByLabel("New API key")).toHaveCount(0);
   await button("Close");
+  const plugin = {
+    api: 1,
+    version: 1,
+    id: "studio",
+    name: "Studio card",
+    permissions: ["designer.preset", "seo.review"],
+    preset: {
+      heading: "Studio news",
+      text: "Open Fridays",
+      style: { padding: 32 },
+    },
+    seo: { maxTitle: 40, minDescription: 320 },
+  };
+  const registryPath = pub + "extensions";
+  const install = {
+    version: 0,
+    change: { action: "install", manifest: plugin },
+  };
+  expect((await g(registryPath, install)).status()).toBe(404);
+  expect(
+    (
+      await post(registryPath, {
+        ...install,
+        change: {
+          ...install.change,
+          manifest: { ...plugin, script: "disallowed" },
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  await button("Extensions");
+  await page
+    .getByLabel("Extension manifest")
+    .setInputFiles({
+      name: "card.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(plugin)),
+    });
+  await button("Install disabled");
+  await button("Enable Studio card");
+  await expect(
+    page.getByRole("button", { name: "Disable Studio card" }),
+  ).toBeVisible();
+  await button("Close");
+  expect((await get(pub + "report")).warnings.join(" ")).toContain(
+    "Studio card",
+  );
+  const upgradePlugin = () =>
+    post(registryPath, {
+      version: 2,
+      change: { action: "install", manifest: { ...plugin, version: 2 } },
+    });
+  expect(
+    (await Promise.all([upgradePlugin(), upgradePlugin()]))
+      .map((x) => x.status())
+      .sort(),
+  ).toEqual([200, 409]);
+  expect((await get(pub + "report")).warnings.join(" ")).not.toContain(
+    "Studio card",
+  );
+  expect(
+    (
+      await post(registryPath, {
+        version: 3,
+        change: { action: "remove", id: plugin.id },
+      })
+    ).status(),
+  ).toBe(200);
+  expect((await get(registryPath)).items).toHaveLength(0);
   const review = await get(pub + "report");
   expect(review.weights[0].html).toBeGreaterThan(0);
   expect(review.weights[0].total).toBe(
@@ -695,6 +764,15 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(200);
   expect(await (await p.get(live)).text()).toBe(html);
   const base = "sites/" + imported.id + "/";
+  expect((await post(base + "extensions", install)).status()).toBe(200);
+  expect(
+    (
+      await post(base + "extensions", {
+        version: 1,
+        change: { action: "enable", id: plugin.id },
+      })
+    ).status(),
+  ).toBe(200);
   await button("Media");
   await page.getByLabel("Image shape").selectOption("Square");
   await fill("Filter images", "Seedling");
@@ -722,6 +800,11 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(page.getByText("Crop leaf.png · 32 × 32")).toBeVisible();
   await button("Pages");
   await page.locator("button.listing").first().click();
+  await button("Insert Studio card preset");
+  await expect(
+    page.frameLocator("iframe").getByText("Open Fridays"),
+  ).toBeVisible();
+  await button("Undo");
   const heading = page.frameLocator("iframe").locator("h1");
   await heading.click();
   await heading.dblclick();

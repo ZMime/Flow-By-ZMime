@@ -93,3 +93,6 @@ Site managers can create expiring API keys with either draft or usage access. Se
 
 ## Manage active sessions
 Select your name in the sidebar and open Active sessions. Flow marks your current browser and lists expiry times and short references for other sessions. End session signs out one other session. Sign out all devices requires your password and invalidates your API keys. Changing your password also invalidates recovery codes. Sign in again to generate a new code. External OAuth grants must be revoked separately.
+
+## Site extensions
+See the [extension example](API.md#declarative-site-extensions) for a designer preset and SEO rules. A manager must enable each installed version. Reopen the designer after changing the extension list.
