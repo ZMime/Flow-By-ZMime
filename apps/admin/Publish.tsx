@@ -18,6 +18,14 @@ type Releases = {
   }[];
 };
 type Report = {
+  weights: {
+    page: string;
+    slug: string;
+    html: number;
+    images: number;
+    total: number;
+    recommendation: string;
+  }[];
   warnings: string[];
   bytes: number;
   count: number;
@@ -102,6 +110,25 @@ export default function Publish({ site }: { site: Site }) {
             {report.count} saved drafts · {report.base} ·{" "}
             {Math.ceil(report.bytes / 1024)} KB total
           </p>
+          <details>
+            <summary>Page sizes</summary>
+            <p>
+              Uncompressed HTML and unique images per page. The target is
+              200,000 bytes. Network and device speed are unmeasured.
+            </p>
+            {report.weights.map((w) => (
+              <div key={w.page} className="listing">
+                <strong>
+                  /{w.slug} · {w.total.toLocaleString()} bytes
+                </strong>
+                <p>
+                  HTML {w.html.toLocaleString()} · Images{" "}
+                  {w.images.toLocaleString()}
+                </p>
+                <small>{w.recommendation}</small>
+              </div>
+            ))}
+          </details>
           {allowed && (
             <>
               <label>

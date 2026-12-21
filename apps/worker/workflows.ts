@@ -6,7 +6,13 @@ import { snapshot } from "./publishing";
 import { digest } from "../../packages/auth";
 import { name, type Site } from "../../packages/core";
 import { draft, element, doc } from "../../packages/engine";
-import { insertPage, readPage, savePage, checkAssets } from "./content";
+import {
+  siteUsage,
+  insertPage,
+  readPage,
+  savePage,
+  checkAssets,
+} from "./content";
 import { query, login, type C } from "./service";
 export type Capability =
   "library" | "author" | "analytics" | "read" | "edit" | "design";
@@ -25,6 +31,86 @@ export function workflows(
   output: Output,
 ) {
   libraryWorkflows(c, server, permit, output);
+  server.registerTool(
+    "get_site_usage",
+    {
+      description:
+        "Read site file sizes and backup date. Requires analytics access.",
+      inputSchema: { site: z.uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ site }) => {
+      await permit(site, "get_site_usage", "analytics");
+      return output(await siteUsage(c, site));
+    },
+  );
+  server.registerTool(
+    "get_site",
+    {
+      description:
+        "Read the granted website name, default language, kind and timezone.",
+      inputSchema: { site: z.uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ site }) => {
+      const { name, locale, kind, timezone } = await permit(
+        site,
+        "get_site",
+        "read",
+      );
+      return output({ site, name, locale, kind, timezone });
+    },
+  );
+  const performanceTools = {
+    inspect_page_weight:
+      "Read one draft's compiled HTML bytes and unique image bytes. Supply a page ID.",
+    get_performance_report:
+      "Estimate static sizes across active drafts. No field measurements.",
+    audit_performance:
+      "Find pages over the 200,000 byte uncompressed HTML and image budget.",
+    suggest_optimizations:
+      "Suggest changes for the largest over-budget draft pages.",
+  };
+  for (const [tool, description] of Object.entries(performanceTools)) {
+    server.registerTool(
+      tool,
+      {
+        description,
+        inputSchema: {
+          site: z.uuid(),
+          page: tool === "inspect_page_weight" ? z.uuid() : z.uuid().optional(),
+        },
+        annotations: { readOnlyHint: true },
+      },
+      async ({ site, page }) => {
+        const s = await permit(site, tool, "read");
+        const { report } = await snapshot(c, s);
+        const entries = report.weights
+          .filter((w) => !page || w.page === page)
+          .sort((a, b) => b.total - a.total);
+        if (!entries.length) throw Error("Active draft unavailable.");
+        const over = entries.filter((w) => w.overBudget);
+        return output({
+          basis: "Uncompressed HTML and unique images per page",
+          budget: 200000,
+          fieldMetrics: null,
+          checked: entries.length,
+          overBudget: over.length,
+          pages:
+            tool === "audit_performance"
+              ? over
+              : tool === "suggest_optimizations"
+                ? over.map(({ page, slug, recommendation, total }) => ({
+                    page,
+                    slug,
+                    recommendation,
+                    excess: total - 200000,
+                  }))
+                : entries,
+        });
+      },
+    );
+  }
   const site = z.uuid(),
     page = z.uuid(),
     days = z.number().int().min(1).max(30).default(7);

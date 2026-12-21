@@ -783,10 +783,10 @@ Never hardcode the following in deployments.
 
 - [ ] list_workspaces
 - [x] list_sites
-- [ ] get_site
+- [x] get_site
 - [ ] create_site
 - [ ] clone_site
-- [ ] get_site_usage
+- [x] get_site_usage
 - [ ] export_site
 
 **Pages**
@@ -856,10 +856,10 @@ Never hardcode the following in deployments.
 
 **Performance**
 
-- [ ] get_performance_report
-- [ ] inspect_page_weight
-- [ ] audit_performance
-- [ ] suggest_optimizations
+- [x] get_performance_report
+- [x] inspect_page_weight
+- [x] audit_performance
+- [x] suggest_optimizations
 
 **Publishing**
 
@@ -945,8 +945,8 @@ Never hardcode the following in deployments.
 ## 23. Forms
 
 - [x] Contact forms.
-- [ ] Lead generation forms.
-- [ ] Newsletter forms.
+- [x] Lead generation forms.
+- [x] Newsletter forms.
 - [x] Custom fields.
 - [x] Required field validation.
 - [ ] Conditional logic.
@@ -966,7 +966,7 @@ Never hardcode the following in deployments.
 
 - [ ] Drag-and-drop uploads.
 - [x] Media folders.
-- [ ] Search.
+- [x] Search.
 - [x] Filters.
 - [x] File metadata.
 - [x] Image alt text.

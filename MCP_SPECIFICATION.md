@@ -13,7 +13,9 @@ The Worker implements a stateless Streamable HTTP resource server at /mcp with t
 
 | Purpose | Tools |
 |---|---|
-| Discover granted sites and browse active drafts | `list_sites`, `list_pages`, `list_posts` |
+| Measure compiled page sizes | `inspect_page_weight`, `get_performance_report`, `audit_performance`, `suggest_optimizations` |
+| Read logical file sizes with analytics permission | `get_site_usage` |
+| Discover granted sites and browse active drafts | `get_site`, `list_sites`, `list_pages`, `list_posts` |
 | Inspect drafts, SEO settings and revision dates | `get_page`, `get_document`, `get_seo_metadata`, `get_page_history` |
 | Review discoverability and links | `audit_page_seo`, `audit_site_seo`, `inspect_internal_links` |
 | Manage shared components and colors | `get_design_library`, `get_component`, `create_component`, `update_component`, `insert_component`, `update_design_tokens` |
@@ -50,3 +52,6 @@ Use the dashboard for final review and publication. Stale drafts and libraries r
 
 ## Translation drafts
 Author clients can set language and translationKey in create_page, create_post or update_seo_metadata. Read the existing version with get_document, supply translated content and a distinct path, then validate_release before human review. In update_seo_metadata use null to clear an override. The client provides translation, and Flow contacts no translation provider.
+
+## Static size reports
+Read tools run the same compilation checks as Publish. Pass site and optionally page. inspect_page_weight requires both. Size estimates include uncompressed HTML and each distinct referenced image once per page. The 200,000 byte target applies to each page. Field metrics are unavailable. get_site_usage requires a separate analytics grant and token scope and returns logical file totals, active draft count and last recorded backup date. No analytics storage binding is needed for this tool.

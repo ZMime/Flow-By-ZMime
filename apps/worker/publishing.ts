@@ -221,16 +221,26 @@ export async function snapshot(
     );
   await checkLinks(c, s.id, blocks, design.data);
   const records = await getRecords(c, s.id, blocks);
+  const weights: {
+    page: string;
+    slug: string;
+    html: number;
+    images: number;
+    total: number;
+    overBudget: boolean;
+    recommendation: string;
+  }[] = [];
   const media = new Set<string>();
   const base = siteURL(c, s.id),
     warnings: string[] = siteIssues(pages),
     files = new Map<string, string>();
   let bytes = 0;
   const add = (name: string, value: string) => {
-    if (bytes + value.length > 7500000)
+    const size = new TextEncoder().encode(value).length;
+    if (bytes + size > 7500000)
       fail(400, "Generated pages exceed the 7.5 MB preview budget.");
     files.set(name, value);
-    bytes += new TextEncoder().encode(value).length;
+    bytes += size;
   };
   for (const p of pages) {
     for (const block of p.document.blocks) {
@@ -278,11 +288,27 @@ export async function snapshot(
       base + "_submit/" + release + "/" + p.id + "/",
       variants,
     );
+    const htmlBytes = new TextEncoder().encode(html).length;
     const pageBytes =
-      new TextEncoder().encode(html).length +
+      htmlBytes +
       assets
         .filter((a) => p.document.blocks.some((b) => b.image === a.id))
         .reduce((sum, a) => sum + a.bytes, 0);
+    const images = pageBytes - htmlBytes;
+    weights.push({
+      page: p.id,
+      slug: p.slug,
+      html: htmlBytes,
+      images,
+      total: pageBytes,
+      overBudget: pageBytes > 200000,
+      recommendation:
+        pageBytes <= 200000
+          ? "Within the static byte budget."
+          : images >= htmlBytes
+            ? "Resize large images or remove unused placements."
+            : "Reduce repeated sections or collection items.",
+    });
     if (pageBytes > 200000)
       warnings.push(p.title + " · Initial HTML and images exceed 200 KB.");
     add("pages/" + (p.slug || "_home") + ".html", html);
@@ -316,6 +342,7 @@ export async function snapshot(
     files,
     routes,
     report: {
+      weights,
       base,
       bytes,
       warnings,

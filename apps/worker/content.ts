@@ -195,7 +195,10 @@ content.get("/pages/:page/versions/:v", async (c) => {
 });
 content.get("/usage", async (c) => {
   const s = await access(c, "manage");
-  const row = await query(
+  return c.json(await siteUsage(c, s.id));
+});
+export async function siteUsage(c: C, id: string) {
+  return query(
     c,
     `SELECT
  (SELECT count(*) FROM pages WHERE site=? AND archived=0) pages,
@@ -203,14 +206,13 @@ content.get("/usage", async (c) => {
  (SELECT coalesce(sum(bytes),0) FROM backups WHERE site=?) backups,
  (SELECT max(created) FROM backups WHERE site=?) latest,
  (SELECT coalesce(sum(bytes),0) FROM releases WHERE site=?) releases`,
-    s.id,
-    s.id,
-    s.id,
-    s.id,
-    s.id,
+    id,
+    id,
+    id,
+    id,
+    id,
   ).first();
-  return c.json(row);
-});
+}
 content.get("/media", async (c) => {
   const s = await access(c);
   return c.json(

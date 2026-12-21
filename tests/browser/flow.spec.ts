@@ -190,6 +190,10 @@ test("installation, recovery and tenant boundaries", async ({
   const live = "/s/" + a + "/";
   const get = async (url: string) => (await p.get(path + url)).json();
   const review = await get(pub + "report");
+  expect(review.weights[0].html).toBeGreaterThan(0);
+  expect(review.weights[0].total).toBe(
+    review.weights[0].html + review.weights[0].images,
+  );
   expect((await p.get(live)).status()).toBe(404);
   expect(
     (
@@ -197,6 +201,8 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(404);
   await button("Publish");
+  await page.getByText("Page sizes", { exact: true }).click();
+  await expect(page.getByText(/Within the static byte budget/)).toHaveCount(2);
   await button("Publish website");
   await expect(page.getByText("View live website")).toBeVisible();
   const first = await get(pub + "releases");
@@ -336,6 +342,7 @@ test("installation, recovery and tenant boundaries", async ({
   for (const name of [
     "get_page",
     "get_seo_metadata",
+    "inspect_page_weight",
     "get_page_history",
     "audit_page_seo",
   ]) {
@@ -350,6 +357,10 @@ test("installation, recovery and tenant boundaries", async ({
   for (const name of [
     "list_posts",
     "inspect_internal_links",
+    "get_site",
+    "get_performance_report",
+    "audit_performance",
+    "suggest_optimizations",
     "audit_site_seo",
   ]) {
     const result = await client.callTool({ name, arguments: { site: a } });
@@ -634,6 +645,8 @@ test("installation, recovery and tenant boundaries", async ({
   expect(await (await p.get(live)).text()).toBe(html);
   const base = "sites/" + imported.id + "/";
   await button("Media");
+  await page.getByLabel("Image shape").selectOption("Square");
+  await fill("Filter images", "Seedling");
   await page.getByLabel("Media folder").selectOption({ label: "Garden" });
   await expect(page.getByAltText("Seedling")).toBeVisible();
   await page.getByLabel("Media folder").selectOption("");
@@ -709,6 +722,13 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(page.frameLocator("iframe").locator("h1")).toHaveCount(1);
   await page.getByLabel("Element type").selectOption("form");
   await button("Add element");
+  await page.getByText("Replace with a preset").click();
+  await button("Newsletter signup");
+  await expect(page.getByLabel("Label", { exact: true })).toHaveCount(1);
+  await button("Lead enquiry");
+  await expect(page.getByLabel("Label", { exact: true })).toHaveCount(4);
+  await button("Undo");
+  await button("Undo");
   await button("Add field");
   await expect(page.getByLabel("Label", { exact: true })).toHaveCount(4);
   await expect(
@@ -1272,6 +1292,12 @@ test("installation, recovery and tenant boundaries", async ({
     expect(report.forms).toBe(1);
     expect(JSON.stringify(report)).not.toContain(form.f1);
   }
+  expect((await call(reader, "get_site_usage", { site: b })).isError).toBe(
+    true,
+  );
+  expect(
+    untrusted(await call(reporter, "get_site_usage", { site: b })),
+  ).toEqual(await get(formSite + "usage"));
   const proposed = {
     site: b,
     slug: "orchard",
