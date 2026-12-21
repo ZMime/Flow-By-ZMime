@@ -117,7 +117,7 @@ content.post("/pages/:page/duplicate", async (c) => {
     kind: source.kind,
     title: input.title,
     slug: input.slug,
-    document: { ...source.document, redirects: [] },
+    document: { ...source.document, translationKey: undefined, redirects: [] },
   });
   await insertPage(c, s.id, copy, c.get("user")!.id, id).run();
   return c.json({ id }, 201);

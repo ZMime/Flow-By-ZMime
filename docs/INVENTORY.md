@@ -1006,18 +1006,18 @@ Never hardcode the following in deployments.
 
 ## 26. Localization
 
-- [ ] Multiple website languages.
-- [ ] Translated pages.
-- [ ] Translated CMS content.
-- [ ] Language-specific slugs.
-- [ ] Language-specific SEO metadata.
-- [ ] Hreflang.
-- [ ] Language switchers.
-- [ ] Default locale.
-- [ ] Locale fallback.
-- [ ] RTL layouts.
-- [ ] Locale-specific sitemaps.
-- [ ] Translation status.
+- [x] Multiple website languages.
+- [x] Translated pages.
+- [ ] Translated CMS content. Posts supported, collection localization pending.
+- [x] Language-specific slugs.
+- [x] Language-specific SEO metadata.
+- [x] Hreflang.
+- [x] Language switchers.
+- [x] Default locale.
+- [ ] Locale fallback. Default language alternate only.
+- [x] RTL layouts.
+- [x] Locale-specific sitemaps.
+- [ ] Translation status. Missing language warnings only.
 
 ## 27. Publishing and version control
 

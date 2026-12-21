@@ -739,6 +739,43 @@ export default function Designer({
             <details open>
               <summary>Page & SEO</summary>
               <label>
+                Page language
+                <input
+                  key={d.document.language ?? ""}
+                  defaultValue={d.document.language}
+                  placeholder={site.locale}
+                  maxLength={5}
+                  onBlur={(e) => {
+                    const code = e.target.value.trim();
+                    edit((v) => {
+                      v.document.language = code || undefined;
+                    });
+                  }}
+                />
+              </label>
+              <small>
+                Use a code like ar or fr-CA. Blank uses {site.locale}.
+              </small>
+              <label>
+                Translation group
+                <input
+                  key={d.document.translationKey ?? ""}
+                  defaultValue={d.document.translationKey}
+                  placeholder="about"
+                  maxLength={64}
+                  onBlur={(e) => {
+                    const key = e.target.value.trim().toLowerCase();
+                    edit((v) => {
+                      v.document.translationKey = key || undefined;
+                    });
+                  }}
+                />
+              </label>
+              <small>
+                Give each version the same group using lowercase letters,
+                numbers or hyphens. Include a {site.locale} version.
+              </small>
+              <label>
                 Title
                 <input
                   key={d.title}

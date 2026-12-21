@@ -66,3 +66,8 @@ Download analytics CSV includes the selected filter, daily counts, current and a
 
 ## Verify an update notice
 The installation owner can open Updates in the sidebar. With a trusted public key configured, choose the original flow.json manifest and matching flow.sig signature, then Verify release notice. The sidebar shows a verified version after a successful check. The optional GitHub check works when the operator enables it. Consult the installation owner’s [update policy](../UPDATE_POLICY.md) before installing. A verified notice alone does not change the CMS or any website.
+
+## Translate a page or blog post
+Open Page & SEO and enter a translation group such as about on the original. Save, duplicate the draft, give the copy a unique path such as fr/about, and assign the same group and a language code such as fr or fr-CA. Translate its title, description and content. Duplicating clears the group to avoid accidental conflicts. Linked components still share content unless overridden or detached.
+
+Every group needs a version in the site language. Review flags missing languages and rejects duplicates within a page or post group. Publishing generates a language switcher, reciprocal hreflang links for indexed variants and x-default for the indexed default. Multilingual releases include sitemap-fr.xml or equivalent for each language with indexable pages. No automatic visitor redirection occurs.

@@ -761,6 +761,60 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(409);
   expect((await publishLinked()).status()).toBe(201);
   expect(await readLinked()).toContain("New &lt;shared&gt; heading");
+  const translated = {
+    kind: "page",
+    slug: "ar",
+    title: "الرئيسية",
+    document: {
+      ...value.document,
+      language: "ar",
+      translationKey: "home",
+      description: "مرحبا",
+      blocks: [{ ...element("h1"), text: "أهلاً" }],
+    },
+  };
+  expect((await g(ref + "pages", translated)).status()).toBe(404);
+  expect((await post(ref + "pages", translated)).status()).toBe(201);
+  expect((await p.get(path + ref + "report")).status()).toBe(409);
+  const pairHome = {
+    ...value,
+    version: (await get(refPath)).version,
+    document: { ...value.document, translationKey: "home" },
+  };
+  const pairSave = () => post(refPath, pairHome);
+  expect(
+    (await Promise.all([pairSave(), pairSave()])).map((x) => x.status()).sort(),
+  ).toEqual([200, 409]);
+  expect((await publishLinked()).status()).toBe(201);
+  const localRoot = "/s/" + linkedCopy.id + "/";
+  const arabic = await (await p.get(localRoot + "ar")).text();
+  expect(arabic).toContain('lang="ar" dir="rtl"');
+  expect(arabic).toContain('hreflang="x-default"');
+  expect(arabic).toContain('name="description" content="مرحبا"');
+  expect(await readLinked()).toContain('hreflang="ar"');
+  expect(await (await p.get(localRoot + "sitemap-ar.xml")).text()).toContain(
+    localRoot + "ar</loc>",
+  );
+  const localeZip = unzipSync(
+    await (
+      await p.get(
+        path +
+          ref +
+          "releases/" +
+          (await get(ref + "releases")).active +
+          "/export",
+      )
+    ).body(),
+  );
+  expect(strFromU8(localeZip["ar/index.html"])).toContain(
+    'href="../index.html"',
+  );
+  expect(localeZip["sitemap-en.xml"]).toBeDefined();
+  expect(
+    (await post(ref + "pages", { ...translated, slug: "arabic" })).status(),
+  ).toBe(201);
+  expect((await p.get(path + ref + "report")).status()).toBe(409);
+  expect(await (await p.get(localRoot + "ar")).text()).toBe(arabic);
   expect((await get(base + "design")).data).toEqual(lib.data);
   const dupe = await (
     await post(base + "pages/" + originalHome.id + "/duplicate", {
@@ -1156,6 +1210,7 @@ test("installation, recovery and tenant boundaries", async ({
     page: created.id,
     version: 1,
     noindex: true,
+    language: "fr-CA",
     description: "New search description",
   };
   expect(
@@ -1171,6 +1226,11 @@ test("installation, recovery and tenant boundaries", async ({
     (await call(author, "update_seo_metadata", { ...seoDraft, dryRun: false }))
       .isError,
   ).toBe(true);
+  expect(
+    untrusted(
+      await call(author, "get_seo_metadata", { site: b, page: created.id }),
+    ).language,
+  ).toBe("fr-CA");
   expect(
     untrusted(await call(author, "validate_release", { site: b })).count,
   ).toBe(3);

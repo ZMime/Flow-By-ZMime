@@ -87,15 +87,34 @@ export function workflows(
           title: name,
           slug: draft.shape.slug.min(1).max(post ? 155 : 160),
           body: z.string().max(20000),
+          language: doc.shape.language,
+          translationKey: doc.shape.translationKey,
           description: doc.shape.description.default(""),
           dryRun: z.boolean().default(true),
         },
         annotations: { destructiveHint: false, idempotentHint: true },
       },
-      async ({ site, request, title, slug, body, description, dryRun }) => {
+      async ({
+        site,
+        request,
+        title,
+        slug,
+        body,
+        description,
+        language,
+        translationKey,
+        dryRun,
+      }) => {
         const { grant } = await permit(site, tool, "author");
         const fingerprint = digest(
-          JSON.stringify([tool, title, slug, body, description]),
+          JSON.stringify([
+            tool,
+            title,
+            slug,
+            body,
+            description,
+            ...(language || translationKey ? [language, translationKey] : []),
+          ]),
         );
         const previous = async () => {
           const prior = await query(
@@ -126,6 +145,8 @@ export function workflows(
           slug: (post ? "blog/" : "") + slug,
           document: {
             schema: 1,
+            language,
+            translationKey,
             description,
             noindex: false,
             blocks: [element("h1", title), article],
@@ -183,29 +204,51 @@ export function workflows(
         page,
         version: z.number().int().positive(),
         title: name.optional(),
+        language: doc.shape.language.nullable(),
+        translationKey: doc.shape.translationKey.nullable(),
         description: doc.shape.description.optional(),
         noindex: z.boolean().optional(),
         dryRun: z.boolean().default(true),
       },
       annotations: { destructiveHint: false },
     },
-    async ({ site, page, version, title, description, noindex, dryRun }) => {
+    async ({
+      site,
+      page,
+      version,
+      title,
+      description,
+      noindex,
+      language,
+      translationKey,
+      dryRun,
+    }) => {
       await permit(site, "update_seo_metadata", "author");
       const current = await readPage(c, site, page);
       if (current.archived || version !== current.version)
         throw Error("Reload the active draft.");
       if (
+        language === undefined &&
+        translationKey === undefined &&
         title === undefined &&
         description === undefined &&
         noindex === undefined
       )
         throw Error("Supply a change.");
       const previous = {
+        language: current.document.language,
+        translationKey: current.document.translationKey,
         title: current.title,
         description: current.document.description,
         noindex: current.document.noindex,
       };
       const next = {
+        language:
+          language === undefined ? previous.language : (language ?? undefined),
+        translationKey:
+          translationKey === undefined
+            ? previous.translationKey
+            : (translationKey ?? undefined),
         title: title ?? previous.title,
         description: description ?? previous.description,
         noindex: noindex ?? previous.noindex,
@@ -218,6 +261,8 @@ export function workflows(
           title: next.title,
           document: {
             ...current.document,
+            language: next.language,
+            translationKey: next.translationKey,
             description: next.description,
             noindex: next.noindex,
           },

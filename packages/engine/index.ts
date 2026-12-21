@@ -155,6 +155,14 @@ export type Block = z.infer<typeof block>;
 export const doc = z
   .strictObject({
     schema: z.literal(1),
+    language: z
+      .string()
+      .regex(/^[a-z]{2}(-[A-Z]{2})?$/)
+      .optional(),
+    translationKey: z
+      .string()
+      .regex(/^[a-z0-9-]{1,64}$/)
+      .optional(),
     description: z.string().max(320),
     redirects: z
       .array(

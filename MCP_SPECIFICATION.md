@@ -47,3 +47,6 @@ Grant site library access only to an identity authorized to change multiple draf
 4. Use update_design_tokens to create or replace one color. Provide a token UUID, name, color and libraryVersion. Preview and confirm as for component changes.
 
 Use the dashboard for final review and publication. Stale drafts and libraries require a new review.
+
+## Translation drafts
+Author clients can set language and translationKey in create_page, create_post or update_seo_metadata. Read the existing version with get_document, supply translated content and a distinct path, then validate_release before human review. In update_seo_metadata use null to clear an override. The client provides translation, and Flow contacts no translation provider.

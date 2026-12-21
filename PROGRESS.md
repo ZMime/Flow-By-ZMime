@@ -93,3 +93,6 @@ The owner dashboard verifies an uploaded manifest and detached signature offline
 
 ## Verification after the notice changes
 Local TypeScript, 24 unit tests, three installer tests, four Playwright scenarios, three static starter checks, the production dependency audit, build, Worker dry run and signed upgrade and rollback smoke test passed. The scheduled check tests cover disabled modes, timing, setup and failure retention using simulated GitHub responses. All three Lighthouse mobile scores reached 100. Blank and Studio failed the [zero blocking time assertion](PERFORMANCE_BUDGETS.md). No Cloudflare deployment or official release was attempted.
+
+## Localization
+Implemented per-draft language and translation groups, alternate links, static navigation, RTL rendering, localized sitemaps and author MCP metadata. Local checks covered hostile access, concurrent edits, fallback and duplicate validation, English and Arabic output, ZIP navigation and French Canadian metadata. An initial setup 503 did not recur on fresh local bindings. All four browser scenarios passed. Collection translation, comprehensive script direction support and translator review queues remain open.

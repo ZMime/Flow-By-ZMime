@@ -97,7 +97,10 @@ export async function publicRoute(c: C) {
   }
   const dir = prefix(id, value.id);
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
-  const xml = path === "sitemap.xml" || path === "feed.xml",
+  const xml =
+      /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(path) ||
+      path === "sitemap.xml" ||
+      path === "feed.xml",
     txt = path === "robots.txt";
   if (!png && !xml && !txt && !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(path))
     return c.notFound();
@@ -156,6 +159,31 @@ export async function snapshot(
   if (pageRows.length > 25)
     fail(400, "Publish up to 25 pages per site in this preview.");
   const pages = pageRows.map(decode);
+  const language = (p: Page) => p.document.language ?? s.locale;
+  const languages = new Set(pages.map(language));
+  const group = (p: Page) =>
+    p.document.translationKey
+      ? pages.filter(
+          (x) =>
+            x.kind === p.kind &&
+            x.document.translationKey === p.document.translationKey,
+        )
+      : [];
+  for (const p of pages) {
+    const variants = group(p);
+    if (!variants.length) continue;
+    const codes = new Set(variants.map(language));
+    if (codes.size !== variants.length)
+      fail(
+        409,
+        "Duplicate language in translation group " + p.document.translationKey,
+      );
+    if (!codes.has(s.locale))
+      fail(
+        409,
+        "Add a " + s.locale + " fallback to group " + p.document.translationKey,
+      );
+  }
   let routes: Redirect[];
   try {
     routes = redirects(pages);
@@ -223,6 +251,16 @@ export async function snapshot(
         (issue) => p.title + " · " + issue,
       ),
     );
+    const variants = group(p);
+    if (variants.length && language(p) === s.locale) {
+      const missing = [...languages].filter(
+        (code) => !variants.some((x) => language(x) === code),
+      );
+      if (missing.length)
+        warnings.push(
+          p.title + " · Missing translations · " + missing.join(", "),
+        );
+    }
     const html = render(
       { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
       s.locale,
@@ -232,6 +270,7 @@ export async function snapshot(
       undefined,
       { library: design.data, records },
       base + "_submit/" + release + "/" + p.id + "/",
+      variants,
     );
     const pageBytes =
       new TextEncoder().encode(html).length +
@@ -246,15 +285,21 @@ export async function snapshot(
   if (media.size > 12)
     fail(400, "Use up to 12 distinct images per release in this preview.");
   for (const id of media) bytes += assets.find((a) => a.id === id)!.bytes;
-  add(
-    "sitemap.xml",
+  const sitemap = (entries: Page[]) =>
     '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-      pages
-        .filter((p) => !p.document.noindex)
-        .map((p) => "<url><loc>" + escape(base + p.slug) + "</loc></url>")
-        .join("") +
-      "</urlset>",
-  );
+    entries
+      .filter((p) => !p.document.noindex)
+      .map((p) => "<url><loc>" + escape(base + p.slug) + "</loc></url>")
+      .join("") +
+    "</urlset>";
+  add("sitemap.xml", sitemap(pages));
+  if (languages.size > 1)
+    for (const code of languages) {
+      const entries = pages.filter(
+        (p) => language(p) === code && !p.document.noindex,
+      );
+      if (entries.length) add("sitemap-" + code + ".xml", sitemap(entries));
+    }
   add(
     "robots.txt",
     "User-agent: *\nAllow: /\nSitemap: " + base + "sitemap.xml\n",

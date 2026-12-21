@@ -87,7 +87,10 @@ export async function exportRelease(c: C) {
 
       // Keep canonical and social references pointing at the public website.
       const relative = html.replace(/<(a|img|link)\b[^>]*>/g, (tag) => {
-        if (tag.startsWith("<link") && !tag.includes('rel="alternate"'))
+        if (
+          tag.startsWith("<link") &&
+          !tag.includes('type="application/rss+xml"')
+        )
           return tag;
         return tag.replace(
           /(href|src)="([^"]*)"/g,
@@ -116,7 +119,10 @@ export async function exportRelease(c: C) {
         ),
       );
     } else if (key.startsWith("_media/")) archive[key + ".png"] = bytes;
-    else if (["robots.txt", "sitemap.xml", "feed.xml"].includes(key))
+    else if (
+      /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(key) ||
+      ["robots.txt", "sitemap.xml", "feed.xml"].includes(key)
+    )
       archive[key] = bytes;
   }
   if (manifest.routes.length)

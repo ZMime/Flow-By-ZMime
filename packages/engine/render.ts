@@ -28,8 +28,50 @@ export function render(
   selected?: string,
   context: Context = { library: initial.data, records: {} },
   submitBase?: string,
+  translations: Draft[] = [],
 ) {
   const page = draft.parse(input);
+  const lang = page.document.language ?? locale;
+  const rtl = /^(ar|fa|he|ur|ps|dv|yi|ku|sd|ug)(-|$)/.test(lang);
+  const siblings = translations.map((p) => ({
+    lang: p.document.language ?? locale,
+    url: escape(base + p.slug),
+    indexed: !p.document.noindex,
+  }));
+  const alternate = (code: string, url: string) =>
+    '<link rel="alternate" hreflang="' + escape(code) + '" href="' + url + '">';
+  const links =
+    siblings.length < 2 || page.document.noindex
+      ? ""
+      : siblings
+          .filter((x) => x.indexed)
+          .map(
+            (x) =>
+              alternate(x.lang, x.url) +
+              (x.lang === locale ? alternate("x-default", x.url) : ""),
+          )
+          .join("");
+  const switcher =
+    siblings.length < 2
+      ? ""
+      : '<nav aria-label="Languages" dir="ltr" style="display:flex;flex-wrap:wrap;gap:1em;margin-block-end:1em">' +
+        siblings
+          .map(
+            (x) =>
+              '<a lang="' +
+              escape(x.lang) +
+              '" hreflang="' +
+              escape(x.lang) +
+              '" href="' +
+              x.url +
+              '"' +
+              (x.lang === lang ? ' aria-current="page"' : "") +
+              ">" +
+              escape(x.lang) +
+              "</a>",
+          )
+          .join("") +
+        "</nav>";
   page.document = resolveDocument(page.document, context.library).document;
   const { blocks, noindex, description } = page.document;
   let css =
@@ -255,8 +297,9 @@ export function render(
       : "";
   return (
     '<!doctype html><html lang="' +
-    escape(locale) +
-    '" dir="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>' +
+    escape(lang) +
+    (rtl ? '" dir="rtl">' : '" dir="auto">') +
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>' +
     escape(page.title) +
     '</title><meta name="description" content="' +
     escape(description) +
@@ -275,10 +318,12 @@ export function render(
     '"><meta name="twitter:card" content="summary"><link rel="alternate" type="application/rss+xml" href="' +
     escape(base + "feed.xml") +
     '">' +
+    links +
     metadata +
     "<style>" +
     css +
     "</style></head><body><main>" +
+    switcher +
     (page.kind === "post"
       ? "<article>" + details + children(null) + tags + "</article>"
       : children(null)) +

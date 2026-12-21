@@ -279,6 +279,8 @@ export async function mcp(c: C) {
           return output({
             title: p.title,
             slug: p.slug,
+            language: p.document.language,
+            translationKey: p.document.translationKey,
             description: p.document.description,
             noindex: p.document.noindex,
             article: p.document.article,
