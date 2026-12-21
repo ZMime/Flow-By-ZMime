@@ -134,3 +134,6 @@ Added hostname validation, optional permanent same-site alias redirects, a manag
 
 ## Authenticator app
 Migration 0017 adds optional encrypted TOTP enrollment. Local strict checks, 34 unit tests, three installer cases, build, Worker dry run and all four browser scenarios passed. Checked default no-key settings, enrollment, password-only rejection, duplicate codes, simultaneous use of a fresh code, security action checks and single-use recovery. Local tests used generated keys. Independent security review and hosted sign-in remain open.
+
+## Conditional form fields
+Unit and local browser tests passed, including script-free visibility and discarding a callback number when the request is withdrawn.

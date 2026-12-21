@@ -100,11 +100,23 @@ export const contact = z.strictObject({
       z.strictObject({
         label: z.string().max(80),
         type: z.enum(fieldTypes),
+        whenChecked: z.number().int().min(0).max(6).optional(),
         required: z.boolean(),
       }),
     )
     .min(1)
-    .max(8),
+    .max(8)
+    .refine(
+      (fields) =>
+        fields.every(
+          (f, i) =>
+            f.whenChecked === undefined ||
+            (f.whenChecked < i &&
+              fields[f.whenChecked].type === "checkbox" &&
+              fields[f.whenChecked].whenChecked === undefined),
+        ),
+      "Choose an earlier unconditional checkbox.",
+    ),
 });
 export type Contact = z.infer<typeof contact>;
 export function formReady(form: Contact) {

@@ -11,7 +11,13 @@ export function FormBuilder({
     change({
       ...form,
       fields: fields.map((field, i) =>
-        index === i ? { ...field, ...data } : field,
+        index === i
+          ? { ...field, ...data }
+          : field.whenChecked === index &&
+              ((data.type && data.type !== "checkbox") ||
+                data.whenChecked !== undefined)
+            ? { ...field, whenChecked: undefined }
+            : field,
       ),
     });
   return (
@@ -95,10 +101,52 @@ export function FormBuilder({
             />{" "}
             Required
           </label>
+          {fields
+            .slice(0, i)
+            .some(
+              (f) => f.type === "checkbox" && f.whenChecked === undefined,
+            ) && (
+            <label>
+              Show field
+              <select
+                value={field.whenChecked ?? ""}
+                onChange={(e) =>
+                  patch(i, {
+                    whenChecked:
+                      e.target.value === ""
+                        ? undefined
+                        : Number(e.target.value),
+                  })
+                }
+              >
+                <option value="">Always</option>
+                {fields.slice(0, i).map((f, k) =>
+                  f.type === "checkbox" && f.whenChecked === undefined ? (
+                    <option key={k} value={k}>
+                      When {f.label || "field " + (k + 1)} is checked
+                    </option>
+                  ) : null,
+                )}
+              </select>
+            </label>
+          )}
           <button
             disabled={fields.length === 1}
             onClick={() =>
-              change({ ...form, fields: fields.filter((_, j) => j !== i) })
+              change({
+                ...form,
+                fields: fields
+                  .filter((_, j) => j !== i)
+                  .map((f) => ({
+                    ...f,
+                    whenChecked:
+                      f.whenChecked === undefined || f.whenChecked === i
+                        ? undefined
+                        : f.whenChecked > i
+                          ? f.whenChecked - 1
+                          : f.whenChecked,
+                  })),
+              })
             }
           >
             Remove field

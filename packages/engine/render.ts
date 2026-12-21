@@ -130,14 +130,40 @@ export function render(
     if (tag === "form" && b.form) {
       const f = b.form;
       const fields = f.fields
-        .map(({ label, type, required }, i) => {
-          const attr = ' name="f' + i + '"' + (required ? " required" : "");
+        .map(({ label, type, required, whenChecked }, i) => {
+          const conditional = whenChecked !== undefined;
+          if (conditional)
+            css +=
+              "#b" +
+              b.id +
+              ':not(:has(input[name="f' +
+              whenChecked +
+              '"]:checked)) .conditional-' +
+              i +
+              "{display:none}";
+          const attr =
+            ' name="f' +
+            i +
+            '"' +
+            (required
+              ? conditional
+                ? ' aria-required="true"'
+                : " required"
+              : "");
           const control =
             type === "textarea"
               ? '<textarea rows="4" maxlength="2000"' + attr + "></textarea>"
-              : '<input type="' + type + '" maxlength="254"' + attr + ">";
+              : '<input type="' +
+                (conditional && type === "email"
+                  ? 'text" inputmode="email'
+                  : type) +
+                '" maxlength="254"' +
+                attr +
+                ">";
           return (
-            "<label>" +
+            (conditional
+              ? '<label class="conditional-' + i + '">'
+              : "<label>") +
             escape(label) +
             (required ? " *" : "") +
             control +
@@ -329,6 +355,7 @@ export function render(
           article.tags.map((t) => "#" + escape(t)).join(" ") +
           "</footer>"
         : "";
+  const content = children(null);
   return (
     '<!doctype html><html lang="' +
     escape(lang) +
@@ -366,14 +393,8 @@ export function render(
     "</style></head><body><main>" +
     switcher +
     (page.kind === "post"
-      ? "<article>" +
-        details +
-        cover +
-        contents +
-        children(null) +
-        tags +
-        "</article>"
-      : children(null)) +
+      ? "<article>" + details + cover + contents + content + tags + "</article>"
+      : content) +
     "</main></body></html>"
   );
 }

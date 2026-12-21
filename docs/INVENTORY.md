@@ -949,7 +949,7 @@ Never hardcode the following in deployments.
 - [x] Newsletter forms.
 - [x] Custom fields.
 - [x] Required field validation.
-- [ ] Conditional logic.
+- [x] Conditional logic.
 - [x] Success messages.
 - [x] Redirects after submission.
 - [x] Form submission storage.

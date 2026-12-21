@@ -26,6 +26,13 @@ export function validateForm(f: Contact, data: URLSearchParams) {
     return null;
   const answers: string[] = [];
   for (const [i, field] of f.fields.entries()) {
+    if (
+      field.whenChecked !== undefined &&
+      answers[field.whenChecked] !== "on"
+    ) {
+      answers.push("");
+      continue;
+    }
     const value = (data.get("f" + i) ?? "").trim();
     if (
       (field.required && !value) ||

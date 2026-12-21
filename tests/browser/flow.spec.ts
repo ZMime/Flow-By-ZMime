@@ -916,6 +916,18 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Newsletter signup");
   await expect(page.getByLabel("Label", { exact: true })).toHaveCount(1);
   await button("Lead enquiry");
+  await page
+    .getByRole("combobox", { name: "Type", exact: true })
+    .nth(2)
+    .selectOption("checkbox");
+  await page
+    .getByRole("combobox", { name: "Show field", exact: true })
+    .selectOption("2");
+  await expect(
+    page.frameLocator("iframe").getByLabel("Project brief *"),
+  ).toBeHidden();
+  await button("Undo");
+  await button("Undo");
   await expect(page.getByLabel("Label", { exact: true })).toHaveCount(4);
   await button("Undo");
   await button("Undo");
@@ -1243,6 +1255,10 @@ test("installation, recovery and tenant boundaries", async ({
     formPage = formSite + "pages/" + (await get(formSite + "pages"))[0].id;
   const original = await get(formPage);
   const contact = element("form");
+  contact.form!.fields.push(
+    { type: "checkbox", label: "Call me", required: false },
+    { type: "tel", label: "Callback number", required: true, whenChecked: 3 },
+  );
   const writeContact = () =>
     post(formPage, {
       kind: original.kind,
@@ -1300,7 +1316,12 @@ test("installation, recovery and tenant boundaries", async ({
   await visitor.getByLabel("Name *").fill(form.f0);
   await visitor.getByLabel("Email *").fill(form.f1);
   await visitor.getByLabel("Message *").fill(form.f2);
-  await visitor.getByRole("checkbox").check();
+  await expect(visitor.getByLabel("Callback number *")).toBeHidden();
+  await visitor.getByLabel("Call me").check();
+  await visitor.getByLabel("Callback number *").fill("5551234");
+  await visitor.getByLabel("Call me").uncheck();
+  await expect(visitor.getByLabel("Callback number *")).toBeHidden();
+  await visitor.getByRole("checkbox", { name: /I agree/ }).check();
   await visitor.getByRole("button", { name: "Send message" }).click();
   await expect(visitor.getByText("Thank you.", { exact: false })).toBeVisible();
   await visitor.getByText("Return to page").click();
@@ -1366,6 +1387,7 @@ test("installation, recovery and tenant boundaries", async ({
   ).toEqual([200, 409]);
   const messages = (await get(inbox)).items;
   expect(messages).toHaveLength(1);
+  expect(messages[0].fields[4][1]).toBe("");
   expect(messages[0].fields[1]).toEqual(["Email", form.f1]);
   expect(await (await p.get(path + inbox + "?format=csv")).text()).toContain(
     "'=1+2",

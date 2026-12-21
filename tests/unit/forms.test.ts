@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { csvCell } from "../../apps/worker/csv";
 import { validateForm } from "../../apps/worker/forms";
-import { element, formReady, starter } from "../../packages/engine";
+import { contact, element, formReady, starter } from "../../packages/engine";
 import { render } from "../../packages/engine/render";
 
 it("rejects incomplete or duplicate fields before activation", () => {
@@ -62,4 +62,20 @@ it("escapes configured forms and neutralizes spreadsheet formulas", () => {
   expect(html).toContain('type="submit" disabled');
   expect(csvCell('  =cmd("x")')).toBe('"\'  =cmd(""x"")"');
   expect(csvCell("Lin, Kim")).toBe('"Lin, Kim"');
+});
+
+it("checks conditional values on the server and ignores inactive answers", () => {
+  const f = element("form").form!;
+  f.fields = [
+    { type: "checkbox", label: "Opt in", required: false },
+    { label: "Email", type: "email", required: true, whenChecked: 0 },
+  ];
+  const data = new URLSearchParams({ consent: "on", f1: "hidden" });
+  expect(validateForm(f, data)).toEqual(["", ""]);
+  data.set("f0", "on");
+  expect(validateForm(f, data)).toBeNull();
+  data.set("f1", "ok@example.org");
+  expect(validateForm(f, data)).toEqual(["on", "ok@example.org"]);
+  f.fields[0].whenChecked = 1;
+  expect(contact.safeParse(f).success).toBe(false);
 });

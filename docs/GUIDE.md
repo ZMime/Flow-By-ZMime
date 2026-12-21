@@ -105,3 +105,6 @@ In Post details, choose a featured image and check its description. Enable the c
 
 ## Authenticator app
 With FLOW_MFA_KEY configured, open Account and choose Set up authenticator. Enter your current password. Add a time-based account to your authenticator app using the secret displayed. Store the replacement recovery code separately offline before confirming with a six-digit code. Sign in again with a fresh code. To disconnect use Disable authenticator with a password and fresh code. If you lose access, recovery resets the password and removes the authenticator.
+
+## Conditional form fields
+Choose an earlier unconditional checkbox under Show field. Required conditional answers are checked on submission. Hidden values can travel in the POST but are discarded before storage.
