@@ -1,0 +1,5 @@
+CREATE TABLE submission_policies (
+ site TEXT PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
+ days INTEGER NOT NULL CHECK(days IN (0,7,30,90,365)),
+ version INTEGER NOT NULL
+);

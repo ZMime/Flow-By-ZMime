@@ -79,3 +79,6 @@ Snapshot counts cover active sites. The latest snapshot date and recorded byte t
 
 ## Organize media
 Drop up to 12 PNG, JPEG or WebP images into Media. Files are resized and encoded as PNG locally. Uploads run one at a time and earlier successes remain if a later file fails. Use Image details to save a folder and suggested alt text for new placements. Reference counts show direct uses in active drafts and component definitions. Choose Crop image to adjust focus, aspect ratio and zoom, then save a separate copy. Identical files are deduplicated.
+
+## Form presets, redirects and retention
+The form builder offers newsletter signup and lead enquiry presets. These collect requests in Submissions. They do not send email or subscribe people to a mailing service. Enter an active path such as /thanks to redirect after success. In Submissions, open the current retention setting. A manager can confirm permanent removal after 7, 30, 90 or 365 days, including existing messages. Defaults to manual deletion. The scheduled Worker removes up to 250 expired messages per tick across all sites. Exported data is outside this policy.

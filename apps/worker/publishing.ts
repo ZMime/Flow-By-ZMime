@@ -207,6 +207,12 @@ export async function snapshot(
   }
   const blocks = pages.flatMap((p) => p.document.blocks);
   const forms = blocks.filter((b) => b.form);
+  for (const b of forms)
+    if (
+      b.form?.redirect !== undefined &&
+      !pages.some((p) => p.slug === b.form?.redirect)
+    )
+      fail(400, "Choose an active page for the form redirect.");
   if (forms.length > 10) fail(400, "Use at most ten forms per site.");
   if (forms.some((b) => !formReady(b.form!)))
     fail(

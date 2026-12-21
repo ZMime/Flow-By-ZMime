@@ -93,6 +93,7 @@ export const contact = z.strictObject({
   title: z.string().max(80),
   submit: z.string().max(48),
   success: z.string().max(400),
+  redirect: path.optional(),
   consent: z.string().max(320),
   fields: z
     .array(

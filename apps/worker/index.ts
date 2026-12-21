@@ -1,6 +1,7 @@
 export { SiteInsights } from "./insights";
 import { analytics } from "./analytics";
 import { notices, dailyCheck } from "./notices";
+import { expireSubmissions } from "./retention";
 import { submissions } from "./forms";
 import { designs } from "./design";
 import { backups, importSite } from "./backups";
@@ -514,6 +515,7 @@ export default {
   scheduled: async (event: ScheduledController, env: Bindings) => {
     await Promise.all([
       runScheduled(env),
+      env.DB.prepare(expireSubmissions).bind(Date.now()).run(),
       dailyCheck(env, event.scheduledTime),
     ]);
   },

@@ -105,9 +105,43 @@ export async function receive(
     JSON.stringify(values),
   ).run();
   measure(c, site, row.slug);
+  if (f.redirect !== undefined)
+    return c.redirect(new URL("../../../" + f.redirect, c.req.url).href, 303);
   return reply(f.success, 200);
 }
 export const submissions = new Hono<App>();
+submissions.post("/submissions/policy", async (c) => {
+  const s = await access(c, "manage");
+  const { days, version } = z
+    .strictObject({
+      days: z.union([
+        z.literal(0),
+        z.literal(7),
+        z.literal(30),
+        z.literal(90),
+        z.literal(365),
+      ]),
+      version: z.number().int().nonnegative(),
+      confirm: z.literal(true),
+    })
+    .parse(await c.req.json());
+  const result = await query(
+    c,
+    `INSERT INTO submission_policies(site,days,version)
+ SELECT ?,?,1 WHERE ?=0 OR EXISTS(SELECT 1 FROM submission_policies WHERE site=? AND version=?)
+ ON CONFLICT(site) DO UPDATE SET days=excluded.days,version=version+1 WHERE version=?
+ RETURNING days,version`,
+    s.id,
+    days,
+    version,
+    s.id,
+    version,
+    version,
+  ).first();
+  if (!result) fail(409, "Policy changed. Refresh the inbox.");
+  await audit(c, "retention.days." + days, s.workspace, s.id).run();
+  return c.json(result);
+});
 submissions.get("/submissions", async (c) => {
   const s = await access(c, "manage");
   const before = z.uuid().optional().parse(c.req.query("before"));
@@ -177,7 +211,12 @@ submissions.get("/submissions", async (c) => {
       },
     );
   }
-  return c.json({ items, more: rows.length > 50 });
+  const policy = (await query(
+    c,
+    "SELECT days,version FROM submission_policies WHERE site=?",
+    s.id,
+  ).first()) ?? { days: 0, version: 0 };
+  return c.json({ items, policy, more: rows.length > 50 });
 });
 submissions.post("/submissions/:entry/delete", async (c) => {
   const s = await access(c, "manage"),

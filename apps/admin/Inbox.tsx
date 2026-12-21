@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Inbox as Icon } from "lucide-react";
 import { api, Modal, useTask } from "./ui";
 type Results = {
+  policy: { days: number; version: number };
   more: boolean;
   items: {
     id: string;
@@ -52,10 +53,47 @@ export function Inbox({ site }: { site: string }) {
               </a>
             )}
           </div>
-          <p>
-            Submissions stay here until deleted. Content backups exclude
-            messages.
-          </p>
+          <details key={page.policy.version}>
+            <summary>
+              {page.policy.days
+                ? "Delete after " + page.policy.days + " days"
+                : "Keep until manually deleted"}
+            </summary>
+            <p>
+              Applies to existing and new messages. Automatic deletion is
+              permanent. Content backups exclude messages.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const days = Number(new FormData(e.currentTarget).get("days"));
+                void run(async () => {
+                  await api(path + "/policy", {
+                    days,
+                    version: page.policy.version,
+                    confirm: true,
+                  });
+                  await show();
+                });
+              }}
+            >
+              <label>
+                Message retention
+                <select name="days" defaultValue={page.policy.days}>
+                  {[0, 7, 30, 90, 365].map((n) => (
+                    <option key={n} value={n}>
+                      {n ? n + " days" : "Keep indefinitely"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <input type="checkbox" required /> Apply to existing messages
+                too
+              </label>
+              <button disabled={busy}>Save retention policy</button>
+            </form>
+          </details>
           {error}
           {!page.items.length && <p>No messages on this page.</p>}
           {page.items.map((row) => (

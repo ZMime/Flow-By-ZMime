@@ -16,6 +16,45 @@ export function FormBuilder({
     });
   return (
     <div className="stack">
+      <details>
+        <summary>Replace with a preset</summary>
+        <small>
+          This replaces all form settings. Undo restores the previous form.
+        </small>
+        <button
+          type="button"
+          onClick={() =>
+            change({
+              title: "Newsletter signup",
+              submit: "Request signup",
+              success: "Thank you. We received your signup request.",
+              consent: "I agree to receive newsletters by email.",
+              fields: [{ label: "Email", type: "email", required: true }],
+            })
+          }
+        >
+          Newsletter signup
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            change({
+              title: "Request a quote",
+              submit: "Request quote",
+              success: "Thank you. Your request has been received.",
+              consent: "I agree to be contacted about this request.",
+              fields: [
+                { label: "Name", type: "text", required: true },
+                { label: "Work email", type: "email", required: true },
+                { label: "Company", type: "text", required: false },
+                { label: "Project brief", type: "textarea", required: true },
+              ],
+            })
+          }
+        >
+          Lead enquiry
+        </button>
+      </details>
       <label>
         Form title
         <input
@@ -108,6 +147,25 @@ export function FormBuilder({
           onChange={(e) => change({ ...form, success: e.target.value })}
         />
       </label>
+      <label>
+        After submission
+        <input
+          key={form.redirect ?? ""}
+          placeholder="Optional page path, e.g. thanks"
+          maxLength={160}
+          defaultValue={form.redirect === undefined ? "" : "/" + form.redirect}
+          onBlur={(e) => {
+            const target = e.target.value.trim();
+            change({
+              ...form,
+              redirect: target ? target.replace(/^\//, "") : undefined,
+            });
+          }}
+        />
+      </label>
+      <small>
+        Enter / for the homepage or leave blank for the success message.
+      </small>
       {!formReady(form) && (
         <p role="alert">
           Fill in all settings and give each field a unique label before

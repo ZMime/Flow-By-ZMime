@@ -102,3 +102,6 @@ Added on-demand Worker, D1 and R2 read checks, aggregate backup coverage, logica
 
 ## Organize media
 Migration 0012 adds site-scoped media details. Local strict checks, unit and installer tests, build, dry run and four browser scenarios passed. Verified concurrent saves, guest and cross-site denial, backup restoration, folder filtering and square crop output. Responsive formats and vector uploads remain open.
+
+## Form presets, redirects and retention
+Migration 0013 adds explicit manager-controlled retention. Local strict checks, 26 unit tests, three installer tests, build, Worker dry run and four Playwright scenarios passed. Tested successful 303 redirects, disallowed paths, expiry boundaries, isolation, guest denial, simultaneous saves and resetting retention. External provider delivery remains open.

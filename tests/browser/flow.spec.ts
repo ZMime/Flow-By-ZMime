@@ -608,13 +608,11 @@ test("installation, recovery and tenant boundaries", async ({
     ctx.fillRect(0, 0, 64, 32);
     return el.toDataURL().split(",")[1];
   });
-  await page
-    .getByLabel("Drop images here or choose files")
-    .setInputFiles({
-      name: "leaf.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(photo, "base64"),
-    });
+  await page.getByLabel("Drop images here or choose files").setInputFiles({
+    name: "leaf.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(photo, "base64"),
+  });
   const leaf = page.locator("figure").filter({ hasText: "leaf.png" });
   await leaf.getByText("Image details").click();
   await button("Crop image");
@@ -809,6 +807,8 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(409);
   expect((await publishLinked()).status()).toBe(201);
   expect(await readLinked()).toContain("New &lt;shared&gt; heading");
+  const redirectForm = element("form");
+  redirectForm.form!.redirect = "";
   const translated = {
     kind: "page",
     slug: "ar",
@@ -818,7 +818,7 @@ test("installation, recovery and tenant boundaries", async ({
       language: "ar",
       translationKey: "home",
       description: "مرحبا",
-      blocks: [{ ...element("h1"), text: "أهلاً" }],
+      blocks: [{ ...element("h1"), text: "أهلاً" }, redirectForm],
     },
   };
   expect((await g(ref + "pages", translated)).status()).toBe(404);
@@ -836,6 +836,13 @@ test("installation, recovery and tenant boundaries", async ({
   expect((await publishLinked()).status()).toBe(201);
   const localRoot = "/s/" + linkedCopy.id + "/";
   const arabic = await (await p.get(localRoot + "ar")).text();
+  const redirectAction = arabic.match(/action="([^"]+)"/)![1];
+  const redirected = await p.post(redirectAction, {
+    form: { f0: "Alex", f1: "alex@example.org", f2: "Hello", consent: "on" },
+    maxRedirects: 0,
+  });
+  expect(redirected.status()).toBe(303);
+  expect(redirected.headers().location).toBe(baseURL + localRoot);
   expect(arabic).toContain('lang="ar" dir="rtl"');
   expect(arabic).toContain('hreflang="x-default"');
   expect(arabic).toContain('name="description" content="مرحبا"');
@@ -1090,6 +1097,19 @@ test("installation, recovery and tenant boundaries", async ({
     404,
   );
   expect((await get(pub + "submissions")).items).toHaveLength(0);
+  const policyPath = inbox + "/policy",
+    policy = { version: 0, days: 30, confirm: true };
+  expect((await get(inbox)).policy.days).toBe(0);
+  expect((await g(pub + "submissions/policy", policy)).status()).toBe(404);
+  expect((await post(policyPath, { ...policy, confirm: false })).status()).toBe(
+    400,
+  );
+  const setPolicy = () => post(policyPath, policy);
+  expect(
+    (await Promise.all([setPolicy(), setPolicy()]))
+      .map((r) => r.status())
+      .sort(),
+  ).toEqual([200, 409]);
   const messages = (await get(inbox)).items;
   expect(messages).toHaveLength(1);
   expect(messages[0].fields[1]).toEqual(["Email", form.f1]);
@@ -1142,6 +1162,11 @@ test("installation, recovery and tenant boundaries", async ({
   await p.get(addr, { headers: h });
   expect((await get(stats)).views).toBe(4);
   await button("Submissions");
+  await page.getByText("Delete after 30 days").click();
+  await page.getByLabel("Message retention").selectOption("0");
+  await page.getByLabel("Apply to existing messages too").check();
+  await button("Save retention policy");
+  await expect(page.getByText("Keep until manually deleted")).toBeVisible();
   await page.locator("summary").filter({ hasText: "Contact us" }).click();
   await expect(page.getByText(form.f1, { exact: true })).toBeVisible();
   await page.screenshot({ path: "output/playwright/inbox.png" });

@@ -951,7 +951,7 @@ Never hardcode the following in deployments.
 - [x] Required field validation.
 - [ ] Conditional logic.
 - [x] Success messages.
-- [ ] Redirects after submission.
+- [x] Redirects after submission.
 - [x] Form submission storage.
 - [x] CSV export.
 - [ ] Webhooks.
@@ -960,7 +960,7 @@ Never hardcode the following in deployments.
 - [x] Rate limiting.
 - [ ] Spam protection.
 - [x] Consent checkboxes.
-- [ ] Data retention policies.
+- [x] Data retention policies.
 
 ## 24. Media management
 
