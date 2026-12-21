@@ -37,7 +37,7 @@
     "@tiptap/starter-kit": "3",
     "drizzle-orm": "^0.45.0",
     "fflate": "0.8.4",
-    "hono": "^4.10.0",
+    "hono": "^5.0.3",
     "immer": "^11.2.15",
     "jose": "6",
     "lucide-react": "1.94.0",
