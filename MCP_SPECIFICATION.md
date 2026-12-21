@@ -69,3 +69,8 @@ Use flow:read and flow:editorial together with a separate editorial connection. 
 - suggest_redirects reads unused former paths. create_redirect adds a 301 or 302 from a relative path. Publishing rechecks route conflicts across drafts. validate_structured_data checks the compiled BlogPosting fields locally.
 - list_assets and find_unused_assets return metadata in pages of 30 by offset. Usage counts cover active drafts and components only. Keep assets referenced in releases and history. upload_asset accepts validated PNGs as base64 within the 64,000-byte JSON request limit. update_asset_metadata sets folder and default alt text with version zero for the first edit.
 - Listing assets, finding unused images, suggesting redirects and validating structured data require only read access.
+
+## Page previews and batch edits
+Use create_preview with site and page under flow:read. The server compiles the current draft in memory and returns untrusted HTML. Continue with offset set to next and the same digest until next is null. Restart if the digest changes. Never inject returned markup into a privileged document. No staging link or public release is created.
+
+Use apply_document_patch with flow:editorial, site, page, version and 1–20 changes. Each change specifies a distinct element UUID, previous text and replacement text in text. This covers plain text and image alt text. Review the dry run before sending dryRun=false and confirm=true. A mismatch rejects the whole revision.

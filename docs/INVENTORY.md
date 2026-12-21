@@ -814,7 +814,7 @@ Never hardcode the following in deployments.
 - [x] update_component
 - [x] insert_component
 - [x] update_design_tokens
-- [ ] apply_document_patch
+- [x] apply_document_patch
 
 **CMS**
 
@@ -863,7 +863,7 @@ Never hardcode the following in deployments.
 
 **Publishing**
 
-- [ ] create_preview
+- [x] create_preview
 - [x] validate_release
 - [ ] publish_site
 - [ ] publish_page
@@ -907,7 +907,7 @@ Never hardcode the following in deployments.
 - [x] Pagination.
 - [x] Filtering.
 - [x] Sorting.
-- [ ] Rate limiting.
+- [x] Rate limiting.
 - [ ] Consistent error responses.
 - [ ] Idempotency.
 - [ ] Webhooks.
@@ -958,13 +958,13 @@ Never hardcode the following in deployments.
 - [ ] Email notifications through optional providers.
 - [ ] Turnstile.
 - [x] Rate limiting.
-- [ ] Spam protection.
+- [x] Spam protection.
 - [x] Consent checkboxes.
 - [x] Data retention policies.
 
 ## 24. Media management
 
-- [ ] Drag-and-drop uploads.
+- [x] Drag-and-drop uploads.
 - [x] Media folders.
 - [x] Search.
 - [x] Filters.
@@ -972,7 +972,7 @@ Never hardcode the following in deployments.
 - [x] Image alt text.
 - [x] Image dimensions.
 - [ ] Image replacement.
-- [ ] File usage tracking.
+- [x] File usage tracking.
 - [ ] Responsive image variants.
 - [x] Image cropping.
 - [x] Focal point selection.
@@ -981,25 +981,25 @@ Never hardcode the following in deployments.
 - [ ] SVG sanitization.
 - [ ] Font management.
 - [ ] Document management.
-- [ ] Bulk operations.
+- [x] Bulk operations.
 
 ## 25. Templates and component libraries
 
-- [ ] Business website.
-- [ ] Digital agency.
-- [ ] SaaS landing page.
-- [ ] Personal blog.
-- [ ] News publication.
-- [ ] Portfolio.
-- [ ] Local business.
-- [ ] Professional services.
-- [ ] Product landing page.
-- [ ] Coming soon page.
-- [ ] Blank website.
-- [ ] Template import.
-- [ ] Template export.
-- [ ] Template versioning.
-- [ ] Custom templates.
+- [x] Business website.
+- [x] Digital agency.
+- [x] SaaS landing page.
+- [x] Personal blog.
+- [x] News publication.
+- [x] Portfolio.
+- [x] Local business.
+- [x] Professional services.
+- [x] Product landing page.
+- [x] Coming soon page.
+- [x] Blank website.
+- [x] Template import.
+- [x] Template export.
+- [ ] Template versioning. Portable files include revision numbers. Stored history is pending.
+- [x] Custom templates.
 - [ ] Workspace templates.
 - [ ] Component libraries.
 - [ ] Shared design systems.
@@ -1017,7 +1017,7 @@ Never hardcode the following in deployments.
 - [ ] Locale fallback. Default language alternate only.
 - [x] RTL layouts.
 - [x] Locale-specific sitemaps.
-- [ ] Translation status. Missing language warnings only.
+- [x] Translation status. Coverage by active locale and content type.
 
 ## 27. Publishing and version control
 

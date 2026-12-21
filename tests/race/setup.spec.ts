@@ -263,6 +263,50 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         }),
       ).valid,
     ).toBe(true);
+    const preview = untrusted(await call(reader, "create_preview", target));
+    expect(preview.html).toContain("Hours");
+    expect(
+      (
+        await call(reader, "create_preview", {
+          ...target,
+          offset: 1,
+          digest: "0".repeat(64),
+        })
+      ).isError,
+    ).toBe(true);
+    expect(
+      (await call(reader, "create_preview", { ...target, site: a })).isError,
+    ).toBe(true);
+    const heading = (await readCopy()).document.blocks[0];
+    const patch = {
+      ...target,
+      ...write,
+      version: 10,
+      changes: [
+        { element: heading.id, previous: heading.text, text: "Weekday hours" },
+      ],
+    };
+    expect((await call(reader, "apply_document_patch", patch)).isError).toBe(
+      true,
+    );
+    expect(
+      (
+        await call(editor, "apply_document_patch", {
+          ...patch,
+          changes: [...patch.changes, ...patch.changes],
+        })
+      ).isError,
+    ).toBe(true);
+    const submitPatch = () => call(editor, "apply_document_patch", patch);
+    expect(
+      (await Promise.all([submitPatch(), submitPatch()])).filter(
+        (x) => x.isError,
+      ),
+    ).toHaveLength(1);
+    expect(
+      untrusted(await call(reader, "create_preview", target)).html,
+    ).toContain("Weekday hours");
+    expect((await p.get(addr + "hours")).status()).toBe(404);
     await removeGrant(editGrant);
   });
 });

@@ -5,9 +5,9 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 35 unit tests and three update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 51 unit tests and three update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
-- pnpm performance uses the shared compiler to generate three test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
+- pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
 Local browser coverage includes controlled imports, cloned libraries, stale design and collection conflicts, article markup, redirect behavior, ZIP extraction, staging, scheduling and cancellation. Use the test-only local Wrangler trigger for schedules. Contact form tests run with JavaScript disabled on the public website and check consent, spam, email validation, stale release rejection, role isolation, CSV escaping, manual deletion, rollback and throttling.
 

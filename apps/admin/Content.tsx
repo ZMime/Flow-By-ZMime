@@ -1,3 +1,4 @@
+import { translationStatus } from "../../packages/engine/coverage";
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
   Copy,
@@ -20,7 +21,9 @@ const Designer = lazy(() => import("../designer/Designer"));
 export default function Content({ site }: { site: Site }) {
   const [duplicate, setDuplicate] = useState<Summary>();
   const [tab, T] = useState("Pages"),
-    [pages, P] = useState<Summary[]>([]),
+    [pages, P] = useState<
+      (Summary & { language: string | null; translationKey: string | null })[]
+    >([]),
     [modal, M] = useState(false),
     [editing, E] = useState<Page>();
   const base = "sites/" + site.id + "/",
@@ -99,7 +102,7 @@ export default function Content({ site }: { site: Site }) {
                   <strong>{p.title}</strong>
                   <span>/{p.slug}</span>
                   <small>
-                    {p.archived ? "Archived · " : ""}v{p.version}
+                    {translationStatus(p, pages, site.locale)} · v{p.version}
                   </small>
                   <ChevronRight />
                 </button>
@@ -208,6 +211,8 @@ export function Media({
     components: number;
     created: number;
   };
+  const [selected, select] = useState<Photo[]>([]),
+    [destination, setDestination] = useState("");
   const [items, I] = useState<Photo[]>([]),
     [q, Q] = useState(""),
     [folder, F] = useState(""),
@@ -219,7 +224,10 @@ export function Media({
     [zoom, Z] = useState(1);
   const { run, error, busy } = useTask();
   const url = (i: Asset) => "/api/v1/" + base + "media/" + i.id;
-  const refresh = async () => I(await api(base + "media"));
+  const refresh = async () => {
+    select([]);
+    I(await api(base + "media"));
+  };
   useEffect(() => {
     void run(refresh);
   }, [base]);
@@ -421,6 +429,42 @@ export function Media({
           budget.
         </p>
       )}
+      {edit && !pick && selected.length > 0 && (
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              try {
+                await api(base + "media/move", {
+                  folder: destination,
+                  items: selected.map(({ id, version }) => ({ id, version })),
+                });
+                F("");
+                Q("");
+                S("");
+                setDestination("");
+              } finally {
+                await refresh();
+              }
+            });
+          }}
+        >
+          <label>
+            Destination folder
+            <input
+              maxLength={64}
+              placeholder="Unfiled"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+            />
+          </label>
+          <button disabled={busy}>Move {selected.length} selected</button>
+          <button type="button" disabled={busy} onClick={() => select([])}>
+            Clear selection
+          </button>
+        </form>
+      )}
       <div className="cards">
         {items
           .filter(
@@ -440,6 +484,25 @@ export function Media({
           )
           .map((i) => (
             <figure key={i.id}>
+              {edit && !pick && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(i)}
+                    disabled={
+                      busy || (!selected.includes(i) && selected.length >= 50)
+                    }
+                    onChange={(e) =>
+                      select(
+                        e.target.checked
+                          ? [...selected, i]
+                          : selected.filter((row) => row !== i),
+                      )
+                    }
+                  />
+                  Select {i.name}
+                </label>
+              )}
               <img
                 src={"/api/v1/" + base + "media/" + i.id}
                 alt={i.alt || i.name}

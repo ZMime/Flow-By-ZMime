@@ -1,6 +1,7 @@
 import { Interactions } from "./Interactions";
 import { Linked } from "./Components";
 import { FormBuilder } from "./FormBuilder";
+import { Templates } from "./Templates";
 import { LibraryPanel, Binding } from "./Library";
 import {
   initial,
@@ -525,6 +526,16 @@ export default function Designer({
                   </button>
                 ),
             )}
+            <Templates
+              title={d.title}
+              blocks={blocks}
+              replace={(next) => {
+                edit((v) => {
+                  v.document.blocks = next;
+                });
+                S(next[0].id);
+              }}
+            />
             <LibraryPanel
               base={base}
               design={design}

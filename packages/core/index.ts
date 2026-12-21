@@ -10,7 +10,21 @@ export const kinds = [
   "Landing page",
   "Publication",
 ] as const;
-export const templates = ["Studio", "Journal", "Blank"] as const;
+export const templates = [
+  "Studio",
+  "Journal",
+  "Blank",
+  "Business",
+  "Agency",
+  "SaaS",
+  "Blog",
+  "News",
+  "Portfolio",
+  "Local",
+  "Services",
+  "Product",
+  "Soon",
+] as const;
 export const siteInput = z.strictObject({
   name,
   kind: z.enum(kinds),

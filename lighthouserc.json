@@ -3,6 +3,7 @@
     "collect": {
       "staticDistDir": "output/performance",
       "numberOfRuns": 3,
+      "maxAutodiscoverUrls": 0,
       "settings": {
         "onlyCategories": [
           "performance",

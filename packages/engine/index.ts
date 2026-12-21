@@ -272,7 +272,173 @@ export function element(
     mobile: {},
   };
 }
+const layouts = {
+  Business: [
+    "#153e34",
+    "#dcf5df",
+    "OPERATIONS CONSULTING",
+    "We help growing teams plan their next stage.",
+    "Planning",
+    "Map costs, staffing and delivery dates before committing to a new project.",
+    "Operations",
+    "Give every handoff an owner and a clear deadline.",
+  ],
+  Agency: [
+    "#241341",
+    "#ffd6ba",
+    "DIGITAL AGENCY",
+    "We build identities and websites for independent brands.",
+    "01  /  Identity",
+    "Naming, lettering and a visual language that works from packaging to storefront.",
+    "02  /  Digital",
+    "Accessible storefronts and editorial sites built around your customers.",
+  ],
+  SaaS: [
+    "#0d2456",
+    "#c4efff",
+    "PROJECT SOFTWARE",
+    "Plan a launch without losing track of the details.",
+    "One shared timeline",
+    "See milestones, dependencies and review dates in the same view.",
+    "A quieter inbox",
+    "Collect decisions next to the work and send one weekly digest.",
+  ],
+  Blog: [
+    "#49282b",
+    "#ffe4df",
+    "A PERSONAL BLOG",
+    "Notes from a kitchen overlooking the allotments.",
+    "April  /  First shoots",
+    "The peas came up overnight. I spent the morning tying a loose net between hazel sticks.",
+    "March  /  Seed exchange",
+    "I traded a handful of calendula seeds for three varieties of climbing beans.",
+  ],
+  News: [
+    "#121d31",
+    "#eff1f8",
+    "CITY DESK    •    MORNING EDITION",
+    "Local reporting on transport, housing and public space.",
+    "Transport",
+    "The proposed river crossing would give cyclists a direct route to the station.",
+    "Community",
+    "Library volunteers are collecting memories of the old market square.",
+  ],
+  Portfolio: [
+    "#221e1b",
+    "#e6ded3",
+    "SELECTED PHOTOGRAPHY",
+    "A study of light and landscape along the coast.",
+    "01    Salt flats",
+    "A series of early morning photographs from the tidal pools.",
+    "02    Night ferry",
+    "Deck lights, passing ships and portraits of the overnight crew.",
+  ],
+  Local: [
+    "#422b10",
+    "#ffeaac",
+    "NEIGHBOURHOOD BAKERY",
+    "Fresh bread, coffee and a sunny table by the window.",
+    "On the counter",
+    "Rye sourdough, cardamom buns and savoury pastries baked each morning.",
+    "Visit the bakery",
+    "Tuesday to Sunday, from 8 am until the last loaf sells.",
+  ],
+  Services: [
+    "#142f49",
+    "#cfe4eb",
+    "PROFESSIONAL SERVICES",
+    "Practical accounting support for small businesses.",
+    "Monthly bookkeeping",
+    "Reconcile payments and review a clear summary of income and costs.",
+    "Year-end accounts",
+    "Prepare records for filing and plan for upcoming tax payments.",
+  ],
+  Product: [
+    "#252b16",
+    "#e0edb5",
+    "THE FIELD BAG",
+    "A small canvas bag for the things you reach for every day.",
+    "Made to last",
+    "A double-layer base and replaceable hardware make everyday repairs simple.",
+    "Inside the bag",
+    "A padded divider separates your camera from a notebook and keys.",
+  ],
+  Soon: [
+    "#342057",
+    "#eadfff",
+    "COMING SOON",
+    "Our new space opens this autumn.",
+    "Opening weekend",
+    "Meet the makers and explore the first collection.",
+    "What comes next",
+    "We’ll share workshop dates and booking details here.",
+  ],
+} as const;
 export function starter(site: SiteInput): Draft {
+  const key = site.template;
+  if (key !== "Studio" && key !== "Journal" && key !== "Blank") {
+    const [ink, paper, label, intro, first, body, second, note] = layouts[key];
+    const editorial = ["News", "Blog", "Portfolio", "Local"].includes(key);
+    const dark = ["Soon", "Product", "Agency", "SaaS"].includes(key);
+    const fontFamily = editorial ? "Georgia" : "system-ui";
+    const hero = element("section", "", {
+      backgroundColor: dark ? ink : paper,
+      color: dark ? paper : ink,
+      padding: 64,
+      fontFamily,
+      textAlign: key === "Soon" ? "center" : "left",
+    });
+    hero.mobile.padding = 24;
+    const title = element(
+      "h1",
+      site.name,
+      { fontSize: editorial ? 72 : 64, fontWeight: editorial ? "400" : "700" },
+      hero.id,
+    );
+    title.mobile.fontSize = 36;
+    const grid = element("div", "", {
+      display: "grid",
+      gridTemplateColumns: key === "Blog" ? "1fr" : "1fr 1fr",
+      gap: 18,
+      padding: 32,
+      color: ink,
+      backgroundColor: "#ffffff",
+      fontFamily,
+    });
+    grid.mobile = { gridTemplateColumns: "1fr", padding: 12 };
+    const blocks = [
+      hero,
+      element("p", label, { fontFamily: "monospace", fontSize: 14 }, hero.id),
+      title,
+      element("p", intro, { fontSize: 24 }, hero.id),
+      grid,
+    ];
+    for (const [heading, copy] of [
+      [first, body],
+      [second, note],
+    ] as const) {
+      const panel = element(
+        "section",
+        "",
+        {
+          padding: 24,
+          ...(editorial ? {} : { backgroundColor: paper, borderRadius: 16 }),
+        },
+        grid.id,
+      );
+      blocks.push(
+        panel,
+        element("h2", heading, { fontSize: 28 }, panel.id),
+        element("p", copy, { fontSize: 18 }, panel.id),
+      );
+    }
+    return {
+      title: site.name,
+      slug: "",
+      kind: "page",
+      document: { schema: 1, blocks, description: intro, noindex: false },
+    };
+  }
   const journal = site.template === "Journal";
   const hero = element("section", "", {
     backgroundColor: journal ? "#f6f2e8" : "#ece7ff",

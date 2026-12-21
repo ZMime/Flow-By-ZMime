@@ -111,3 +111,13 @@ Choose an earlier unconditional checkbox under Show field. Required conditional 
 
 ## Editorial and media tools
 Grant editorial permission only to trusted clients. They can edit page structure and blog metadata, copy, archive and restore drafts, add redirects, upload images and change default alt text. The active release stays unchanged until publication.
+
+## Reuse a page layout
+Choose among 13 starters when creating a site. Replace sample business details before publishing. In the designer, open Page templates, choose a revision number and export a JSON file. The file includes draft text, form definitions and local links. Check these before sharing. Remove site-specific image references, linked classes, components and collections first. Files are limited to 200 KB.
+
+Import a file and review the block list. Replace draft blocks preserves the destination page address and metadata. Undo reverses replacement before saving. Check consent language, links and the mobile view before publication. Revision numbers are assigned manually.
+
+## Organize images and translations
+Select up to 50 images in Media and enter a folder, or leave it blank to move them to Unfiled. Selection survives filtering. Moves retain alt text and fail as a group if another editor changed a selection.
+
+The Pages and Blog lists show a language and translation group for each active draft. Coverage counts the default locale and languages in use across active pages and posts. Standalone pages have no group. Missing and duplicate languages are evaluated separately for pages and posts. Complete coverage does not verify translation quality.

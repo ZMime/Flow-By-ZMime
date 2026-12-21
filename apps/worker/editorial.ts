@@ -1,4 +1,5 @@
 import { listAssets, editAsset, storeImage } from "./content";
+import { hashBytes } from "./releases";
 import { snapshot } from "./publishing";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -27,6 +28,76 @@ export function editorialTools(
   permit: Permit,
   output: Output,
 ) {
+  server.registerTool(
+    "apply_document_patch",
+    {
+      description:
+        "Apply up to 20 text and alt-text replacements as one draft revision. Supply the exact previous value for each block.",
+      inputSchema: {
+        ...shared,
+        changes: z
+          .array(
+            z.strictObject({
+              element: id,
+              previous: z.string().max(2000),
+              text: z.string().max(2000),
+            }),
+          )
+          .min(1)
+          .max(20),
+      },
+    },
+    async (input) => {
+      const d = await load(input, "apply_document_patch");
+      const seen = new Set<string>();
+      for (const change of input.changes) {
+        const b = d.document.blocks.find((b) => b.id === change.element);
+        if (
+          !b ||
+          seen.has(b.id) ||
+          ["rich", "instance", "form", "collection"].includes(b.tag) ||
+          b.text !== change.previous
+        )
+          throw Error("Use distinct plain elements and their current text.");
+        seen.add(b.id);
+        b.text = change.text;
+      }
+      return save(input, d, { affected: seen.size, elements: [...seen] });
+    },
+  );
+  server.registerTool(
+    "create_preview",
+    {
+      description:
+        "Compile a private page to untrusted HTML in memory. Request subsequent chunks using the returned digest and offset. Never publishes or creates a public URL.",
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        site: id,
+        page: id,
+        offset: z.number().int().nonnegative().default(0),
+        digest: z.string().length(64).optional(),
+      },
+    },
+    async (input) => {
+      const s = await permit(input.site, "create_preview", "read");
+      const { pages, files } = await snapshot(c, s);
+      const page = pages.find((p) => p.id === input.page);
+      if (!page) throw Error("Page unavailable.");
+      const html = files.get("pages/" + (page.slug || "_home") + ".html");
+      if (!html) throw Error("Preview unavailable.");
+      const digest = hashBytes(html);
+      if ((input.offset || input.digest) && input.digest !== digest)
+        throw Error("Restart preview with the latest draft.");
+      if (input.offset >= html.length) throw Error("Offset outside preview.");
+      const end = input.offset + 9000;
+      return output({
+        version: page.version,
+        digest,
+        html: html.slice(input.offset, end),
+        next: end < html.length ? end : null,
+      });
+    },
+  );
   async function load(input: Edit, tool: string) {
     await permit(input.site, tool, "editorial");
     const p = await readPage(c, input.site, input.page);

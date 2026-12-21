@@ -651,6 +651,27 @@ test("installation, recovery and tenant boundaries", async ({
     drafts: 0,
     components: 0,
   });
+  const move = { folder: "Garden", items: [{ id: image.id, version: 1 }] };
+  expect((await g(pub + "media/move", move)).status()).toBe(404);
+  expect(
+    (
+      await post(pub + "media/move", {
+        folder: "Wrong",
+        items: [...move.items, { id: "0".repeat(64), version: 0 }],
+      })
+    ).status(),
+  ).toBe(409);
+  const moveFiles = () => post(pub + "media/move", move);
+  expect(
+    (await Promise.all([moveFiles(), moveFiles()]))
+      .map((r) => r.status())
+      .sort(),
+  ).toEqual([200, 409]);
+  expect((await get(pub + "media"))[0]).toMatchObject({
+    version: 2,
+    alt: "Seedling",
+    folder: "Garden",
+  });
   const backup = await (await post(pub + "backups", {})).json();
   const saved = await get(pub + "backups/" + backup.id);
   expect(saved.images[0].data).toBe(png);
@@ -856,6 +877,17 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(page.getByText("Crop leaf.png · 32 × 32")).toBeVisible();
   await button("Pages");
   await page.locator("button.listing").first().click();
+  await page.getByText("Page templates", { exact: true }).click();
+  const downloadLayout = page.waitForEvent("download");
+  await button("Export template");
+  const layoutFile = await downloadLayout;
+  expect(layoutFile.suggestedFilename()).toBe("flow-layout-v1.json");
+  await page
+    .getByLabel("Import template", { exact: true })
+    .setInputFiles(await layoutFile.path());
+  await button("Replace draft blocks");
+  await button("Undo");
+  await page.getByText("Page templates", { exact: true }).click();
   await button("Insert Studio card preset");
   await expect(
     page.frameLocator("iframe").getByText("Open Fridays"),
@@ -1094,6 +1126,9 @@ test("installation, recovery and tenant boundaries", async ({
     (await Promise.all([pairSave(), pairSave()])).map((x) => x.status()).sort(),
   ).toEqual([200, 409]);
   expect((await publishLinked()).status()).toBe(201);
+  expect(await get(ref + "pages")).toContainEqual(
+    expect.objectContaining({ language: "ar", translationKey: "home" }),
+  );
   const localRoot = "/s/" + linkedCopy.id + "/";
   const arabic = await (await p.get(localRoot + "ar")).text();
   const redirectAction = arabic.match(/action="([^"]+)"/)![1];

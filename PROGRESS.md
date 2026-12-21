@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0018 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 61 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0018 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 63 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -142,3 +142,9 @@ Unit and local browser tests passed, including script-free visibility and discar
 Migration 0018 records a separate editorial grant. Isolated local integration passed across 18 new MCP tools, including read-only and cross-site denial, competing revisions, redirects, simultaneous duplicate PNG uploads and conflicting metadata edits.
 
 Local verification passed with strict types, 35 unit tests, three installer tests, build, Worker dry run and all four Playwright scenarios. The editorial tests use the isolated setup-race installation to stay within the MCP request budget.
+
+## Starter layouts, media and localization
+Ten additional starters bring the total to 13. Added version-labelled portable layouts and translation coverage, plus atomic bulk folder changes. Tested fresh block IDs, isolated page and post groups, missing locales, file rejection, browser export, reimport and undo. Bulk moves reject viewers, stale selections and missing assets, preserve alt text and allow only one competing revision.
+
+## MCP preview and text patches
+Added private paginated HTML and a single-revision text patch for up to 20 elements. Tested wrong site, missing scope, invalid continuation, duplicate edits, concurrent saves and unchanged public visibility. Local verification passed with strict TypeScript, 51 unit and three installer tests, production build, Worker dry run and all four browser scenarios. No schema or binding changes. Removed the five-page Lighthouse discovery limit after the first run omitted eight templates.

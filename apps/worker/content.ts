@@ -77,7 +77,7 @@ content.get("/pages", async (c) => {
     (
       await query(
         c,
-        "SELECT id,title,slug,kind,version,archived,updated FROM pages WHERE site=? ORDER BY slug",
+        "SELECT id,title,slug,kind,version,archived,updated,json_extract(document,'$.language') AS language,json_extract(document,'$.translationKey') AS translationKey FROM pages WHERE site=? ORDER BY slug",
         s.id,
       ).all()
     ).results,
@@ -234,6 +234,46 @@ export async function listAssets(c: C, site: string) {
     ).all()
   ).results;
 }
+content.post("/media/move", async (c) => {
+  const s = await access(c, "edit");
+  const { folder, items } = z
+    .strictObject({
+      folder: z.string().trim().max(64),
+      items: z
+        .array(
+          z.strictObject({
+            id: z.string().regex(/^[a-f0-9]{64}$/),
+            version: z.number().int().nonnegative(),
+          }),
+        )
+        .min(1)
+        .max(50),
+    })
+    .parse(await c.req.json());
+  if (new Set(items.map((i) => i.id)).size !== items.length)
+    fail(400, "Choose each image once.");
+  // Materialize all matching versions before updating any of them.
+  const result = await query(
+    c,
+    `WITH matched AS MATERIALIZED (
+ SELECT a.site,a.id FROM json_each(?) j
+ JOIN assets a ON a.site=? AND a.id=json_extract(j.value,'$.id')
+ LEFT JOIN media_details m ON m.site=a.site AND m.asset=a.id
+ WHERE coalesce(m.version,0)=json_extract(j.value,'$.version')
+)
+INSERT INTO media_details(site,asset,folder,alt,version)
+SELECT site,id,?,'',1 FROM matched WHERE (SELECT count(*) FROM matched)=?
+ON CONFLICT(site,asset) DO UPDATE SET folder=excluded.folder,version=media_details.version+1`,
+    JSON.stringify(items),
+    s.id,
+    folder,
+    items.length,
+  ).run();
+  if (!result.meta.changes)
+    fail(409, "The selection changed. Refresh and select the images again.");
+  await audit(c, "media.moved." + items.length, s.workspace, s.id).run();
+  return c.json({ moved: items.length });
+});
 content.post("/media/:asset/details", async (c) => {
   const s = await access(c, "edit");
   const id = z

@@ -1,3 +1,4 @@
+import { templates } from "../../packages/core";
 import { Domains } from "./Domains";
 import { Extensions } from "./Extensions";
 import { Keys } from "./Keys";
@@ -239,8 +240,7 @@ export default function Dashboard({ state, load }: Props) {
                 >
                   <span
                     className={
-                      "sample t" +
-                      ["Studio", "Journal", "Blank"].indexOf(s.template)
+                      "sample t" + templates.findIndex((t) => t === s.template)
                     }
                   />
                   <strong>

@@ -327,6 +327,60 @@ input::placeholder {
 .choices {
   grid-template-columns: repeat(3, 1fr);
 }
+.choices .choice {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.t3 {
+  background:
+    linear-gradient(35deg, #153e34 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #153e34 0 15%, #dcf5df 16%);
+}
+.t4 {
+  background:
+    linear-gradient(145deg, #241341 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #241341 0 15%, #ffd6ba 16%);
+}
+.t5 {
+  background:
+    linear-gradient(35deg, #0d2456 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #0d2456 0 15%, #c4efff 16%);
+}
+.t6 {
+  background:
+    linear-gradient(145deg, #49282b 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #49282b 0 15%, #ffe4df 16%);
+}
+.t7 {
+  background:
+    linear-gradient(35deg, #121d31 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #121d31 0 15%, #eff1f8 16%);
+}
+.t8 {
+  background:
+    linear-gradient(145deg, #221e1b 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #221e1b 0 15%, #e6ded3 16%);
+}
+.t9 {
+  background:
+    linear-gradient(35deg, #422b10 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #422b10 0 15%, #ffeaac 16%);
+}
+.t10 {
+  background:
+    linear-gradient(145deg, #142f49 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #142f49 0 15%, #cfe4eb 16%);
+}
+.t11 {
+  background:
+    linear-gradient(35deg, #252b16 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #252b16 0 15%, #e0edb5 16%);
+}
+.t12 {
+  background:
+    linear-gradient(145deg, #342057 0 36%, transparent 36%),
+    radial-gradient(circle at 65% 50%, #342057 0 15%, #eadfff 16%);
+}
 .choice {
   flex-direction: column;
   gap: 5px;

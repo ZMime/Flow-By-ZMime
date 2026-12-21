@@ -21,3 +21,5 @@ Migration 0015 adds optional site extensions for designer presets and SEO checks
 Added batch collection imports, seven separately granted collection tools, post covers and archive navigation, domain routing diagnostics, release and hostname MCP tools, and optional authenticator-app sign-in. Apply 0016 and 0017. See the deployment guide for encryption key requirements and rollback restrictions.
 
 Migrations 0016 through 0018 add collection imports, optional authenticator enrollment and a separate editorial MCP grant. Also added static blog archives, alias diagnostics, conditional form fields and connected media, draft and SEO workflows.
+
+Added ten starter designs, portable layout files with undo, translation coverage, bulk media moves, private MCP previews and atomic text edits. Existing installations retain their current schema and bindings.
