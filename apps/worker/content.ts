@@ -193,6 +193,24 @@ content.get("/pages/:page/versions/:v", async (c) => {
   if (!row) fail(404, "Revision unavailable.");
   return c.json({ ...row, document: JSON.parse(row.document) });
 });
+content.get("/usage", async (c) => {
+  const s = await access(c, "manage");
+  const row = await query(
+    c,
+    `SELECT
+ (SELECT count(*) FROM pages WHERE site=? AND archived=0) pages,
+ (SELECT coalesce(sum(bytes),0) FROM assets WHERE site=?) media,
+ (SELECT coalesce(sum(bytes),0) FROM backups WHERE site=?) backups,
+ (SELECT max(created) FROM backups WHERE site=?) latest,
+ (SELECT coalesce(sum(bytes),0) FROM releases WHERE site=?) releases`,
+    s.id,
+    s.id,
+    s.id,
+    s.id,
+    s.id,
+  ).first();
+  return c.json(row);
+});
 content.get("/media", async (c) => {
   const s = await access(c);
   return c.json(

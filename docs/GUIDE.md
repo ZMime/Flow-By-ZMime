@@ -48,7 +48,7 @@ Static ZIPs contain the HTML pages, published images, robots.txt, sitemap.xml, f
 ## Add a contact form
 In the designer select form from Element type, then Add element. Set a title, up to eight labeled fields, the consent statement, button text and confirmation message. Use distinct field names. Save the draft and review it before publishing. The preview button is disabled. A site can have ten published forms across its pages. Test with sample data on the live page. If a newer release went live while the page was open, reload before sending.
 
-Owners and admins can open Submissions, expand a message, download the current 50-row page as CSV or permanently delete a message. Use Older messages for additional pages. No automatic expiration is configured. Form settings travel in content backups and clones. Messages stay in the original site. Static ZIP downloads replace forms with links to the live page, which must remain available to accept responses.
+Owners and admins can open Submissions, expand a message, download the current 50-row page as CSV or permanently delete a message. Use Older messages for additional pages. Expiration is disabled by default. Policies stay with the original site. Form settings travel in content backups and clones. Messages stay in the original site. Static ZIP downloads replace forms with links to the live page, which must remain available to accept responses.
 
 ## Interactions
 Select a block, expand Interactions and choose a trigger. Page load and hover or focus use duration and delay in milliseconds. Enter viewport and Page scroll use start and end percentages on [CSS timelines](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/animation-timeline). Use Preview to replay. The editor suppresses motion. Visitors with reduced motion or unsupported timelines see static content.
@@ -82,3 +82,8 @@ Drop up to 12 PNG, JPEG or WebP images into Media. Files are resized and encoded
 
 ## Form presets, redirects and retention
 The form builder offers newsletter signup and lead enquiry presets. These collect requests in Submissions. They do not send email or subscribe people to a mailing service. Enter an active path such as /thanks to redirect after success. In Submissions, open the current retention setting. A manager can confirm permanent removal after 7, 30, 90 or 365 days, including existing messages. Defaults to manual deletion. The scheduled Worker removes up to 250 expired messages per tick across all sites. Exported data is outside this policy.
+
+## Review several websites
+Select a workspace, then Review websites. Choose up to ten active sites and run checks. Expand the notes for draft SEO and link warnings. Managers also see logical file sizes and backup dates.
+
+Choose the sites again after reading the results. Review staging creates private releases after confirmation. Review publishing requires a separate confirmation before all reviewed drafts go live. Each request checks current permissions and versions. A conflict on one website does not roll back other websites. If a request fails, inspect that site's release history before starting a new review.

@@ -393,7 +393,7 @@ Never hardcode the following in deployments.
 - [ ] Border radius.
 - [ ] Shadows.
 - [ ] Opacity.
-- [x] Filters.
+- [ ] Filters.
 - [ ] Transforms.
 - [ ] Transitions.
 - [ ] Z-index.
@@ -599,7 +599,7 @@ Never hardcode the following in deployments.
 - [ ] Favicons.
 - [ ] Semantic HTML.
 - [ ] Heading hierarchy.
-- [x] Image alt text.
+- [ ] Image alt text.
 - [ ] Internal links.
 - [ ] Breadcrumbs.
 - [ ] Crawlable pagination.
@@ -967,9 +967,9 @@ Never hardcode the following in deployments.
 - [ ] Drag-and-drop uploads.
 - [x] Media folders.
 - [ ] Search.
-- [ ] Filters.
+- [x] Filters.
 - [x] File metadata.
-- [ ] Image alt text.
+- [x] Image alt text.
 - [x] Image dimensions.
 - [ ] Image replacement.
 - [ ] File usage tracking.
@@ -1033,7 +1033,7 @@ Never hardcode the following in deployments.
 - [x] Rollback.
 - [ ] Per-page publishing.
 - [x] Full-site publishing.
-- [ ] Bulk website publishing.
+- [x] Bulk website publishing.
 
 ## 28. Automatic CMS updates
 
@@ -1145,9 +1145,9 @@ Never hardcode the following in deployments.
 - [ ] Shared design systems.
 - [ ] Website ownership transfer.
 - [ ] Portable website exports.
-- [ ] Bulk SEO audits.
-- [ ] Bulk publishing.
-- [ ] Per-site usage reporting.
+- [x] Bulk SEO audits.
+- [x] Bulk publishing.
+- [x] Per-site usage reporting.
 - [ ] Independent website backups.
 - [ ] Client activity logs.
 

@@ -105,3 +105,6 @@ Migration 0012 adds site-scoped media details. Local strict checks, unit and ins
 
 ## Form presets, redirects and retention
 Migration 0013 adds explicit manager-controlled retention. Local strict checks, 26 unit tests, three installer tests, build, Worker dry run and four Playwright scenarios passed. Tested successful 303 redirects, disallowed paths, expiry boundaries, isolation, guest denial, simultaneous saves and resetting retention. External provider delivery remains open.
+
+## Workspace review
+Added cross-site draft SEO checks, per-site logical bytes and backup dates, private staging and confirmed publication. Tested two disposable clones through both modes with local bindings. Verified simultaneous usage reads and guest denial. Strict types, 26 unit tests, three updater tests, build, local Worker dry run and all four Playwright scenarios passed. Batch operations are independent per site. No customer drafts were accessed or published.

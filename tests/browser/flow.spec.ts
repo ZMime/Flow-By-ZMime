@@ -574,6 +574,44 @@ test("installation, recovery and tenant boundaries", async ({
   expect(await get("sites/" + clone.id + "/pages")).toHaveLength(2);
   expect(await get("sites/" + clone.id + "/members")).toEqual([]);
   await page.goto("/");
+  const secondCopy = await (
+    await post(pub + "clone", { workspace, name: "Review copy" })
+  ).json();
+  expect((await guest.request.get(path + pub + "usage")).status()).toBe(404);
+  const usage = await Promise.all([get(pub + "usage"), get(pub + "usage")]);
+  expect(usage[0]).toEqual(usage[1]);
+  expect(usage[0].media).toBeGreaterThan(0);
+  await page.reload();
+  await button("Other");
+  await button("Review websites");
+  const selectPair = async () => {
+    await page.getByRole("checkbox", { name: "Cloned", exact: true }).check();
+    await page
+      .getByRole("checkbox", { name: "Review copy", exact: true })
+      .check();
+  };
+  await selectPair();
+  await button("Run checks");
+  await expect(page.getByText(/review notes/)).toHaveCount(2);
+  await selectPair();
+  await button("Review staging");
+  await button("Confirm private staging");
+  await expect(page.getByText("Staged privately")).toHaveCount(2);
+  const bulkSites = [clone.id, secondCopy.id];
+  for (const id of bulkSites)
+    expect((await get("sites/" + id + "/releases")).active).toBeNull();
+  await button("New review");
+  await selectPair();
+  await button("Run checks");
+  await expect(page.getByText(/review notes/)).toHaveCount(2);
+  await selectPair();
+  await button("Review publishing");
+  await button("Confirm live publication");
+  await expect(page.getByText("Published", { exact: true })).toHaveCount(2);
+  for (const id of bulkSites)
+    expect((await get("sites/" + id + "/releases")).active).toBeTruthy();
+  await button("Close");
+  await page.goto("/");
   await button("Import website");
   await page.getByLabel("Flow backup").setInputFiles({
     name: "flow.json",

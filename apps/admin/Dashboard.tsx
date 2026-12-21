@@ -1,3 +1,4 @@
+import { Portfolio } from "./Portfolio";
 import { Analytics } from "./Analytics";
 import { Infrastructure } from "./Infrastructure";
 import { Updates } from "./Updates";
@@ -181,6 +182,9 @@ export default function Dashboard({ state, load }: Props) {
               </h1>
               {!archive && (
                 <div className="row">
+                  {w && list.length > 0 && (
+                    <Portfolio sites={list} key={"bulk" + w} />
+                  )}
                   {w && <Analytics workspace={w} key={w} />}
                   {!!state.workspaces.length && (
                     <Transfer
