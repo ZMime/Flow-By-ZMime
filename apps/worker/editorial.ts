@@ -1,0 +1,455 @@
+import { listAssets, editAsset, storeImage } from "./content";
+import { snapshot } from "./publishing";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { name } from "../../packages/core";
+import { draft, element, tree, type Draft } from "../../packages/engine";
+import { componentTree, instantiate } from "../../packages/engine/design";
+import { checkAssets, readPage, savePage } from "./content";
+import { login, query, type C } from "./service";
+import type { Permit, Output } from "./workflows";
+
+const id = z.uuid(),
+  version = z.number().int().positive();
+const shared = {
+  site: id,
+  page: id,
+  version,
+  dryRun: z.boolean().default(true),
+  confirm: z.boolean().default(false),
+};
+const common = z.object(shared);
+type Edit = z.infer<typeof common>;
+const slug = draft.shape.slug;
+export function editorialTools(
+  c: C,
+  server: McpServer,
+  permit: Permit,
+  output: Output,
+) {
+  async function load(input: Edit, tool: string) {
+    await permit(input.site, tool, "editorial");
+    const p = await readPage(c, input.site, input.page);
+    if (
+      p.version !== input.version ||
+      (p.archived && tool !== "restore_page_version")
+    )
+      throw Error("Review the current draft first.");
+    if (!input.dryRun && !input.confirm)
+      throw Error("Review the preview and confirm the edit before saving.");
+    return draft.parse({
+      kind: p.kind,
+      title: p.title,
+      slug: p.slug,
+      document: p.document,
+    });
+  }
+  async function save(
+    input: Edit,
+    d: Draft,
+    summary: object,
+    archived = false,
+  ) {
+    const checked = draft.parse(d);
+    if (input.dryRun) {
+      await checkAssets(c, input.site, checked.document);
+      return output({ ...summary, saved: false, version: input.version });
+    }
+    const result = await savePage(c, input.site, input.page, {
+      ...checked,
+      archived,
+      version: input.version,
+    });
+    return output({ ...summary, ...result, saved: true });
+  }
+  server.registerTool(
+    "duplicate_page",
+    {
+      description:
+        "Copy an active draft with a new UUID, title and path. Omits redirects and translation group.",
+      inputSchema: { ...shared, copy: id, title: name, slug: slug.min(1) },
+    },
+    async (input) => {
+      const d = await load(input, "duplicate_page");
+      if (d.kind === "post" && !input.slug.startsWith("blog/"))
+        throw Error("Use a blog/ path.");
+      const document = {
+        ...d.document,
+        redirects: [],
+        translationKey: undefined,
+      };
+      await checkAssets(c, input.site, document);
+      const conflict = await query(
+        c,
+        "SELECT 1 FROM pages WHERE site=? AND (id=? OR slug=?)",
+        input.site,
+        input.copy,
+        input.slug,
+      ).first();
+      if (conflict) throw Error("Choose an unused path and ID.");
+      if (!input.dryRun) {
+        const saved = await query(
+          c,
+          `INSERT INTO pages(site,id,title,slug,kind,document,author,updated)
+ SELECT site,?,?,?,kind,?,?,? FROM pages WHERE site=? AND id=? AND version=? AND archived=0`,
+          input.copy,
+          input.title,
+          input.slug,
+          JSON.stringify(document),
+          login(c).id,
+          Date.now(),
+          input.site,
+          input.page,
+          input.version,
+        ).run();
+        if (!saved.meta.changes) throw Error("Reload the source.");
+      }
+      return output({
+        saved: !input.dryRun,
+        page: input.copy,
+        title: input.title,
+        slug: input.slug,
+      });
+    },
+  );
+  server.registerTool(
+    "archive_page",
+    {
+      description:
+        "Archive a non-home draft. Does not change the current public release.",
+      annotations: { destructiveHint: true },
+      inputSchema: shared,
+    },
+    async (input) => {
+      const d = await load(input, "archive_page");
+      if (!d.slug) throw Error("The home page cannot be archived.");
+      return save(
+        input,
+        d,
+        { title: d.title, slug: d.slug, archived: true },
+        true,
+      );
+    },
+  );
+  server.registerTool(
+    "restore_page_version",
+    {
+      description:
+        "Restore a saved draft revision as a new active revision. Also unarchives.",
+      annotations: { destructiveHint: true },
+      inputSchema: { ...shared, revision: version },
+    },
+    async (input) => {
+      const d = await load(input, "restore_page_version");
+      const row = await query(
+        c,
+        "SELECT title,slug,document FROM page_versions WHERE site=? AND page=? AND version=?",
+        input.site,
+        input.page,
+        input.revision,
+      ).first<{ title: string; slug: string; document: string }>();
+      if (!row || (!d.slug && row.slug)) throw Error("Revision unavailable.");
+      return save(
+        input,
+        { ...row, document: JSON.parse(row.document), kind: d.kind },
+        { title: row.title, slug: row.slug, revision: input.revision },
+      );
+    },
+  );
+  for (const tool of ["update_page", "update_post"] as const) {
+    server.registerTool(
+      tool,
+      {
+        description:
+          "Edit a draft title and optional non-home path. Review internal links before publishing.",
+        inputSchema: { ...shared, title: name, slug: slug.optional() },
+      },
+      async (input) => {
+        const d = await load(input, tool);
+        const path = input.slug ?? d.slug;
+        if (
+          (tool === "update_post") !== (d.kind === "post") ||
+          !path !== !d.slug ||
+          (d.kind === "post" && !path.startsWith("blog/"))
+        )
+          throw Error("Check draft type and path.");
+        if (
+          path !== d.slug &&
+          (await query(
+            c,
+            "SELECT 1 FROM pages WHERE site=? AND slug=?",
+            input.site,
+            path,
+          ).first())
+        )
+          throw Error("Path already taken.");
+        return save(
+          input,
+          { ...d, title: input.title, slug: path },
+          {
+            previous: { title: d.title, slug: d.slug },
+            title: input.title,
+            slug: path,
+          },
+        );
+      },
+    );
+  }
+  for (const tool of ["manage_categories", "manage_tags"] as const) {
+    server.registerTool(
+      tool,
+      {
+        description:
+          "Replace a post's category or tag list. Supply an empty list to clear.",
+        inputSchema: {
+          ...shared,
+          values: z.array(name).max(tool === "manage_tags" ? 12 : 1),
+        },
+      },
+      async (input) => {
+        const d = await load(input, tool);
+        if (d.kind !== "post") throw Error("Choose a post.");
+        const a = d.document.article ?? {};
+        const field = tool === "manage_tags" ? "tags" : "category";
+        const next = field === "tags" ? input.values : input.values[0];
+        d.document.article = { ...a, [field]: next };
+        return save(input, d, { field, previous: a[field], next });
+      },
+    );
+  }
+  server.registerTool(
+    "create_element",
+    {
+      description: "Append a simple draft element to the root or a container.",
+      inputSchema: {
+        ...shared,
+        parent: id.optional(),
+        tag: z.enum(["section", "div", "h2", "h3", "p", "aside"]),
+        text: z.string().max(2000).default(""),
+      },
+    },
+    async (input) => {
+      const d = await load(input, "create_element");
+      const b = element(input.tag, input.text, {}, input.parent ?? null);
+      d.document.blocks.push(b);
+      return save(input, d, { element: b.id, tag: b.tag, text: b.text });
+    },
+  );
+  for (const tool of [
+    "move_element",
+    "duplicate_element",
+    "remove_element",
+  ] as const) {
+    server.registerTool(
+      tool,
+      {
+        description:
+          tool === "move_element"
+            ? "Move a subtree before another sibling."
+            : "Duplicate or remove the selected subtree.",
+        annotations: { destructiveHint: tool === "remove_element" },
+        inputSchema: {
+          ...shared,
+          element: id,
+          before: tool === "move_element" ? id : id.optional(),
+        },
+      },
+      async (input) => {
+        const d = await load(input, tool);
+        const nodes = tree(d.document.blocks);
+        const root = nodes.find((b) => b.id === input.element);
+        if (!root) throw Error("Element unavailable.");
+        const subtree = componentTree(nodes, root);
+        const ids = new Set(subtree.map((n) => n.id));
+        const rest = nodes.filter((b) => !ids.has(b.id));
+        let copy: string | undefined;
+        if (tool === "move_element") {
+          const target = rest.find((b) => b.id === input.before);
+          if (!target || target.parent !== root.parent)
+            throw Error("Select another sibling.");
+          rest.splice(rest.indexOf(target), 0, root, ...subtree.slice(1));
+          d.document.blocks = rest;
+        } else if (tool === "duplicate_element") {
+          const clones = instantiate(subtree, root.parent);
+          copy = clones[0].id;
+          nodes.splice(nodes.indexOf(root) + subtree.length, 0, ...clones);
+          d.document.blocks = nodes;
+        } else d.document.blocks = rest;
+        return save(input, d, { element: root.id, copy, affected: ids.size });
+      },
+    );
+  }
+  for (const tool of ["list_assets", "find_unused_assets"] as const) {
+    server.registerTool(
+      tool,
+      {
+        description:
+          "List image metadata and counts in active drafts and components. Other releases and revisions may still reference these images.",
+        inputSchema: {
+          site: id,
+          offset: z.number().int().nonnegative().default(0),
+        },
+      },
+      async (input) => {
+        await permit(input.site, tool, "read");
+        const rows = (await listAssets(c, input.site)).filter(
+          (r) => tool === "list_assets" || (!r.drafts && !r.components),
+        );
+        return output({
+          total: rows.length,
+          assets: rows.slice(input.offset, input.offset + 30),
+        });
+      },
+    );
+  }
+  server.registerTool(
+    "upload_asset",
+    {
+      description:
+        "Validate and store a PNG by content hash. Review the hash before confirming.",
+      inputSchema: { ...write, name, base64: z.base64().max(230000) },
+    },
+    async (input) => {
+      const s = await permit(input.site, "upload_asset", "editorial");
+      confirmUpload(input);
+      return output({
+        id: await storeImage(c, s, input, input.dryRun),
+        saved: !input.dryRun,
+      });
+    },
+  );
+  server.registerTool(
+    "update_asset_metadata",
+    {
+      description:
+        "Change an image folder and default alt text. Existing blocks retain their own alt text.",
+      inputSchema: {
+        ...write,
+        asset: mediaId,
+        version: z.number().int().nonnegative(),
+        folder: z.string().trim().max(64),
+        alt: z.string().trim().max(300),
+      },
+    },
+    async (input) => {
+      await permit(input.site, "update_asset_metadata", "editorial");
+      confirmUpload(input);
+      const prev = (await listAssets(c, input.site)).find(
+        (row) => row.id === input.asset,
+      );
+      if (!prev || prev.version !== input.version)
+        throw Error("Reload image details.");
+      const result = input.dryRun
+        ? {}
+        : await editAsset(
+            c,
+            input.site,
+            input.asset,
+            input.version,
+            input.folder,
+            input.alt,
+          );
+      return output({
+        ...result,
+        saved: !input.dryRun,
+        previous: { folder: prev.folder, alt: prev.alt },
+        folder: input.folder,
+        alt: input.alt,
+      });
+    },
+  );
+  server.registerTool(
+    "suggest_redirects",
+    {
+      description: "Find unused former paths from a page's revision history.",
+      inputSchema: { site: id, page: id },
+    },
+    async (input) => {
+      await permit(input.site, "suggest_redirects", "read");
+      const current = await readPage(c, input.site, input.page);
+      if (current.archived) throw Error("Choose an active page.");
+      const rows = await query(
+        c,
+        `SELECT DISTINCT v.slug FROM page_versions v WHERE v.site=? AND v.page=? AND v.slug<>'' AND NOT EXISTS (SELECT 1 FROM pages p LEFT JOIN json_each(p.document,'$.redirects') r ON 1=1 WHERE p.site=v.site AND p.archived=0 AND (p.slug=v.slug OR json_extract(r.value,'$.from')=v.slug)) LIMIT 30`,
+        input.site,
+        input.page,
+      ).all();
+      return output({
+        version: current.version,
+        to: current.slug,
+        suggestions: rows.results,
+      });
+    },
+  );
+  server.registerTool(
+    "create_redirect",
+    {
+      description:
+        "Append a relative former path to a draft. Review the full site before publishing.",
+      inputSchema: {
+        ...shared,
+        from: slug.min(1),
+        status: z.union([z.literal(301), z.literal(302)]),
+      },
+    },
+    async (input) => {
+      const d = await load(input, "create_redirect");
+      if (
+        await query(
+          c,
+          `SELECT 1 FROM pages p LEFT JOIN json_each(p.document,'$.redirects') r ON 1=1 WHERE p.site=? AND p.archived=0 AND (p.slug=? OR json_extract(r.value,'$.from')=?)`,
+          input.site,
+          input.from,
+          input.from,
+        ).first()
+      )
+        throw Error("Source path already in use.");
+      const rule = { from: input.from, status: input.status };
+      d.document.redirects = [...(d.document.redirects ?? []), rule];
+      return save(input, d, { ...rule, to: d.slug });
+    },
+  );
+  server.registerTool(
+    "validate_structured_data",
+    {
+      description:
+        "Compile the site and check Flow BlogPosting JSON-LD fields. No external search engine validation.",
+      inputSchema: { site: id, page: id },
+    },
+    async (input) => {
+      const s = await permit(input.site, "validate_structured_data", "read");
+      const { files, pages } = await snapshot(c, s);
+      const page = pages.find((p) => p.id === input.page);
+      if (!page) throw Error("Page unavailable.");
+      const html = files.get("pages/" + (page.slug || "_home") + ".html");
+      const json = html?.match(
+        /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+      )?.[1];
+      if (!json)
+        return output({ present: false, expected: page.kind === "post" });
+      const parsed = z
+        .object({
+          "@context": z.literal("https://schema.org"),
+          "@type": z.literal("BlogPosting"),
+          headline: z.literal(page.title),
+          url: z.url(),
+          description: z.string(),
+          author: z
+            .object({ "@type": z.literal("Person"), name: z.string() })
+            .optional(),
+        })
+        .safeParse(JSON.parse(json));
+      return output({
+        present: true,
+        valid: parsed.success,
+        issues: parsed.error?.issues ?? [],
+      });
+    },
+  );
+}
+const mediaId = z.string().regex(/^[a-f0-9]{64}$/);
+const write = { site: id, dryRun: shared.dryRun, confirm: shared.confirm };
+function confirmUpload(input: { dryRun: boolean; confirm: boolean }) {
+  if (!input.dryRun && !input.confirm)
+    throw Error("Review the preview and confirm first.");
+}

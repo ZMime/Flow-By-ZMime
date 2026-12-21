@@ -108,3 +108,6 @@ With FLOW_MFA_KEY configured, open Account and choose Set up authenticator. Ente
 
 ## Conditional form fields
 Choose an earlier unconditional checkbox under Show field. Required conditional answers are checked on submission. Hidden values can travel in the POST but are discarded before storage.
+
+## Editorial and media tools
+Grant editorial permission only to trusted clients. They can edit page structure and blog metadata, copy, archive and restore drafts, add redirects, upload images and change default alt text. The active release stays unchanged until publication.

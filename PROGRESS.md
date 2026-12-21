@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0017 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 43 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0018 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 61 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -137,3 +137,8 @@ Migration 0017 adds optional encrypted TOTP enrollment. Local strict checks, 34 
 
 ## Conditional form fields
 Unit and local browser tests passed, including script-free visibility and discarding a callback number when the request is withdrawn.
+
+## Editorial and media tools
+Migration 0018 records a separate editorial grant. Isolated local integration passed across 18 new MCP tools, including read-only and cross-site denial, competing revisions, redirects, simultaneous duplicate PNG uploads and conflicting metadata edits.
+
+Local verification passed with strict types, 35 unit tests, three installer tests, build, Worker dry run and all four Playwright scenarios. The editorial tests use the isolated setup-race installation to stay within the MCP request budget.

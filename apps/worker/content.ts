@@ -220,19 +220,20 @@ export async function siteUsage(c: C, id: string) {
 }
 content.get("/media", async (c) => {
   const s = await access(c);
-  return c.json(
-    (
-      await query(
-        c,
-        `SELECT a.id,name,width,height,bytes,created,coalesce(folder,'') folder,coalesce(alt,'') alt,coalesce(version,0) version,
+  return c.json(await listAssets(c, s.id));
+});
+export async function listAssets(c: C, site: string) {
+  return (
+    await query(
+      c,
+      `SELECT a.id,name,width,height,bytes,created,coalesce(folder,'') folder,coalesce(alt,'') alt,coalesce(version,0) version,
  (SELECT count(DISTINCT p.id) FROM pages p LEFT JOIN json_each(p.document,'$.blocks') b ON 1=1 WHERE p.site=a.site AND p.archived=0 AND (json_extract(b.value,'$.image')=a.id OR json_extract(p.document,'$.article.featured')=a.id)) drafts,
  (SELECT count(DISTINCT json_extract(t.value,'$.id')) FROM site_design d,json_each(d.data,'$.components') t,json_each(t.value,'$.blocks') b WHERE d.site=a.site AND json_extract(b.value,'$.image')=a.id) components
  FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? ORDER BY created DESC`,
-        s.id,
-      ).all()
-    ).results,
-  );
-});
+      site,
+    ).all()
+  ).results;
+}
 content.post("/media/:asset/details", async (c) => {
   const s = await access(c, "edit");
   const id = z
@@ -246,24 +247,7 @@ content.post("/media/:asset/details", async (c) => {
       alt: z.string().trim().max(300),
     })
     .parse(await c.req.json());
-  const result = await query(
-    c,
-    `INSERT INTO media_details(site,asset,folder,alt,version)
- SELECT site,id,?,?,1 FROM assets WHERE site=? AND id=? AND (?=0 OR EXISTS (SELECT 1 FROM media_details WHERE site=? AND asset=? AND version=?))
- ON CONFLICT(site,asset) DO UPDATE SET folder=excluded.folder,alt=excluded.alt,version=media_details.version+1 WHERE media_details.version=?
- RETURNING version`,
-    folder,
-    alt,
-    s.id,
-    id,
-    version,
-    s.id,
-    id,
-    version,
-    version,
-  ).first();
-  if (!result)
-    fail(409, "Image unavailable or changed. Refresh before editing.");
+  const result = await editAsset(c, s.id, id, version, folder, alt);
   await audit(c, "media.details", s.workspace, s.id).run();
   return c.json(result);
 });
@@ -272,24 +256,7 @@ content.post("/media", async (c) => {
   const data = z
     .strictObject({ name, base64: z.base64().max(230000) })
     .parse(await c.req.json());
-  const bytes = Buffer.from(data.base64, "base64");
-  const { width, height } = inspectPNG(bytes);
-  const id = createHash("sha256").update(bytes).digest("hex");
-  await c.env.BUCKET.put("sites/" + s.id + "/media/" + id, bytes);
-  await c.env.DB.batch([
-    query(
-      c,
-      "INSERT OR IGNORE INTO assets VALUES(?,?,?,?,?,?,?)",
-      s.id,
-      id,
-      data.name,
-      width,
-      height,
-      bytes.length,
-      Date.now(),
-    ),
-    audit(c, "asset.added", s.workspace, s.id),
-  ]);
+  const id = await storeImage(c, s, data, false);
   return c.json({ id });
 });
 content.get("/media/:asset", async (c) => {
@@ -452,4 +419,61 @@ export function parseItem(schema: z.infer<typeof fields>, values: unknown) {
       url: z.url({ protocol: /^https$/ }).max(3000),
     }[f.type].parse(value);
   });
+}
+
+export async function editAsset(
+  c: C,
+  site: string,
+  id: string,
+  version: number,
+  folder: string,
+  alt: string,
+) {
+  const result = await query(
+    c,
+    `INSERT INTO media_details(site,asset,folder,alt,version)
+ SELECT site,id,?,?,1 FROM assets WHERE site=? AND id=? AND (?=0 OR EXISTS (SELECT 1 FROM media_details WHERE site=? AND asset=? AND version=?))
+ ON CONFLICT(site,asset) DO UPDATE SET folder=excluded.folder,alt=excluded.alt,version=media_details.version+1 WHERE media_details.version=?
+ RETURNING version`,
+    folder,
+    alt,
+    site,
+    id,
+    version,
+    site,
+    id,
+    version,
+    version,
+  ).first();
+  if (!result)
+    fail(409, "Image unavailable or changed. Refresh before editing.");
+  return result;
+}
+
+export async function storeImage(
+  c: C,
+  s: { id: string; workspace: string },
+  data: { name: string; base64: string },
+  preview: boolean,
+) {
+  const bytes = Buffer.from(data.base64, "base64");
+  const { width, height } = inspectPNG(bytes);
+  const id = createHash("sha256").update(bytes).digest("hex");
+  if (preview) return id;
+  await c.env.BUCKET.put("sites/" + s.id + "/media/" + id, bytes);
+  await c.env.DB.batch([
+    query(
+      c,
+      "INSERT OR IGNORE INTO assets VALUES(?,?,?,?,?,?,?)",
+      s.id,
+      id,
+      data.name,
+      width,
+      height,
+      bytes.length,
+      Date.now(),
+    ),
+    audit(c, "asset.added", s.workspace, s.id),
+  ]);
+  return id;
 }

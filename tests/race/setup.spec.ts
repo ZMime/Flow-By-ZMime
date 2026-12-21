@@ -1,3 +1,4 @@
+import { importJWK, SignJWT } from "jose";
 import { test, expect } from "@playwright/test";
 test("only one deployment owner can claim, losing transaction leaves no user", async ({
   request,
@@ -53,4 +54,215 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       })
     ).status(),
   ).toBe(401);
+
+  await test.step("Editorial workflows in an isolated installation", async () => {
+    const path = "/api/v1/",
+      p = request,
+      b = sites[0].id,
+      a = crypto.randomUUID(),
+      formSite = "sites/" + b + "/",
+      addr = baseURL + "/s/" + b + "/";
+    const get = async (url: string) => (await p.get(path + url)).json();
+    const post = (url: string, data: unknown) =>
+      p.post(path + url, { data, headers });
+    const endpoint = baseURL + "/mcp";
+    const keypair = await importJWK(
+      JSON.parse(process.env.QA_PRIVATE!),
+      "ES256",
+    );
+    const jwt = (scope: string, audience = endpoint) =>
+      new SignJWT({ scope, client_id: "test" })
+        .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+        .setSubject("agent")
+        .setAudience(audience)
+        .setIssuer("https://issuer.example.org")
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(keypair);
+    const rpc = async (bearer: string, name: string, args: object) =>
+      p.post("/mcp", {
+        headers: {
+          Authorization: "Bearer " + bearer,
+          Accept: "application/json, text/event-stream",
+        },
+        data: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: args },
+        },
+      });
+    const newGrant = async (permission: string) =>
+      (
+        await (
+          await post(formSite + "connections", {
+            subject: "agent",
+            client: "test",
+            permission,
+          })
+        ).json()
+      ).id;
+    const removeGrant = async (id: string) =>
+      expect((await post(formSite + "connections/revoke", { id })).ok()).toBe(
+        true,
+      );
+    const untrusted = (result: {
+      content: { text: string }[];
+      isError?: boolean;
+    }) => {
+      expect(result.isError, result.content[0].text).toBeFalsy();
+      return JSON.parse(result.content[0].text).untrusted_content;
+    };
+    const proposed = {
+      site: b,
+      slug: "orchard",
+      request: crypto.randomUUID(),
+      title: "Visit the orchard",
+      body: "Open in April",
+      description: "Seasonal hours",
+    };
+    const call = async (token: string, name: string, args: object) => {
+      const response = await rpc(token, name, args);
+      expect(response.status(), name).toBe(200);
+      return (await response.json()).result;
+    };
+    const authorGrant = await newGrant("author"),
+      author = await jwt("flow:read flow:author"),
+      reader = await jwt("flow:read");
+    const postDraft = untrusted(
+      await call(author, "create_post", { ...proposed, dryRun: false }),
+    );
+    const created = (await get(formSite + "pages")).find(
+      (item: { slug: string }) => !item.slug,
+    );
+    await removeGrant(authorGrant);
+    const editGrant = await newGrant("editorial");
+    const editor = await jwt("flow:read flow:editorial");
+    const book = { site: b, page: postDraft.id, version: 1 };
+    const write = { dryRun: false, confirm: true };
+    const renamePost = { ...book, title: "Orchard updates" };
+    expect((await call(reader, "update_post", renamePost)).isError).toBe(true);
+    expect(
+      (await call(editor, "update_post", { ...renamePost, site: a })).isError,
+    ).toBe(true);
+    expect(
+      (await call(editor, "update_post", { ...renamePost, dryRun: false }))
+        .isError,
+    ).toBe(true);
+    expect(untrusted(await call(editor, "update_post", renamePost)).saved).toBe(
+      false,
+    );
+    const editPost = () =>
+      call(editor, "update_post", { ...renamePost, ...write });
+    expect(
+      (await Promise.all([editPost(), editPost()])).filter((x) => x.isError),
+    ).toHaveLength(1);
+    for (const [tool, v] of [
+      ["manage_categories", 2],
+      ["manage_tags", 3],
+    ] as const) {
+      expect(
+        untrusted(
+          await call(editor, tool, {
+            ...book,
+            ...write,
+            version: v,
+            values: ["An orchard"],
+          }),
+        ).version,
+      ).toBe(v + 1);
+    }
+    const pageCopy = crypto.randomUUID();
+    const copyDraft = {
+      site: b,
+      page: created.id,
+      version: 1,
+      copy: pageCopy,
+      title: "New page",
+      slug: "opening-hours",
+      ...write,
+    };
+    untrusted(await call(editor, "duplicate_page", copyDraft));
+    const modify = async (name: string, version: number, args: object = {}) =>
+      untrusted(
+        await call(editor, name, {
+          site: b,
+          page: pageCopy,
+          version,
+          ...args,
+          ...write,
+        }),
+      );
+    await modify("update_page", 1, { title: "Hours" });
+    const blockId = (
+      await modify("create_element", 2, { tag: "h2", text: "Hours" })
+    ).element;
+    const secondId = (
+      await modify("duplicate_element", 3, { element: blockId })
+    ).copy;
+    await modify("move_element", 4, { element: secondId, before: blockId });
+    await modify("remove_element", 5, { element: blockId });
+    await modify("archive_page", 6);
+    const readCopy = () => get(formSite + "pages/" + pageCopy);
+    expect((await readCopy()).archived).toBe(1);
+    await modify("restore_page_version", 7, { revision: 1 });
+    expect((await readCopy()).title).toBe("New page");
+    expect((await readCopy()).archived).toBe(0);
+    expect((await p.get(addr + "opening-hours")).status()).toBe(404);
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const upload = { site: b, name: "sample.png", base64: png };
+    expect((await call(reader, "upload_asset", upload)).isError).toBe(true);
+    const asset = untrusted(await call(editor, "upload_asset", upload)).id;
+    expect(
+      untrusted(await call(reader, "list_assets", { site: b })).total,
+    ).toBe(0);
+    const send = () => call(editor, "upload_asset", { ...upload, ...write });
+    for (const r of await Promise.all([send(), send()]))
+      expect(untrusted(r).id).toBe(asset);
+    expect(
+      untrusted(await call(reader, "find_unused_assets", { site: b })).total,
+    ).toBe(1);
+    const meta = {
+      site: b,
+      asset,
+      version: 0,
+      folder: "Plants",
+      alt: "Orchard",
+      ...write,
+    };
+    expect((await call(reader, "update_asset_metadata", meta)).isError).toBe(
+      true,
+    );
+    const change = () => call(editor, "update_asset_metadata", meta);
+    expect(
+      (await Promise.all([change(), change()])).filter((x) => x.isError),
+    ).toHaveLength(1);
+    await modify("update_page", 8, { title: "Hours", slug: "hours" });
+    const target = { site: b, page: pageCopy };
+    expect(
+      untrusted(await call(reader, "suggest_redirects", target)).suggestions,
+    ).toContainEqual({ slug: "opening-hours" });
+    const route = {
+      ...target,
+      version: 9,
+      from: "opening-hours",
+      status: 301,
+      ...write,
+    };
+    expect((await call(reader, "create_redirect", route)).isError).toBe(true);
+    const addRoute = () => call(editor, "create_redirect", route);
+    expect(
+      (await Promise.all([addRoute(), addRoute()])).filter((x) => x.isError),
+    ).toHaveLength(1);
+    expect(
+      untrusted(
+        await call(reader, "validate_structured_data", {
+          site: b,
+          page: postDraft.id,
+        }),
+      ).valid,
+    ).toBe(true);
+    await removeGrant(editGrant);
+  });
 });

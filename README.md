@@ -28,9 +28,9 @@ See [authenticator setup](DEPLOYMENT.md#optional-authenticator-app-sign-in) befo
 
 ### Preview boundaries
 
-- [Connected editing](MCP_SPECIFICATION.md) requires your own OAuth provider. Forty-three MCP tools cover draft creation, SEO, text, responsive styles, release validation and optional aggregate reports. Authoring, shared library editing and analytics require separate grants.
+- [Connected editing](MCP_SPECIFICATION.md) requires your own OAuth provider. Sixty-one MCP tools cover draft creation, SEO, text, responsive styles, release validation and optional aggregate reports. Authoring, shared library editing and analytics require separate grants.
 - Site snapshots import or clone into a private website. Submissions stay on the original site. Keep independent D1 and R2 backups.
 - Review saved drafts, stage a release privately or schedule activation. Scheduled publishing uses a five-minute Cron Trigger. Static ZIP downloads link to live forms.
-- For an existing preview, preserve all bindings and apply migrations through 0017. See the [upgrade notes](DEPLOYMENT.md).
+- For an existing preview, preserve all bindings and apply migrations through 0018. See the [upgrade notes](DEPLOYMENT.md).
 - Custom domains require manual operator configuration. Full design systems and managed OAuth onboarding remain on the [backlog](docs/INVENTORY.md).
 - [Signed updates](UPDATE_POLICY.md) use an independent Git checkout and pinned release key. No release keys are bundled. Owners can verify notices offline or opt in to network checks in [Worker settings](DEPLOYMENT.md). [Analytics](DEPLOYMENT.md#optional-analytics) requires an opt-in storage binding and a per-site switch.

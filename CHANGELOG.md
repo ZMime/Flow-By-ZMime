@@ -19,3 +19,5 @@ Added media folders, image cropping, bulk upload, form presets and redirects, op
 Migration 0015 adds optional site extensions for designer presets and SEO checks. Only versioned declarative JSON manifests are accepted. Users retain previously inserted content when extensions are removed.
 
 Added batch collection imports, seven separately granted collection tools, post covers and archive navigation, domain routing diagnostics, release and hostname MCP tools, and optional authenticator-app sign-in. Apply 0016 and 0017. See the deployment guide for encryption key requirements and rollback restrictions.
+
+Migrations 0016 through 0018 add collection imports, optional authenticator enrollment and a separate editorial MCP grant. Also added static blog archives, alias diagnostics, conditional form fields and connected media, draft and SEO workflows.

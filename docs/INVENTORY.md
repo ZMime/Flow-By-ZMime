@@ -794,20 +794,20 @@ Never hardcode the following in deployments.
 - [x] list_pages
 - [x] get_page
 - [x] create_page
-- [ ] update_page
-- [ ] duplicate_page
-- [ ] archive_page
+- [x] update_page
+- [x] duplicate_page
+- [x] archive_page
 - [x] get_page_history
-- [ ] restore_page_version
+- [x] restore_page_version
 
 **Visual design**
 
 - [x] get_document
-- [ ] create_element
+- [x] create_element
 - [x] update_element
-- [ ] move_element
-- [ ] duplicate_element
-- [ ] remove_element
+- [x] move_element
+- [x] duplicate_element
+- [x] remove_element
 - [x] update_styles
 - [x] update_responsive_styles
 - [x] create_component
@@ -830,10 +830,10 @@ Never hardcode the following in deployments.
 
 - [x] list_posts
 - [x] create_post
-- [ ] update_post
+- [x] update_post
 - [ ] schedule_post
-- [ ] manage_categories
-- [ ] manage_tags
+- [x] manage_categories
+- [x] manage_tags
 
 **SEO**
 
@@ -842,17 +842,17 @@ Never hardcode the following in deployments.
 - [x] get_seo_metadata
 - [x] update_seo_metadata
 - [x] inspect_internal_links
-- [ ] suggest_redirects
-- [ ] create_redirect
-- [ ] validate_structured_data
+- [x] suggest_redirects
+- [x] create_redirect
+- [x] validate_structured_data
 
 **Media**
 
-- [ ] list_assets
-- [ ] upload_asset
-- [ ] update_asset_metadata
+- [x] list_assets
+- [x] upload_asset
+- [x] update_asset_metadata
 - [ ] optimize_asset
-- [ ] find_unused_assets
+- [x] find_unused_assets
 
 **Performance**
 
