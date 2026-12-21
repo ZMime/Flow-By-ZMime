@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0015 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 32 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0016 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 39 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -122,3 +122,6 @@ Added individual session revocation and authenticated password changes. Verified
 Migration 0015 adds a per-site registry. Version 1 allows editable designer presets and release review checks. Verified editor insertion and undo, guest rejection, schema and permission mismatch rejection, UI installation, explicit enabling, review notes, concurrent upgrades, disabled updates and removal. All 30 unit tests, three installer tests, four browser scenarios, build, type check and Worker dry run passed locally. Executable plugins, external delivery, custom field types and new MCP registrations remain open.
 
 Verification of 34aa635 also included the production dependency audit, signed source upgrade and rollback, three transfer tests, nine Lighthouse runs and hosted Verify. All passed. See [lab results](PERFORMANCE_BUDGETS.md) for individual variations. The upgrade test uses a synthetic compatible source change. Installations must apply schema upgrades separately.
+
+## Import collection records
+Migration 0016 enables batch imports and seven collection tools under a separate grant. Strict types, 30 unit and three installer tests, build, dry run and all four local browser scenarios passed. Tested UI preview, cross-site rejection, missing scope, malformed rows, concurrent retries, stale revisions and revocation. Schema changes are limited to collection renaming.

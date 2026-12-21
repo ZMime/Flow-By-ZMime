@@ -82,6 +82,9 @@ export function Connections({ site }: { site: string }) {
                   <option value="analytics">
                     Read drafts and aggregate analytics
                   </option>
+                  <option value="collections">
+                    Read drafts and manage collection records
+                  </option>
                   <option value="library">
                     Read drafts, edit site components and colors
                   </option>

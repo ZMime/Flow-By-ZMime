@@ -818,13 +818,13 @@ Never hardcode the following in deployments.
 
 **CMS**
 
-- [ ] list_collections
-- [ ] create_collection
-- [ ] update_collection
-- [ ] list_collection_items
-- [ ] create_collection_item
-- [ ] update_collection_item
-- [ ] import_collection_items
+- [x] list_collections
+- [x] create_collection
+- [x] update_collection
+- [x] list_collection_items
+- [x] create_collection_item
+- [x] update_collection_item
+- [x] import_collection_items
 
 **Blog**
 

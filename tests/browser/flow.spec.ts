@@ -271,13 +271,11 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(400);
   await button("Extensions");
-  await page
-    .getByLabel("Extension manifest")
-    .setInputFiles({
-      name: "card.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(plugin)),
-    });
+  await page.getByLabel("Extension manifest").setInputFiles({
+    name: "card.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(plugin)),
+  });
   await button("Install disabled");
   await button("Enable Studio card");
   await expect(
@@ -773,6 +771,44 @@ test("installation, recovery and tenant boundaries", async ({
       })
     ).status(),
   ).toBe(200);
+  const importCollection = (
+    await (
+      await post(base + "collections", {
+        name: "Inventory",
+        fields: [{ label: "Quantity", type: "number", required: true }],
+      })
+    ).json()
+  ).id;
+  const importPath = base + "collections/" + importCollection;
+  const importRequest = {
+    request: crypto.randomUUID(),
+    rows: [[1], ["bad"]],
+    dryRun: false,
+  };
+  expect(
+    (
+      await g(collections + "/" + collection + "/import", importRequest)
+    ).status(),
+  ).toBe(404);
+  expect((await post(importPath + "/import", importRequest)).status()).toBe(
+    400,
+  );
+  expect(await get(importPath)).toHaveLength(0);
+  await button("Collections");
+  await page.getByRole("button", { name: /Inventory/ }).click();
+  await page.getByText("Import records").click();
+  await page
+    .getByLabel("Records file")
+    .setInputFiles({
+      name: "items.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("[[25],[30]]"),
+    });
+  await expect(page.getByText("Review 2 records")).toBeVisible();
+  expect(await get(importPath)).toHaveLength(0);
+  await button("Append records");
+  await expect(page.getByText("Imported 2 records")).toBeVisible();
+  expect(await get(importPath)).toHaveLength(2);
   await button("Media");
   await page.getByLabel("Image shape").selectOption("Square");
   await fill("Filter images", "Seedling");
@@ -1442,6 +1478,73 @@ test("installation, recovery and tenant boundaries", async ({
   };
   expect((await call(author, "create_page", proposed)).isError).toBe(true);
   await removeGrant(reportGrant);
+  const collectionGrant = await newGrant("collections");
+  const cms = await jwt("flow:read flow:collections");
+  const schemaArgs = {
+    site: b,
+    collection: crypto.randomUUID(),
+    name: "Stock",
+    fields: [{ label: "Count", type: "number", required: true }],
+  };
+  expect((await call(reader, "list_collections", { site: b })).isError).toBe(
+    true,
+  );
+  expect((await call(cms, "list_collections", { site: a })).isError).toBe(true);
+  untrusted(await call(cms, "create_collection", schemaArgs));
+  expect(
+    untrusted(await call(cms, "list_collections", { site: b })),
+  ).toHaveLength(0);
+  untrusted(
+    await call(cms, "create_collection", { ...schemaArgs, dryRun: false }),
+  );
+  const targetCollection = { site: b, collection: schemaArgs.collection };
+  const rename = {
+    ...targetCollection,
+    name: "Products",
+    previous: "Stock",
+    dryRun: false,
+  };
+  untrusted(await call(cms, "update_collection", rename));
+  expect((await call(cms, "update_collection", rename)).isError).toBe(true);
+  const one = untrusted(
+    await call(cms, "create_collection_item", {
+      ...targetCollection,
+      data: [1],
+      request: crypto.randomUUID(),
+      dryRun: false,
+    }),
+  );
+  const rows = {
+    ...targetCollection,
+    request: crypto.randomUUID(),
+    rows: [[2], [3]],
+    dryRun: false,
+  };
+  const append = () => call(cms, "import_collection_items", rows);
+  const results = await Promise.all([append(), append()]);
+  expect(untrusted(results[0])).toEqual(untrusted(results[1]));
+  expect(
+    (await call(cms, "import_collection_items", { ...rows, rows: [[4]] }))
+      .isError,
+  ).toBe(true);
+  const updateRow = () =>
+    call(cms, "update_collection_item", {
+      ...targetCollection,
+      item: one.ids[0],
+      version: 1,
+      data: [5],
+      dryRun: false,
+    });
+  expect(
+    (await Promise.all([updateRow(), updateRow()])).filter((r) => r.isError),
+  ).toHaveLength(1);
+  const records = untrusted(
+    await call(cms, "list_collection_items", targetCollection),
+  );
+  expect(records).toHaveLength(3);
+  expect(records[2].data).toEqual([5]);
+  await removeGrant(collectionGrant);
+  expect((await rpc(cms, "list_collections", { site: b })).status()).toBe(403);
   const authorGrant = await newGrant("author");
   expect(
     (await call(reporter, "get_site_analytics", { site: b })).isError,

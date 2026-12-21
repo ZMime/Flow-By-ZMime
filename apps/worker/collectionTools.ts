@@ -1,0 +1,299 @@
+import { z } from "zod";
+import { Hono } from "hono";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { Permit, Output } from "./workflows";
+import { name } from "../../packages/core";
+import { digest } from "../../packages/auth";
+import { fields, parseItem } from "./content";
+import { access, login, audit, query, fail, type App, type C } from "./service";
+
+const site = z.uuid(),
+  collection = z.uuid(),
+  item = z.uuid(),
+  request = z.uuid(),
+  dryRun = z.boolean().default(true);
+const row = z
+  .array(z.union([z.string(), z.number(), z.boolean(), z.null()]))
+  .min(1)
+  .max(20);
+const batch = z.strictObject({
+  request,
+  rows: z.array(row).min(1).max(40),
+  dryRun,
+});
+async function schema(c: C, site: string, id: string) {
+  const result = await query(
+    c,
+    "SELECT fields FROM collections WHERE site=? AND id=?",
+    site,
+    id,
+  ).first<string>("fields");
+  if (!result) fail(404, "Collection unavailable.");
+  return fields.parse(JSON.parse(result));
+}
+async function insert(
+  c: C,
+  s: { id: string; workspace: string },
+  id: string,
+  input: z.infer<typeof batch>,
+) {
+  const shape = await schema(c, s.id, id);
+  const rows = input.rows.map((r, i) => {
+    try {
+      return parseItem(shape, r);
+    } catch {
+      fail(400, "Check required fields and types in row " + (i + 1) + ".");
+    }
+  });
+  if (input.dryRun) return { saved: false, rows };
+  const actor = login(c).id;
+  const fingerprint = digest(JSON.stringify([id, rows]));
+  const previous = async () => {
+    const record = await query(
+      c,
+      "SELECT ids,fingerprint FROM collection_imports WHERE site=? AND actor=? AND request=?",
+      s.id,
+      actor,
+      input.request,
+    ).first<{ ids: string; fingerprint: string }>();
+    if (!record) return;
+    if (record.fingerprint !== fingerprint)
+      fail(409, "Use a new request ID for a different import.");
+    return { saved: true, ids: JSON.parse(record.ids) as string[] };
+  };
+  const done = await previous();
+  if (done) return done;
+  const ids = rows.map(() => crypto.randomUUID());
+  try {
+    await c.env.DB.batch([
+      query(
+        c,
+        "INSERT INTO collection_imports VALUES(?,?,?,?,?,?)",
+        s.id,
+        actor,
+        input.request,
+        id,
+        fingerprint,
+        JSON.stringify(ids),
+      ),
+      ...rows.map((r, i) =>
+        query(
+          c,
+          "INSERT INTO collection_items VALUES(?,?,?,?,1)",
+          s.id,
+          id,
+          ids[i],
+          JSON.stringify(r),
+        ),
+      ),
+      audit(c, "collection.import." + rows.length, s.workspace, s.id),
+    ]);
+  } catch (error) {
+    const committed = await previous();
+    if (committed) return committed;
+    throw error;
+  }
+  return { saved: true, ids };
+}
+export const imports = new Hono<App>();
+imports.post("/collections/:collection/import", async (c) => {
+  const s = await access(c, "edit");
+  return c.json(
+    await insert(
+      c,
+      s,
+      collection.parse(c.req.param("collection")),
+      batch.parse(await c.req.json()),
+    ),
+  );
+});
+export function collectionTools(
+  c: C,
+  server: McpServer,
+  permit: Permit,
+  output: Output,
+) {
+  const allowed = (site: string, tool: string) =>
+    permit(site, tool, "collections");
+  server.registerTool(
+    "list_collections",
+    {
+      description:
+        "Read field definitions in this website. Requires collection access.",
+      inputSchema: { site, offset: z.number().int().nonnegative().default(0) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ site, offset }) => {
+      await allowed(site, "list_collections");
+      const rows = await query(
+        c,
+        "SELECT id,name,fields FROM collections WHERE site=? ORDER BY name,id LIMIT 25 OFFSET ?",
+        site,
+        offset,
+      ).all<{ id: string; name: string; fields: string }>();
+      return output(
+        rows.results.map((r) => ({ ...r, fields: JSON.parse(r.fields) })),
+      );
+    },
+  );
+  server.registerTool(
+    "create_collection",
+    {
+      description:
+        "Preview or create a typed collection. Supply a fresh UUID as collection.",
+      inputSchema: { site, collection, name, fields, dryRun },
+    },
+    async ({ site, collection, name, fields, dryRun }) => {
+      const s = await allowed(site, "create_collection");
+      if (dryRun) return output({ collection, name, fields });
+      await c.env.DB.batch([
+        query(
+          c,
+          "INSERT INTO collections VALUES(?,?,?,?)",
+          site,
+          collection,
+          name,
+          JSON.stringify(fields),
+        ),
+        audit(c, "collection.created", s.workspace, site),
+      ]);
+      return output({ collection });
+    },
+  );
+  server.registerTool(
+    "update_collection",
+    {
+      description:
+        "Rename a collection if its name is unchanged. Existing field positions stay intact.",
+      inputSchema: { site, collection, name, previous: name, dryRun },
+    },
+    async ({ site, collection, name, previous, dryRun }) => {
+      await allowed(site, "update_collection");
+      const current = await query(
+        c,
+        "SELECT name FROM collections WHERE site=? AND id=?",
+        site,
+        collection,
+      ).first<string>("name");
+      if (current !== previous) throw Error("Reload the collection.");
+      if (
+        !dryRun &&
+        !(
+          await query(
+            c,
+            "UPDATE collections SET name=? WHERE site=? AND id=? AND name=?",
+            name,
+            site,
+            collection,
+            previous,
+          ).run()
+        ).meta.changes
+      )
+        throw Error("Reload the collection.");
+      return output({ collection, name, previous, saved: !dryRun });
+    },
+  );
+  server.registerTool(
+    "list_collection_items",
+    {
+      description:
+        "Read typed collection rows with versions. Newest inserts first.",
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        site,
+        collection,
+        offset: z.number().int().nonnegative().default(0),
+        limit: z.number().int().min(1).max(25).default(10),
+      },
+    },
+    async ({ site, collection, offset, limit }) => {
+      await allowed(site, "list_collection_items");
+      await schema(c, site, collection);
+      const rows = await query(
+        c,
+        "SELECT id,data,version FROM collection_items WHERE site=? AND collection=? ORDER BY rowid DESC LIMIT ? OFFSET ?",
+        site,
+        collection,
+        limit,
+        offset,
+      ).all<{ id: string; data: string; version: number }>();
+      return output(
+        rows.results.map((r) => ({ ...r, data: JSON.parse(r.data) })),
+      );
+    },
+  );
+  server.registerTool(
+    "create_collection_item",
+    {
+      description:
+        "Preview or append values in field order. Reuse request UUID on retries.",
+      inputSchema: { site, collection, request, data: row, dryRun },
+    },
+    async ({ site, collection, request, data, dryRun }) =>
+      output(
+        await insert(
+          c,
+          await allowed(site, "create_collection_item"),
+          collection,
+          { request, rows: [data], dryRun },
+        ),
+      ),
+  );
+  server.registerTool(
+    "import_collection_items",
+    {
+      description:
+        "Preview or atomically append up to 40 rows in field order. Reuse request UUID on retries.",
+      inputSchema: { site, collection, ...batch.shape },
+    },
+    async ({ site, collection, ...input }) =>
+      output(
+        await insert(
+          c,
+          await allowed(site, "import_collection_items"),
+          collection,
+          input,
+        ),
+      ),
+  );
+  server.registerTool(
+    "update_collection_item",
+    {
+      description: "Preview or replace one record at its current revision.",
+      inputSchema: {
+        site,
+        collection,
+        item,
+        version: z.number().int().positive(),
+        data: row,
+        dryRun,
+      },
+    },
+    async ({ site, collection, item, version, data, dryRun }) => {
+      await allowed(site, "update_collection_item");
+      const next = parseItem(await schema(c, site, collection), data);
+      const before = await query(
+        c,
+        "SELECT data FROM collection_items WHERE site=? AND collection=? AND id=? AND version=?",
+        site,
+        collection,
+        item,
+        version,
+      ).first<string>("data");
+      if (!before) throw Error("Reload the record.");
+      if (dryRun)
+        return output({ previous: JSON.parse(before), next, version });
+      const saved = await query(
+        c,
+        "UPDATE collection_items SET data=?,version=version+1 WHERE site=? AND collection=? AND id=? AND version=?",
+        JSON.stringify(next),
+        site,
+        collection,
+        item,
+        version,
+      ).run();
+      if (!saved.meta.changes) throw Error("Reload the record.");
+      return output({ item, version: version + 1 });
+    },
+  );
+}

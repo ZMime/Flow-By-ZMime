@@ -1,3 +1,4 @@
+import { collectionTools } from "./collectionTools";
 import { libraryWorkflows } from "./libraryWorkflows";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -15,7 +16,13 @@ import {
 } from "./content";
 import { query, login, type C } from "./service";
 export type Capability =
-  "library" | "author" | "analytics" | "read" | "edit" | "design";
+  | "collections"
+  | "library"
+  | "author"
+  | "analytics"
+  | "read"
+  | "edit"
+  | "design";
 export type Permit = (
   site: string,
   action: string,
@@ -30,6 +37,7 @@ export function workflows(
   permit: Permit,
   output: Output,
 ) {
+  collectionTools(c, server, permit, output);
   libraryWorkflows(c, server, permit, output);
   server.registerTool(
     "get_site_usage",

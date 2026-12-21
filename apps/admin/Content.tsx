@@ -512,6 +512,8 @@ type Item = {
   version: number;
 };
 function Collections({ base, edit }: { base: string; edit: boolean }) {
+  const [preview, P] = useState<{ request: string; rows: Item["data"][] }>();
+  const [notice, N] = useState("");
   const [list, L] = useState<Collection[]>([]),
     [current, C] = useState<Collection>(),
     [items, I] = useState<Item[]>([]),
@@ -569,7 +571,104 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
         )
       ) : (
         <>
-          <button onClick={() => C(undefined)}>All collections</button>
+          <button
+            disabled={busy}
+            onClick={() => {
+              C(undefined);
+              P(undefined);
+              N("");
+            }}
+          >
+            All collections
+          </button>
+          {edit && (
+            <details className="listing">
+              <summary>Import records</summary>
+              <p>
+                Choose JSON containing up to 40 rows. Use an array per row with
+                values in this order.
+              </p>
+              <p>
+                {current.fields
+                  .map((f) => f.label + " (" + f.type + ")")
+                  .join(" · ")}
+              </p>
+              <label>
+                Records file
+                <input
+                  type="file"
+                  accept=".json"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    P(undefined);
+                    N("");
+                    if (file)
+                      void run(async () => {
+                        if (file.size > 240000)
+                          throw Error("Choose JSON under 240 KB.");
+                        const request = crypto.randomUUID();
+                        const result = await api<{ rows: Item["data"][] }>(
+                          url + "/" + current.id + "/import",
+                          {
+                            request,
+                            rows: JSON.parse(await file.text()),
+                            dryRun: true,
+                          },
+                        );
+                        P({ request, rows: result.rows });
+                      });
+                  }}
+                />
+              </label>
+              {preview && (
+                <>
+                  <h3>Review {preview.rows.length} records</h3>
+                  <div style={{ maxHeight: 260, overflow: "auto" }}>
+                    <table>
+                      <thead>
+                        <tr>
+                          {current.fields.map((f) => (
+                            <th key={f.label}>{f.label}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.rows.map((r, i) => (
+                          <tr key={i}>
+                            {r.map((v, k) => (
+                              <td key={k}>{String(v ?? "—")}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await api(url + "/" + current.id + "/import", {
+                          ...preview,
+                          dryRun: false,
+                        });
+                        P(undefined);
+                        N("Imported " + preview.rows.length + " records");
+                        await read(current);
+                      })
+                    }
+                  >
+                    Append records
+                  </button>
+                  <button disabled={busy} onClick={() => P(undefined)}>
+                    Cancel import
+                  </button>
+                </>
+              )}
+              {notice && <p role="status">{notice}</p>}
+            </details>
+          )}
           {items.map((i) => (
             <div className="listing" key={i.id}>
               {current.fields.map((f, k) => (

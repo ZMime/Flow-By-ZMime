@@ -96,3 +96,6 @@ Select your name in the sidebar and open Active sessions. Flow marks your curren
 
 ## Site extensions
 See the [extension example](API.md#declarative-site-extensions) for a designer preset and SEO rules. A manager must enable each installed version. Reopen the designer after changing the extension list.
+
+## Import collection records
+In Collections open a collection and choose Import records. Upload a JSON array of up to 40 arrays in schema order, such as [[5],[4]] for one numeric field. Review the parsed values before choosing Append records. Invalid rows stop the entire import. Separate uploads append separate batches. Records are displayed newest first. Stay within the backup limit of 40 records per site when using content snapshots.
