@@ -121,3 +121,8 @@ Import a file and review the block list. Replace draft blocks preserves the dest
 Select up to 50 images in Media and enter a folder, or leave it blank to move them to Unfiled. Selection survives filtering. Moves retain alt text and fail as a group if another editor changed a selection.
 
 The Pages and Blog lists show a language and translation group for each active draft. Coverage counts the default locale and languages in use across active pages and posts. Standalone pages have no group. Missing and duplicate languages are evaluated separately for pages and posts. Complete coverage does not verify translation quality.
+
+## Workspace template history
+Workspace owners and admins can open Page templates → Workspace templates in the designer. Load revisions, choose a name, and share the current blocks. Each name has its own sequential history. Select Review to inspect an older revision before replacing the current draft blocks. Undo remains available. To restore a prior version in the library, share it again as the next revision. File export revision labels are independent of this sequence.
+
+Each workspace keeps up to 100 revisions of 85 KB each. History is append-only. Exclude sensitive content before sharing. Workspace layouts are separate from site snapshots. Export layouts individually for transfers.

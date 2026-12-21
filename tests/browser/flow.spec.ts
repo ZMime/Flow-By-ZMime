@@ -191,6 +191,21 @@ test("installation, recovery and tenant boundaries", async ({
   const pub = "sites/" + a + "/";
   const live = "/s/" + a + "/";
   const get = async (url: string) => (await p.get(path + url)).json();
+  const layoutPath = pub + "layouts";
+  const layoutInput = {
+    title: "Shared cover",
+    format: "flow-layout",
+    schema: 1,
+    revision: 1,
+    blocks: [element("h1", "Shared heading")],
+  };
+  expect((await g(layoutPath, layoutInput)).status()).toBe(404);
+  expect((await guest.request.get(path + layoutPath)).status()).toBe(404);
+  expect((await post(layoutPath, layoutInput)).status()).toBe(201);
+  const [savedLayout] = await get(layoutPath);
+  expect(
+    (await p.get(path + "sites/" + b + "/layouts/" + savedLayout.id)).status(),
+  ).toBe(404);
   const draftKey = { label: "Private draft test", scope: "drafts", days: 1 };
   expect((await g(pub + "keys", draftKey)).status()).toBe(404);
   expect(
@@ -653,25 +668,6 @@ test("installation, recovery and tenant boundaries", async ({
   });
   const move = { folder: "Garden", items: [{ id: image.id, version: 1 }] };
   expect((await g(pub + "media/move", move)).status()).toBe(404);
-  expect(
-    (
-      await post(pub + "media/move", {
-        folder: "Wrong",
-        items: [...move.items, { id: "0".repeat(64), version: 0 }],
-      })
-    ).status(),
-  ).toBe(409);
-  const moveFiles = () => post(pub + "media/move", move);
-  expect(
-    (await Promise.all([moveFiles(), moveFiles()]))
-      .map((r) => r.status())
-      .sort(),
-  ).toEqual([200, 409]);
-  expect((await get(pub + "media"))[0]).toMatchObject({
-    version: 2,
-    alt: "Seedling",
-    folder: "Garden",
-  });
   const backup = await (await post(pub + "backups", {})).json();
   const saved = await get(pub + "backups/" + backup.id);
   expect(saved.images[0].data).toBe(png);
@@ -878,6 +874,15 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Pages");
   await page.locator("button.listing").first().click();
   await page.getByText("Page templates", { exact: true }).click();
+  await page.getByText("Workspace templates", { exact: true }).click();
+  await button("Load revisions");
+  await button("Review Shared cover · v1");
+  await button("Replace draft blocks");
+  await expect(page.frameLocator("iframe").locator("h1")).toHaveText(
+    "Shared heading",
+  );
+  await button("Undo");
+  await page.getByText("Workspace templates", { exact: true }).click();
   const downloadLayout = page.waitForEvent("download");
   await button("Export template");
   const layoutFile = await downloadLayout;

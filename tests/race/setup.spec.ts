@@ -1,3 +1,4 @@
+import { element } from "../../packages/engine";
 import { importJWK, SignJWT } from "jose";
 import { test, expect } from "@playwright/test";
 test("only one deployment owner can claim, losing transaction leaves no user", async ({
@@ -65,6 +66,35 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     const get = async (url: string) => (await p.get(path + url)).json();
     const post = (url: string, data: unknown) =>
       p.post(path + url, { data, headers });
+    const pub = formSite;
+    const layoutPath = pub + "layouts";
+    const layoutInput = {
+      title: "Shared cover",
+      format: "flow-layout",
+      schema: 1,
+      revision: 1,
+      blocks: [element("h1", "Shared heading")],
+    };
+    expect(
+      (await post(layoutPath, { ...layoutInput, revision: 2 })).status(),
+    ).toBe(409);
+    const saveLayout = () => post(layoutPath, layoutInput);
+    expect(
+      (await Promise.all([saveLayout(), saveLayout()]))
+        .map((r) => r.status())
+        .sort(),
+    ).toEqual([201, 409]);
+    const [savedLayout] = await get(layoutPath);
+    expect(
+      (
+        await post(layoutPath, {
+          ...layoutInput,
+          revision: 2,
+          blocks: [element("h1", "Changed heading")],
+        })
+      ).status(),
+    ).toBe(201);
+    expect(await get(layoutPath + "/" + savedLayout.id)).toEqual(layoutInput);
     const endpoint = baseURL + "/mcp";
     const keypair = await importJWK(
       JSON.parse(process.env.QA_PRIVATE!),
@@ -238,6 +268,26 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     expect(
       (await Promise.all([change(), change()])).filter((x) => x.isError),
     ).toHaveLength(1);
+    const move = { folder: "Garden", items: [{ id: asset, version: 1 }] };
+    expect(
+      (
+        await post(pub + "media/move", {
+          folder: "Wrong",
+          items: [...move.items, { id: "0".repeat(64), version: 0 }],
+        })
+      ).status(),
+    ).toBe(409);
+    const moveFiles = () => post(pub + "media/move", move);
+    expect(
+      (await Promise.all([moveFiles(), moveFiles()]))
+        .map((r) => r.status())
+        .sort(),
+    ).toEqual([200, 409]);
+    expect((await get(pub + "media"))[0]).toMatchObject({
+      version: 2,
+      alt: "Orchard",
+      folder: "Garden",
+    });
     await modify("update_page", 8, { title: "Hours", slug: "hours" });
     const target = { site: b, page: pageCopy };
     expect(

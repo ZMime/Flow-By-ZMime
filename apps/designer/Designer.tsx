@@ -527,6 +527,9 @@ export default function Designer({
                 ),
             )}
             <Templates
+              workspacePath={
+                can(site.role, "manage") ? base + "layouts" : undefined
+              }
               title={d.title}
               blocks={blocks}
               replace={(next) => {

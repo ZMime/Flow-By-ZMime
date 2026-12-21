@@ -1,6 +1,7 @@
 export { SiteInsights } from "./insights";
 import { imports } from "./collectionTools";
 import { extensions } from "./extensions";
+import { layouts } from "./layouts";
 import { keys, external } from "./integrations";
 import { factors, requireFactor } from "./authenticator";
 import { analytics } from "./analytics";
@@ -609,6 +610,7 @@ api.route("/sites/:id", submissions);
 api.route("/sites/:id", connections);
 api.route("/sites/:id", designs);
 api.route("/sites/:id", backups);
+api.route("/sites/:id", layouts);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.route("/api/v1", api);

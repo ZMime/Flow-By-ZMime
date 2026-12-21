@@ -998,9 +998,9 @@ Never hardcode the following in deployments.
 - [x] Blank website.
 - [x] Template import.
 - [x] Template export.
-- [ ] Template versioning. Portable files include revision numbers. Stored history is pending.
+- [x] Template versioning. Workspace history and portable revision labels.
 - [x] Custom templates.
-- [ ] Workspace templates.
+- [x] Workspace templates.
 - [ ] Component libraries.
 - [ ] Shared design systems.
 

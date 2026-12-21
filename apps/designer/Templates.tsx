@@ -1,15 +1,33 @@
+import { api } from "../admin/ui";
 import { useState } from "react";
 import type { Block } from "../../packages/engine";
 import { layout, copyLayout } from "../../packages/engine/template";
 export function Templates({
   blocks,
+  workspacePath,
   title,
   replace,
 }: {
+  workspacePath?: string;
   blocks: Block[];
   title: string;
   replace: (next: Block[]) => void;
 }) {
+  const [library, setLibrary] =
+      useState<{ id: string; title: string; revision: number }[]>(),
+    [label, setLabel] = useState(title),
+    [busy, setBusy] = useState(false);
+  async function task(fn: () => Promise<void>) {
+    report("");
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      message(e);
+    } finally {
+      setBusy(false);
+    }
+  }
   const [revision, setRevision] = useState("1"),
     [error, report] = useState(""),
     [preview, setPreview] = useState<ReturnType<typeof layout>>();
@@ -85,6 +103,86 @@ export function Templates({
           }}
         />
       </label>
+      {workspacePath && (
+        <details>
+          <summary>Workspace templates</summary>
+          <p>
+            Workspace owners and admins can reuse all saved revisions across
+            sites. Saved text and forms remain in the workspace history. Check
+            for private content before sharing.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() =>
+              task(async () => setLibrary(await api(workspacePath)))
+            }
+          >
+            Load revisions
+          </button>
+          {library && (
+            <>
+              {library.map((item) => (
+                <button
+                  key={item.id}
+                  disabled={busy}
+                  onClick={() =>
+                    task(async () => {
+                      const template = layout(
+                        await api(workspacePath + "/" + item.id),
+                      );
+                      setPreview(template);
+                      setLabel(item.title);
+                    })
+                  }
+                >
+                  Review {item.title} · v{item.revision}
+                </button>
+              ))}
+              <label>
+                Workspace template name
+                <input
+                  maxLength={80}
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                />
+              </label>
+              <button
+                disabled={busy || !label.trim()}
+                onClick={() =>
+                  task(async () => {
+                    const revision =
+                      1 +
+                      Math.max(
+                        0,
+                        ...library
+                          .filter((x) => x.title === label.trim())
+                          .map((x) => x.revision),
+                      );
+                    const data = layout({
+                      format: "flow-layout",
+                      schema: 1,
+                      revision,
+                      title: label,
+                      blocks,
+                    });
+                    await api(workspacePath, data);
+                    setLibrary(await api(workspacePath));
+                  })
+                }
+              >
+                Share current blocks as v
+                {1 +
+                  Math.max(
+                    0,
+                    ...library
+                      .filter((x) => x.title === label.trim())
+                      .map((x) => x.revision),
+                  )}
+              </button>
+            </>
+          )}
+        </details>
+      )}
       {error && <p role="alert">{error}</p>}
       {preview && (
         <>

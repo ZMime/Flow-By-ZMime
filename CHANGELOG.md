@@ -23,3 +23,5 @@ Added batch collection imports, seven separately granted collection tools, post 
 Migrations 0016 through 0018 add collection imports, optional authenticator enrollment and a separate editorial MCP grant. Also added static blog archives, alias diagnostics, conditional form fields and connected media, draft and SEO workflows.
 
 Added ten starter designs, portable layout files with undo, translation coverage, bulk media moves, private MCP previews and atomic text edits. Existing installations retain their current schema and bindings.
+
+Migration 0019 adds workspace template history for owners and admins. Apply before opening shared revisions.
