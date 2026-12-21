@@ -33,6 +33,10 @@ type Report = {
   base: string;
 };
 export default function Publish({ site }: { site: Site }) {
+  const [single, choose] = useState(""),
+    [options, setOptions] = useState<
+      { id: string; title: string; archived: number }[]
+    >([]);
   const [mode, setMode] = useState("publish"),
     [time, setTime] = useState(""),
     [changes, setChanges] = useState<{
@@ -45,9 +49,17 @@ export default function Publish({ site }: { site: Site }) {
   const base = "sites/" + site.id + "/",
     { run, busy, error } = useTask(),
     allowed = can(site.role, "publish");
-  const refresh = async () => S(await api(base + "releases"));
+  const refresh = async () => {
+    const current = await api<Releases>(base + "releases");
+    S(current);
+    if (current.active && allowed) setOptions(await api(base + "pages"));
+    else choose("");
+    return current;
+  };
   useEffect(() => {
-    void run(refresh);
+    void run(async () => {
+      await refresh();
+    });
   }, []);
   function activate(id: string | null) {
     if (
@@ -86,15 +98,45 @@ export default function Publish({ site }: { site: Site }) {
             <History />
             Releases
           </button>
+          {allowed && state?.active && (
+            <label>
+              Release scope
+              <select
+                disabled={!!report}
+                onFocus={() =>
+                  void run(async () => {
+                    setOptions(await api(base + "pages"));
+                  })
+                }
+                value={single}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="">Whole website</option>
+                {options
+                  .filter((p) => !p.archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      Only {p.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           <button
             className="primary"
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await refresh();
+                const current = await refresh();
+                if (single && !current.active)
+                  throw Error("The website is offline. Review a full release.");
                 setMode("publish");
                 setTime("");
-                R(await api(base + "report"));
+                R(
+                  await api(
+                    base + "report" + (single ? "?page=" + single : ""),
+                  ),
+                );
               })
             }
           >
@@ -106,8 +148,16 @@ export default function Publish({ site }: { site: Site }) {
       {!report && !past && error}
       {report && (
         <Modal title="Review website" close={() => R(undefined)}>
+          {single && (
+            <p>
+              Only the saved draft for{" "}
+              <strong>{options.find((x) => x.id === single)?.title}</strong>{" "}
+              will change. Other pages use their live revisions. Navigation,
+              archives, feeds and sitemaps are rebuilt.
+            </p>
+          )}
           <p>
-            {report.count} saved drafts · {report.base} ·{" "}
+            {report.count} pages and posts · {report.base} ·{" "}
             {Math.ceil(report.bytes / 1024)} KB total
           </p>
           <details>
@@ -186,6 +236,7 @@ export default function Publish({ site }: { site: Site }) {
                       mode === "schedule"
                         ? new Date(time).getTime()
                         : undefined,
+                    page: single || undefined,
                     versions: report.versions,
                     etag: state?.etag,
                   });
@@ -202,7 +253,9 @@ export default function Publish({ site }: { site: Site }) {
                 ? "Stage release"
                 : mode === "schedule"
                   ? "Schedule release"
-                  : "Publish website"}
+                  : single
+                    ? "Publish selected draft"
+                    : "Publish website"}
             </button>
           )}
         </Modal>

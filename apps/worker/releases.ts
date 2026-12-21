@@ -8,6 +8,7 @@ export const prefix = (site: string, id: string) =>
   "sites/" + site + "/releases/" + id + "/";
 export const pointer = (site: string) => "sites/" + site + "/active.json";
 export type Manifest = {
+  shared?: string;
   routes: Redirect[];
   files: { key: string; hash: string }[];
   pages: { id: string; slug: string; title: string; version: number }[];

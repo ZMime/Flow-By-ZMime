@@ -831,7 +831,7 @@ Never hardcode the following in deployments.
 - [x] list_posts
 - [x] create_post
 - [x] update_post
-- [ ] schedule_post
+- [x] schedule_post
 - [x] manage_categories
 - [x] manage_tags
 
@@ -865,10 +865,10 @@ Never hardcode the following in deployments.
 
 - [x] create_preview
 - [x] validate_release
-- [ ] publish_site
-- [ ] publish_page
+- [x] publish_site
+- [x] publish_page
 - [x] list_releases
-- [ ] rollback_release
+- [x] rollback_release
 
 **Analytics**
 
@@ -893,7 +893,7 @@ Never hardcode the following in deployments.
 - [x] Site-specific authorization.
 - [x] Change previews.
 - [x] Dry-run operations.
-- [ ] Explicit publishing approval where required.
+- [x] Explicit publishing approval where required.
 - [ ] Destructive action approval.
 - [ ] Audit trails.
 - [ ] Version history.
@@ -910,7 +910,7 @@ Never hardcode the following in deployments.
 - [x] Rate limiting.
 - [ ] Consistent error responses.
 - [ ] Idempotency.
-- [ ] Webhooks.
+- [ ] Webhooks. Form events only.
 - [x] API versioning.
 
 ## 22. Authentication and authorization
@@ -954,8 +954,8 @@ Never hardcode the following in deployments.
 - [x] Redirects after submission.
 - [x] Form submission storage.
 - [x] CSV export.
-- [ ] Webhooks.
-- [ ] Email notifications through optional providers.
+- [x] Webhooks.
+- [x] Email notifications through optional providers.
 - [ ] Turnstile.
 - [x] Rate limiting.
 - [x] Spam protection.
@@ -1031,7 +1031,7 @@ Never hardcode the following in deployments.
 - [x] Release comparison.
 - [x] Atomic activation.
 - [x] Rollback.
-- [ ] Per-page publishing.
+- [x] Per-page publishing.
 - [x] Full-site publishing.
 - [x] Bulk website publishing.
 

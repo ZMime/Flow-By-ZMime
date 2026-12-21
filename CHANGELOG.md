@@ -25,3 +25,5 @@ Migrations 0016 through 0018 add collection imports, optional authenticator enro
 Added ten starter designs, portable layout files with undo, translation coverage, bulk media moves, private MCP previews and atomic text edits. Existing installations retain their current schema and bindings.
 
 Migration 0019 adds workspace template history for owners and admins. Apply before opening shared revisions.
+
+Migrations 0020 and 0021 add optional webhook and email delivery plus manager-reviewed MCP publication requests. Individual page and post releases require a full baseline release on the updated build.

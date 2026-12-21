@@ -80,7 +80,7 @@ export function editorialTools(
     },
     async (input) => {
       const s = await permit(input.site, "create_preview", "read");
-      const { pages, files } = await snapshot(c, s);
+      const { pages, files } = await snapshot(c, s, input.page);
       const page = pages.find((p) => p.id === input.page);
       if (!page) throw Error("Page unavailable.");
       const html = files.get("pages/" + (page.slug || "_home") + ".html");

@@ -1,4 +1,5 @@
 import { domainStatus } from "./domains";
+import { publicationTools } from "./publicationTools";
 import { editorialTools } from "./editorial";
 import { collectionTools } from "./collectionTools";
 import { libraryWorkflows } from "./libraryWorkflows";
@@ -18,6 +19,7 @@ import {
 } from "./content";
 import { query, login, type C } from "./service";
 export type Capability =
+  | "publication"
   | "editorial"
   | "collections"
   | "library"
@@ -40,6 +42,7 @@ export function workflows(
   permit: Permit,
   output: Output,
 ) {
+  publicationTools(c, server, permit, output);
   editorialTools(c, server, permit, output);
   collectionTools(c, server, permit, output);
   for (const tool of [

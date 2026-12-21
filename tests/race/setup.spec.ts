@@ -358,5 +358,124 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     ).toContain("Weekday hours");
     expect((await p.get(addr + "hours")).status()).toBe(404);
     await removeGrant(editGrant);
+    const reviewPath = pub + "report?page=" + pageCopy;
+    expect((await p.get(path + reviewPath)).status()).toBe(409);
+    const full = await get(pub + "report");
+    expect(
+      (
+        await post(pub + "publish", { etag: null, versions: full.versions })
+      ).status(),
+    ).toBe(201);
+    const liveState = await get(pub + "releases");
+    const firstReport = await get(reviewPath);
+    expect(firstReport.count).toBe(3);
+    const editText = async (id: string, text: string) => {
+      const { document, version, title, kind, slug } = await get(
+        pub + "pages/" + id,
+      );
+      document.blocks[0].text = text;
+      expect(
+        (
+          await post(pub + "pages/" + id, {
+            document,
+            version,
+            title,
+            kind,
+            slug,
+            archived: false,
+          })
+        ).status(),
+      ).toBe(200);
+    };
+    await editText(created.id, "Unrelated private edit");
+    await editText(pageCopy, "Updated public hours");
+    const publishOne = (versions: string[]) =>
+      post(pub + "publish", { page: pageCopy, versions, etag: liveState.etag });
+    expect((await publishOne(firstReport.versions)).status()).toBe(409);
+    const current = await get(reviewPath);
+    const race = await Promise.all([
+      publishOne(current.versions),
+      publishOne(current.versions),
+    ]);
+    expect(race.map((x) => x.status()).sort()).toEqual([201, 409]);
+    expect(await (await p.get(addr + "hours")).text()).toContain(
+      "Updated public hours",
+    );
+    expect(await (await p.get(addr)).text()).not.toContain(
+      "Unrelated private edit",
+    );
+    expect(
+      (await get(pub + "pages/" + created.id)).document.blocks[0].text,
+    ).toBe("Unrelated private edit");
+    expect((await publishOne(current.versions)).status()).toBe(409);
+    const grant = await newGrant("publication");
+    const publisher = await jwt("flow:read flow:publication");
+    const proposal = {
+      site: b,
+      request: crypto.randomUUID(),
+      page: created.id,
+    };
+    expect((await call(reader, "publish_page", proposal)).isError).toBe(true);
+    expect(
+      untrusted(await call(publisher, "publish_page", proposal)).state,
+    ).toBe("preview");
+    const ask = () =>
+      call(publisher, "publish_page", { ...proposal, ...write });
+    const [one, two] = await Promise.all([ask(), ask()]);
+    const pending = untrusted(one);
+    expect(pending).toEqual(untrusted(two));
+    expect(await get(pub + "approvals")).toHaveLength(1);
+    expect(await (await p.get(addr)).text()).not.toContain(
+      "Unrelated private edit",
+    );
+    const decide = (id: string, decision = "approve") =>
+      post(pub + "approvals", { id, decision });
+    const approve = () => decide(pending.id);
+    expect(
+      (await Promise.all([approve(), approve()])).map((r) => r.status()).sort(),
+    ).toEqual([201, 409]);
+    expect(await (await p.get(addr)).text()).toContain(
+      "Unrelated private edit",
+    );
+    const submitProposal = async (tool: string, options: object = {}) =>
+      untrusted(
+        await call(publisher, tool, {
+          ...write,
+          site: b,
+          request: crypto.randomUUID(),
+          ...options,
+        }),
+      );
+    const rollback = await submitProposal("rollback_release", {
+      release: liveState.active,
+    });
+    expect((await decide(rollback.id)).status()).toBe(200);
+    expect(await (await p.get(addr)).text()).not.toContain(
+      "Unrelated private edit",
+    );
+    const siteRequest = await submitProposal("publish_site");
+    await editText(created.id, "Newer draft");
+    expect((await decide(siteRequest.id)).status()).toBe(409);
+    const scheduling = await submitProposal("schedule_post", {
+      page: postDraft.id,
+      due: Date.now() + 3600000,
+    });
+    expect((await decide(scheduling.id, "reject")).status()).toBe(200);
+    expect((await decide(scheduling.id)).status()).toBe(409);
+    const revoked = await submitProposal("publish_site");
+    await removeGrant(grant);
+    expect((await decide(revoked.id)).status()).toBe(409);
+    const postReport = await get(pub + "report?page=" + postDraft.id);
+    expect(
+      (
+        await post(pub + "publish", {
+          mode: "schedule",
+          due: Date.now() + 3600000,
+          page: postDraft.id,
+          versions: postReport.versions,
+          etag: (await get(pub + "releases")).etag,
+        })
+      ).status(),
+    ).toBe(201);
   });
 });

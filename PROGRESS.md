@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0019 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 63 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0021 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -153,3 +153,11 @@ Added private paginated HTML and a single-revision text patch for up to 20 eleme
 Migration 0019 adds workspace layout history without changing bindings. The local integration suite exercises manager access, rejected viewer reads and writes, two competing first revisions, a skipped revision, another workspace requesting an existing ID, historical content and designer undo.
 
 All four local browser scenarios passed after isolating competing writes in the setup-race Worker to respect request limits. Strict types, 51 unit tests, three installer cases, build and dry run passed. The expanded mobile run covered all 13 script-free starters across 39 loads. Each had median 100 performance, accessibility and SEO scores and zero layout shift. Five missed the strict zero median blocking-time target during concurrent local test work. Agency measured 9 ms, Blog 0.5 ms, Business 10 ms, Journal 4.5 ms and Product 8 ms.
+
+## Form delivery
+Migration 0020 stores per-submission jobs. SQLite tests with mock HTTP verified concurrent claims, HMAC signatures, omission of answers, retries, maximum attempts, tenant isolation, destination changes and deletion. No provider contacted.
+
+## Publish one page and review connected requests
+Migration 0021 adds separately scoped publication requests. Local race coverage verified a private edit stayed off the public site, one winning activation, single-post scheduling, preview-only calls, repeated request IDs, competing approvals, rollback, rejection, revocation and stale review failures.
+
+Strict checking, 55 unit tests, three update-manager cases, build, Worker dry run and all four local Playwright scenarios passed for migrations 0020–0021.

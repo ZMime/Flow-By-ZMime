@@ -42,7 +42,7 @@ export const publishing = new Hono<App>();
 const root = (site: string) => "sites/" + site + "/";
 const uuid = z.uuid();
 type Active = { id: string | null; origin: string; routes?: Redirect[] };
-async function active(c: C, site: string) {
+export async function active(c: C, site: string) {
   const obj = await c.env.BUCKET.get(pointer(site));
   return { value: obj ? await obj.json<Active>() : null, etag: obj?.etag };
 }
@@ -144,14 +144,58 @@ export async function snapshot(
   c: C,
   s: Site,
   release: string = crypto.randomUUID(),
+  selected?: string,
 ) {
-  const pageRows = (
-    await query(
+  let baseline: { id: string; manifest: Manifest } | undefined;
+  if (selected) {
+    const { value } = await active(c, s.id);
+    if (!value?.id)
+      fail(409, "Publish the whole site once before selecting a single draft.");
+    const entry = await query(
       c,
-      "SELECT id,title,kind,slug,document,version,archived,updated FROM pages WHERE site=? AND archived=0 ORDER BY slug LIMIT 26",
+      "SELECT manifest FROM release_contents WHERE site=? AND release=?",
       s.id,
-    ).all<Parameters<typeof decode>[0]>()
-  ).results;
+      value.id,
+    ).first<{ manifest: string }>();
+    if (!entry) fail(409, "Live revision history unavailable.");
+    baseline = { id: value.id, manifest: JSON.parse(entry.manifest) };
+    if (!baseline.manifest.shared)
+      fail(409, "Publish a full release to enable individual page updates.");
+  }
+  // Other pages come exclusively from the live manifest, including drafts since archived.
+  const pageRows = baseline
+    ? (
+        await query(
+          c,
+          `SELECT v.page AS id,v.title,p.kind,v.slug,v.document,v.version,0 AS archived,v.created AS updated
+FROM json_each(?) j JOIN page_versions v ON v.site=? AND v.page=json_extract(j.value,'$.id') AND v.version=json_extract(j.value,'$.version')
+JOIN pages p ON p.site=v.site AND p.id=v.page WHERE v.page<>?
+UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages WHERE site=? AND id=? AND archived=0 ORDER BY slug`,
+          JSON.stringify(baseline.manifest.pages),
+          s.id,
+          selected,
+          s.id,
+          selected,
+        ).all<Parameters<typeof decode>[0]>()
+      ).results
+    : (
+        await query(
+          c,
+          "SELECT id,title,kind,slug,document,version,archived,updated FROM pages WHERE site=? AND archived=0 ORDER BY slug LIMIT 26",
+          s.id,
+        ).all<Parameters<typeof decode>[0]>()
+      ).results;
+  if (baseline) {
+    if (!pageRows.some((p) => p.id === selected))
+      fail(404, "Select an active page or post.");
+    if (
+      pageRows.length !==
+      1 + baseline.manifest.pages.filter((p) => p.id !== selected).length
+    )
+      fail(409, "Missing live page history. Review the full website.");
+    if (new Set(pageRows.map((p) => p.slug)).size !== pageRows.length)
+      fail(409, "A live page already uses this address.");
+  }
   if (!pageRows.length || pageRows[0].slug !== "")
     fail(409, "Create a home page with an empty path first.");
   if (pageRows.length > 25)
@@ -352,7 +396,23 @@ export async function snapshot(
     "robots.txt",
     "User-agent: *\nAllow: /\nSitemap: " + base + "sitemap.xml\n",
   );
+  const shared = digest(
+    JSON.stringify([
+      base,
+      s.name,
+      s.locale,
+      design.version,
+      Object.entries(records).sort(([a], [b]) => a.localeCompare(b)),
+      plugins.version,
+    ]),
+  );
+  if (baseline && baseline.manifest.shared !== shared)
+    fail(
+      409,
+      "Shared content, design or site settings changed. Review a full release.",
+    );
   return {
+    shared,
     pages,
     media,
     files,
@@ -364,9 +424,9 @@ export async function snapshot(
       warnings,
       versions: [
         ...pages.map((p) => p.id + ":" + p.version),
-        digest(
-          JSON.stringify([base, design.version, records, plugins.version]),
-        ),
+        baseline
+          ? digest(JSON.stringify([shared, baseline.id, selected]))
+          : shared,
       ],
       count: pages.length,
     },
@@ -419,19 +479,27 @@ publishing.get("/releases", async (c) => {
 });
 publishing.get("/report", async (c) => {
   const s = await access(c);
-  return c.json((await snapshot(c, s)).report);
+  const selected = uuid.optional().parse(c.req.query("page"));
+  return c.json((await snapshot(c, s, undefined, selected)).report);
 });
 const expected = z.string().max(128).nullable();
+const publication = z.strictObject({
+  etag: expected,
+  page: uuid.optional(),
+  versions: z.array(z.string()).max(26),
+  mode: z.enum(["publish", "stage", "schedule"]).default("publish"),
+  due: z.number().int().optional(),
+});
 publishing.post("/publish", async (c) => {
   const s = await access(c, "publish");
-  const input = z
-    .strictObject({
-      etag: expected,
-      versions: z.array(z.string()).max(26),
-      mode: z.enum(["publish", "stage", "schedule"]).default("publish"),
-      due: z.number().int().optional(),
-    })
-    .parse(await c.req.json());
+  const input = publication.parse(await c.req.json());
+  return publishRelease(c, s, input);
+});
+export async function publishRelease(
+  c: C,
+  s: Site,
+  input: z.infer<typeof publication>,
+) {
   if (
     input.mode === "schedule" &&
     (!input.due ||
@@ -440,11 +508,17 @@ publishing.post("/publish", async (c) => {
   )
     fail(400, "Choose a future time within one year.");
   const id = crypto.randomUUID();
-  const { media, files, report, routes, pages } = await snapshot(c, s, id);
+  const { media, files, report, routes, pages, shared } = await snapshot(
+    c,
+    s,
+    id,
+    input.page,
+  );
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
     fail(409, "A draft changed. Review the current pages before publishing.");
   const dir = prefix(s.id, id);
   const manifest: Manifest = {
+    shared,
     routes,
     files: Array.from(files, ([key, value]) => ({
       key,
@@ -531,12 +605,19 @@ publishing.post("/publish", async (c) => {
   ]);
   if (input.mode === "publish") await activate(c, s, id, input.etag, routes);
   return c.json({ id }, 201);
-});
+}
 publishing.post("/activate", async (c) => {
   const s = await access(c, "publish");
   const input = z
     .strictObject({ etag: expected, id: uuid.nullable() })
     .parse(await c.req.json());
+  return switchRelease(c, s, input);
+});
+export async function switchRelease(
+  c: C,
+  s: Site,
+  input: { id: string | null; etag: string | null },
+) {
   if (
     input.id &&
     (!(await query(
@@ -557,4 +638,4 @@ publishing.post("/activate", async (c) => {
   const routes = input.id ? await checkedRoutes(c.env, s.id, input.id) : [];
   await activate(c, s, input.id, input.etag, routes);
   return c.json({ ok: true });
-});
+}

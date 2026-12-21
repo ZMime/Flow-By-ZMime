@@ -2,6 +2,13 @@ import { useState } from "react";
 import { Inbox as Icon } from "lucide-react";
 import { api, Modal, useTask } from "./ui";
 type Results = {
+  channels: string[];
+  delivery: {
+    submission: string;
+    channel: string;
+    state: string;
+    attempts: number;
+  }[];
   policy: { days: number; version: number };
   more: boolean;
   items: {
@@ -53,6 +60,13 @@ export function Inbox({ site }: { site: string }) {
               </a>
             )}
           </div>
+          <p>
+            {page.channels.length
+              ? "New submission alerts via " +
+                page.channels.join(" and ") +
+                ". Answers stay in Flow."
+              : "Submission alerts are off. Ask your operator to configure email or webhooks."}
+          </p>
           <details key={page.policy.version}>
             <summary>
               {page.policy.days
@@ -120,6 +134,13 @@ export function Inbox({ site }: { site: string }) {
                 ))}
               </dl>
               <p>Consent accepted · {row.consent}</p>
+              {page.delivery
+                .filter((x) => x.submission === row.id)
+                .map((x) => (
+                  <p key={x.channel}>
+                    {x.channel} · {x.state} · Attempts {x.attempts}
+                  </p>
+                ))}
               {remove === row.id ? (
                 <div className="row">
                   <button

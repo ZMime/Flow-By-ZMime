@@ -1,6 +1,7 @@
 export { SiteInsights } from "./insights";
 import { imports } from "./collectionTools";
 import { extensions } from "./extensions";
+import { approvals } from "./publicationTools";
 import { layouts } from "./layouts";
 import { keys, external } from "./integrations";
 import { factors, requireFactor } from "./authenticator";
@@ -610,11 +611,13 @@ api.route("/sites/:id", submissions);
 api.route("/sites/:id", connections);
 api.route("/sites/:id", designs);
 api.route("/sites/:id", backups);
+api.route("/sites/:id", approvals);
 api.route("/sites/:id", layouts);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.route("/api/v1", api);
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+import { deliver } from "./delivery";
 import { runScheduled } from "./releases";
 import type { Bindings } from "./service";
 export default {
@@ -622,7 +625,10 @@ export default {
   scheduled: async (event: ScheduledController, env: Bindings) => {
     await Promise.all([
       runScheduled(env),
-      env.DB.prepare(expireSubmissions).bind(Date.now()).run(),
+      env.DB.prepare(expireSubmissions)
+        .bind(Date.now())
+        .run()
+        .then(() => deliver(env, Date.now())),
       dailyCheck(env, event.scheduledTime),
     ]);
   },

@@ -1,3 +1,4 @@
+import { configured, enqueue } from "./delivery";
 import { csvCell } from "./csv";
 import { measure } from "./analytics";
 import { Hono } from "hono";
@@ -100,17 +101,22 @@ export async function receive(
       "Check required fields, your email address and consent, then try again.",
       400,
     );
-  await query(
-    c,
-    "INSERT INTO form_submissions VALUES(?,?,?,?,?,?,?)",
-    site,
-    crypto.randomUUID(),
-    release,
-    page,
-    block,
-    Date.now(),
-    JSON.stringify(values),
-  ).run();
+  const submission = crypto.randomUUID(),
+    now = Date.now();
+  await c.env.DB.batch([
+    query(
+      c,
+      "INSERT INTO form_submissions VALUES(?,?,?,?,?,?,?)",
+      site,
+      submission,
+      release,
+      page,
+      block,
+      now,
+      JSON.stringify(values),
+    ),
+    ...enqueue(c.env, site, submission, now),
+  ]);
   measure(c, site, row.slug);
   if (f.redirect !== undefined)
     return c.redirect(new URL("../../../" + f.redirect, c.req.url).href, 303);
@@ -223,7 +229,16 @@ submissions.get("/submissions", async (c) => {
     "SELECT days,version FROM submission_policies WHERE site=?",
     s.id,
   ).first()) ?? { days: 0, version: 0 };
-  return c.json({ items, policy, more: rows.length > 50 });
+  const channels = Object.keys(configured(c.env.FLOW_FORM_DELIVERY, s.id));
+  const delivery = (
+    await query(
+      c,
+      "SELECT submission,channel,state,attempts FROM form_delivery WHERE site=? AND submission IN (SELECT value FROM json_each(?))",
+      s.id,
+      JSON.stringify(items.map((i) => i.id)),
+    ).all()
+  ).results;
+  return c.json({ items, policy, channels, delivery, more: rows.length > 50 });
 });
 submissions.post("/submissions/:entry/delete", async (c) => {
   const s = await access(c, "manage"),

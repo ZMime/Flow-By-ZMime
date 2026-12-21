@@ -206,6 +206,9 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await p.get(path + "sites/" + b + "/layouts/" + savedLayout.id)).status(),
   ).toBe(404);
+  expect((await guest.request.get(path + pub + "approvals")).status()).toBe(
+    404,
+  );
   const draftKey = { label: "Private draft test", scope: "drafts", days: 1 };
   expect((await g(pub + "keys", draftKey)).status()).toBe(404);
   expect(
@@ -1414,7 +1417,11 @@ test("installation, recovery and tenant boundaries", async ({
   expect((await get(pub + "submissions")).items).toHaveLength(0);
   const policyPath = inbox + "/policy",
     policy = { version: 0, days: 30, confirm: true };
-  expect((await get(inbox)).policy.days).toBe(0);
+  expect(await get(inbox)).toMatchObject({
+    channels: [],
+    delivery: [],
+    policy: { days: 0 },
+  });
   expect((await g(pub + "submissions/policy", policy)).status()).toBe(404);
   expect((await post(policyPath, { ...policy, confirm: false })).status()).toBe(
     400,

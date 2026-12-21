@@ -126,3 +126,11 @@ The Pages and Blog lists show a language and translation group for each active d
 Workspace owners and admins can open Page templates → Workspace templates in the designer. Load revisions, choose a name, and share the current blocks. Each name has its own sequential history. Select Review to inspect an older revision before replacing the current draft blocks. Undo remains available. To restore a prior version in the library, share it again as the next revision. File export revision labels are independent of this sequence.
 
 Each workspace keeps up to 100 revisions of 85 KB each. History is append-only. Exclude sensitive content before sharing. Workspace layouts are separate from site snapshots. Export layouts individually for transfers.
+
+## Form delivery
+In Submissions, check the alert channels above retention settings. Each submission lists the status and attempt count for its own notifications. Refresh with Latest. Answers remain in the inbox. A sent status means the remote service accepted the request. It cannot confirm mailbox delivery. Deleting a submission removes its queued jobs. Requests already in flight may finish.
+
+## Publish one page and review connected requests
+After publishing a full release on this build, select a page or post under Release scope. The compiler uses live revisions for everything else, including pages now archived in the editor. Other unpublished drafts stay private. Generated navigation, feeds, archives and sitemaps reflect the resulting release. If shared settings, styles or collection data changed, review a whole-site release. Use the same staging and scheduling options for individual pages. Removing live pages requires a full release.
+
+To review connected requests open MCP and refresh requests. Inspect the actual drafts or release history independently. Approval immediately publishes, schedules or switches releases. Rejection consumes the request. An expired or failed request requires a new review.
