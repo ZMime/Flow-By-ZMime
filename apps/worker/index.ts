@@ -227,6 +227,39 @@ api.get("/state", async (c) => {
     sites: user ? await sitesFor(c) : [],
   });
 });
+api.get("/infrastructure", async (c) => {
+  if (
+    !(await query(
+      c,
+      "SELECT 1 FROM installations WHERE owner=?",
+      login(c).id,
+    ).first())
+  )
+    fail(404, "Owner access required.");
+  const stats = await query(
+    c,
+    `SELECT
+    (SELECT count(*) FROM sites WHERE archived=0) sites,
+    (SELECT count(*) FROM sites s WHERE s.archived=0 AND NOT EXISTS(SELECT 1 FROM backups b WHERE b.site=s.id)) unprotected,
+    (SELECT max(created) FROM backups) latest,
+    (SELECT coalesce(sum(bytes),0) FROM backups) snapshots,
+    (SELECT coalesce(sum(bytes),0) FROM assets) media,
+    (SELECT coalesce(sum(bytes),0) FROM releases) releases,
+    (SELECT count(*) FROM scheduled_publications WHERE state IN ('running','pending')) queued`,
+  ).first();
+  const errors = await query(
+    c,
+    "SELECT state,updated FROM scheduled_publications WHERE state IN ('conflict','revoked','failed') ORDER BY updated DESC LIMIT 10",
+  ).all();
+  return c.json({
+    stats,
+    errors: errors.results,
+    storage: await storage(c),
+    timestamp: Date.now(),
+    https: new URL(c.req.url).protocol === "https:",
+    analytics: !!c.env.INSIGHTS,
+  });
+});
 api.post("/setup", async (c) => {
   if (c.get("origin")) fail(409, "Setup is complete. Sign in instead.");
   await throttle(c, "claim", 10);

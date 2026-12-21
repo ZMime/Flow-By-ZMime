@@ -71,3 +71,8 @@ The installation owner can open Updates in the sidebar. With a trusted public ke
 Open Page & SEO and enter a translation group such as about on the original. Save, duplicate the draft, give the copy a unique path such as fr/about, and assign the same group and a language code such as fr or fr-CA. Translate its title, description and content. Duplicating clears the group to avoid accidental conflicts. Linked components still share content unless overridden or detached.
 
 Every group needs a version in the site language. Review flags missing languages and rejects duplicates within a page or post group. Publishing generates a language switcher, reciprocal hreflang links for indexed variants and x-default for the indexed default. Multilingual releases include sitemap-fr.xml or equivalent for each language with indexable pages. No automatic visitor redirection occurs.
+
+## Check installation health
+As installation owner, open Infrastructure and choose Refresh checks. A successful response confirms that the admin Worker and D1 can serve the report. The R2 check reads object metadata. Neither verifies writes or recovery. Scheduled publishing lists the last ten conflicts, failed jobs or revoked authorizations without exposing content or account details.
+
+Snapshot counts cover active sites. The latest snapshot date and recorded byte totals include archived sites. A missing snapshot warrants a review in Backups. Keep independent recovery copies. For account usage, SSL, DNS, deployment health and charges consult your provider. A failed Worker or database may prevent the dashboard itself from opening.

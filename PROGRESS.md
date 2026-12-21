@@ -96,3 +96,6 @@ Local TypeScript, 24 unit tests, three installer tests, four Playwright scenario
 
 ## Localization
 Implemented per-draft language and translation groups, alternate links, static navigation, RTL rendering, localized sitemaps and author MCP metadata. Local checks covered hostile access, concurrent edits, fallback and duplicate validation, English and Arabic output, ZIP navigation and French Canadian metadata. An initial setup 503 did not recur on fresh local bindings. All four browser scenarios passed. Collection translation, comprehensive script direction support and translator review queues remain open.
+
+## Owner infrastructure checks
+Added on-demand Worker, D1 and R2 read checks, aggregate backup coverage, logical file sizes and recent unsuccessful scheduled publication states. All 24 unit tests, three installer tests, four browser scenarios, strict TypeScript, production build and local Worker dry run passed. Browser tests checked two concurrent requests, guest denial, refresh, recorded file sizes and a scheduling conflict. The previous setup error did not recur. These checks do not measure billing, capacity, TLS expiry, deployment state or external availability. No deployment changes.

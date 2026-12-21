@@ -1399,6 +1399,24 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(400);
   await button("Close");
+  expect((await guest.request.get(path + "infrastructure")).status()).toBe(404);
+  const reports = await Promise.all([
+    get("infrastructure"),
+    get("infrastructure"),
+  ]);
+  for (const report of reports) {
+    expect(report.stats.media).toBeGreaterThan(0);
+    expect(report.stats.snapshots).toBeGreaterThan(0);
+    expect(
+      report.errors.some((e: { state: string }) => e.state === "conflict"),
+    ).toBe(true);
+    expect(JSON.stringify(report)).not.toContain(mail);
+  }
+  await button("Infrastructure");
+  await expect(page.getByText("R2 metadata read succeeded")).toBeVisible();
+  await button("Refresh checks");
+  await expect(page.getByText("Worker and database responding")).toBeVisible();
+  await button("Close");
   await button("Updates");
   await page.getByLabel("Manifest · flow.json").setInputFiles({
     name: "flow.json",

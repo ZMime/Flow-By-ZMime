@@ -1233,14 +1233,14 @@ Never hardcode the following in deployments.
 
 ## 37. Infrastructure monitoring
 
-- [ ] Worker status.
-- [ ] Database status.
-- [ ] Storage status.
+- [x] Worker status.
+- [x] Database status.
+- [x] Storage status.
 - [ ] Domain status.
 - [ ] SSL status.
 - [ ] Deployment status.
-- [ ] Backup status.
-- [ ] Update status.
+- [x] Backup status.
+- [x] Update status.
 - [ ] Resource usage.
 - [ ] Relevant Cloudflare limits.
 - [ ] Recent errors.
@@ -1252,7 +1252,7 @@ Never hardcode the following in deployments.
 - [ ] Failed backups.
 - [ ] Failed deployments.
 - [ ] DNS conflicts.
-- [ ] Failed publishing jobs.
+- [x] Failed publishing jobs.
 
 ## 38. Administration interface
 

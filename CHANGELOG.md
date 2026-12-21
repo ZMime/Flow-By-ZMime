@@ -11,3 +11,5 @@ The designer now loads Tiptap on demand. Eight additional MCP tools cover draft 
 Added CSS motion timelines and disclosures, optional first-party analytics, an independently signed Git updater and seven new MCP tools. Migration 0010 is required for the new grant model. No deployment privileges are added to the Worker. Automatic source updates and analytics both require operator setup.
 
 Added keyframe editing, linked components and history, page traffic comparisons, aggregate CSV export and owner-only signed update notices. Apply migration 0011 for the six new MCP library tools. Existing connections receive no new privileges. Online update checks are disabled by default.
+
+Added language metadata to drafts and MCP authoring, per-language sitemaps, static language navigation and owner infrastructure checks. Existing drafts keep the site's default language. No new migration or permission is required.
