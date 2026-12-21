@@ -39,6 +39,7 @@
     "immer": "^11.2.15",
     "jose": "6",
     "lucide-react": "1.94.0",
+    "otpauth": "9",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "semver": "^7.8.6",

@@ -102,3 +102,6 @@ In Collections open a collection and choose Import records. Upload a JSON array 
 
 ## Blog navigation
 In Post details, choose a featured image and check its description. Enable the contents list for links to H2 and H3 headings. Indexed posts link to a static /_archive page grouped by author, category and tag. Up to three other indexed posts with shared tags or category appear after the article. These links are created during release compilation.
+
+## Authenticator app
+With FLOW_MFA_KEY configured, open Account and choose Set up authenticator. Enter your current password. Add a time-based account to your authenticator app using the secret displayed. Store the replacement recovery code separately offline before confirming with a six-digit code. Sign in again with a fresh code. To disconnect use Disable authenticator with a password and fresh code. If you lose access, recovery resets the password and removes the authenticator.

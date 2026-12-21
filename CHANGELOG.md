@@ -17,3 +17,5 @@ Added language metadata to drafts and MCP authoring, per-language sitemaps, stat
 Added media folders, image cropping, bulk upload, form presets and redirects, optional submission retention, workspace SEO and batch publishing, six MCP inspection tools, a read-only integration API, TypeScript SDK, individual session revocation and password changes. Preserve bindings and apply 0012 through 0014 for this preview. Integrations require explicit per-site grants. Automatic submission deletion remains off unless a manager enables it.
 
 Migration 0015 adds optional site extensions for designer presets and SEO checks. Only versioned declarative JSON manifests are accepted. Users retain previously inserted content when extensions are removed.
+
+Added batch collection imports, seven separately granted collection tools, post covers and archive navigation, domain routing diagnostics, release and hostname MCP tools, and optional authenticator-app sign-in. Apply 0016 and 0017. See the deployment guide for encryption key requirements and rollback restrictions.

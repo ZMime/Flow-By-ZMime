@@ -297,6 +297,12 @@ function Manage({
   close,
   load,
 }: Props & { title: string; close: () => void; w: string; current?: Site }) {
+  const [factor, F] = useState<{ configured: boolean; enabled: boolean }>();
+  const [setup, Setup] = useState<{
+    secret: string;
+    recovery: string;
+    ticket: string;
+  }>();
   const [sessions, setSessions] = useState<
     { id: string; current: boolean; expires: number }[]
   >([]);
@@ -315,7 +321,11 @@ function Manage({
     U(await api(base + "members"));
   }
   useEffect(() => {
-    if (title === "Account") void run(loadSessions);
+    if (title === "Account")
+      void run(async () => {
+        await loadSessions();
+        F(await api("authenticator"));
+      });
     if (title === "Collaborators") void run(refresh);
     if (title === "Activity")
       void run(async () => L(await api(base + "history")));
@@ -339,6 +349,25 @@ function Manage({
               return;
             }
             if (title === "Account") {
+              if (action === "begin" || action === "disable") {
+                if (action === "begin" && !setup) {
+                  Setup(await api("authenticator", form));
+                  return;
+                }
+                await api(
+                  "authenticator",
+                  setup
+                    ? {
+                        action: "enable",
+                        otp: form.otp,
+                        ticket: setup.ticket,
+                        saved: form.saved === "on",
+                      }
+                    : form,
+                );
+                await load();
+                return;
+              }
               const res = await api<{ code: string }>("security", form);
               if (res.code) {
                 C(res.code);
@@ -412,6 +441,7 @@ function Manage({
                 name="action"
                 value={action}
                 onChange={(e) => {
+                  Setup(undefined);
                   setAction(e.target.value);
                   C("");
                 }}
@@ -421,8 +451,56 @@ function Manage({
                 </option>
                 <option value="revoke">Sign out all devices</option>
                 <option value="password">Change password</option>
+                {factor?.configured &&
+                  (factor.enabled ? (
+                    <option value="disable">Disable authenticator</option>
+                  ) : (
+                    <option value="begin">Set up authenticator</option>
+                  ))}
               </select>
             </label>
+            {factor && !factor.configured && (
+              <small>
+                Authenticator setup requires the operator to configure
+                FLOW_MFA_KEY.
+              </small>
+            )}
+            {setup && (
+              <section className="listing">
+                <p>
+                  Add a time-based account to your authenticator app using this
+                  setup key. Finish within 10 minutes.
+                </p>
+                <label>
+                  Setup secret
+                  <input readOnly value={setup.secret} />
+                </label>
+                <label>
+                  Single-use recovery code
+                  <input readOnly value={setup.recovery} />
+                </label>
+                <label>
+                  <input type="checkbox" required name="saved" /> I saved this
+                  replacement code offline
+                </label>
+                <p>
+                  After confirmation sign in with the next code from your app.
+                </p>
+              </section>
+            )}
+            {(factor?.enabled || setup) && (
+              <label>
+                Authenticator code
+                <input
+                  name="otp"
+                  autoComplete="one-time-code"
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                />
+              </label>
+            )}
             {action !== "recovery" && (
               <p role="alert">
                 This signs you out on every device and invalidates your
@@ -445,15 +523,17 @@ function Manage({
                 />
               </label>
             )}
-            <label>
-              Current password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </label>
+            {!setup && (
+              <label>
+                Current password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+            )}
           </>
         ) : title === "Collaborators" ? (
           <>

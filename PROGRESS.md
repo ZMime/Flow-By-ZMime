@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0016 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 43 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0017 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 43 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -131,3 +131,6 @@ Added featured images, share metadata, heading navigation, related articles and 
 
 ## Operator domain diagnostics
 Added hostname validation, optional permanent same-site alias redirects, a manager panel and four read-only MCP tools. Strict TypeScript, 33 unit checks, three updater cases, build, dry run and all browser scenarios passed. Verified malformed host rejection, redirect isolation and paths, concurrent reads, guest and cross-site denial, current release comparison and MCP tool authorization. No live DNS, TLS checks or connection automation.
+
+## Authenticator app
+Migration 0017 adds optional encrypted TOTP enrollment. Local strict checks, 34 unit tests, three installer cases, build, Worker dry run and all four browser scenarios passed. Checked default no-key settings, enrollment, password-only rejection, duplicate codes, simultaneous use of a fresh code, security action checks and single-use recovery. Local tests used generated keys. Independent security review and hosted sign-in remain open.

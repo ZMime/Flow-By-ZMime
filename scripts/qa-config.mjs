@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 writeFileSync(
@@ -8,7 +9,10 @@ writeFileSync(
       ? {}
       : {
           ...read("config/analytics.json"),
-          vars: { FLOW_RELEASE_PUBLIC_KEY: process.env.QA_RELEASE_PIN },
+          vars: {
+            FLOW_MFA_KEY: randomBytes(32).toString("hex"),
+            FLOW_RELEASE_PUBLIC_KEY: process.env.QA_RELEASE_PIN,
+          },
         }),
   }),
 );

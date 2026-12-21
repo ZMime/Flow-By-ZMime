@@ -918,7 +918,7 @@ Never hardcode the following in deployments.
 - [x] Email and password.
 - [ ] Secure password reset.
 - [ ] Email verification where configured.
-- [ ] Two-factor authentication.
+- [x] Two-factor authentication.
 - [ ] Passkeys where supported.
 - [x] Session management.
 - [x] Session revocation.

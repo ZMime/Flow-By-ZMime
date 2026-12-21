@@ -62,6 +62,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
     [key, K] = useState(""),
     [workspace, W] = useState<string>(saved.workspace || ""),
     [site, S] = useState<typeof defaults>(saved.site || defaults),
+    [otp, setOtp] = useState(""),
     [recover, R] = useState(false);
   const { busy, error, run } = useTask(),
     join = location.hash.startsWith("#join="),
@@ -173,7 +174,12 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                   P("");
                   R(false);
                   return;
-                } else await api("login", { email, password });
+                } else
+                  await api("login", {
+                    email,
+                    password,
+                    otp: otp || undefined,
+                  });
                 await load();
               });
             }}
@@ -305,10 +311,22 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                   {join
                     ? "Create an account to accept this private invitation."
                     : recover
-                      ? "Enter your single-use recovery code. This signs you out on every device."
+                      ? "Enter your single-use recovery code. This signs you out on every device, invalidates integration keys and removes the authenticator."
                       : "Sign in to manage your websites."}
                 </p>
                 {credentials}
+                {!join && !recover && (
+                  <label>
+                    Authenticator code (if enabled)
+                    <input
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value)}
+                    />
+                  </label>
+                )}
                 {recover && (
                   <label>
                     Recovery code

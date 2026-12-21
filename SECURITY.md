@@ -28,3 +28,8 @@ Store the pinned release public key and channel policy outside upstream control.
 
 ## Integration keys
 The read API stores a digest for each random bearer credential. A key authorizes one site and one read scope. Requests check the issuing user's account epoch, workspace role, site archive state and key expiry. Archiving suspends access. Revoke unwanted keys before restoring a site. Password recovery and signing out all devices invalidate the issuer's keys. Keep tokens out of logs, frontend code, shared documents and query strings.
+
+## Authenticator enrollment
+OTPAuth handles six-digit time-based codes. The Worker stores a JWE-encrypted secret bound to the account, checks the adjacent 30-second periods and conditionally advances the last accepted counter. Setup tickets expire in ten minutes and are tied to one account, epoch and session. Enabling or disabling a factor signs out existing browser sessions and invalidates integration keys. It does not revoke OAuth connections. Account recovery uses a separate single-use secret and removes the authenticator. Active sessions retain their permissions until revoked or expired. Production hardening and independent review remain necessary.
+
+Design references include [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238.html) and the [OWASP MFA guidance](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html).

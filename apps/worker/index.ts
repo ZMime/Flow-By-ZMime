@@ -2,6 +2,7 @@ export { SiteInsights } from "./insights";
 import { imports } from "./collectionTools";
 import { extensions } from "./extensions";
 import { keys, external } from "./integrations";
+import { factors, requireFactor } from "./authenticator";
 import { analytics } from "./analytics";
 import { notices, dailyCheck } from "./notices";
 import { expireSubmissions } from "./retention";
@@ -293,7 +294,16 @@ api.post("/setup", async (c) => {
 });
 api.post("/login", async (c) => {
   await throttle(c, "login", 12);
-  const data = z.strictObject({ email, password }).parse(await c.req.json());
+  const data = z
+    .strictObject({
+      email,
+      password,
+      otp: z
+        .string()
+        .regex(/^[0-9]{6}$/)
+        .optional(),
+    })
+    .parse(await c.req.json());
   const user = await query(
     c,
     "SELECT id,password,epoch FROM users WHERE email=?",
@@ -301,6 +311,7 @@ api.post("/login", async (c) => {
   ).first<{ id: string; password: string; epoch: number }>();
   if (!verify(data.password, user?.password ?? "s1$unused$none") || !user)
     fail(401, "Check your email and password or use a recovery code.");
+  await requireFactor(c, user.id, data.otp);
   const secret = token();
   await c.env.DB.batch([
     session(c, secret, user.id, user.epoch),
@@ -363,10 +374,21 @@ api.post("/security", async (c) => {
     .discriminatedUnion("action", [
       z.strictObject({
         password,
+        otp: z
+          .string()
+          .regex(/^[0-9]{6}$/)
+          .optional(),
         action: z.literal("password"),
         next: password,
       }),
-      z.strictObject({ password, action: z.enum(["recovery", "revoke"]) }),
+      z.strictObject({
+        password,
+        otp: z
+          .string()
+          .regex(/^[0-9]{6}$/)
+          .optional(),
+        action: z.enum(["recovery", "revoke"]),
+      }),
     ])
     .parse(await c.req.json());
   const record = await query(
@@ -376,6 +398,7 @@ api.post("/security", async (c) => {
   ).first<string>("password");
   if (!record || !verify(input.password, record))
     fail(403, "Check your current password.");
+  await requireFactor(c, user.id, input.otp);
   if (input.action === "password") {
     if (input.password === input.next)
       fail(400, "Choose a different password.");
@@ -420,13 +443,22 @@ api.post("/recover", async (c) => {
   const input = z
     .strictObject({ email, password, code: z.string().length(64) })
     .parse(await c.req.json());
-  const res = await query(
-    c,
-    "UPDATE users SET password=?,epoch=epoch+1,recovery=NULL WHERE email=? AND recovery=? RETURNING id",
-    hashPassword(input.password),
-    input.email,
-    digest(input.code),
-  ).first<string>("id");
+  const [, reset] = await c.env.DB.batch<{ id: string }>([
+    query(
+      c,
+      "DELETE FROM authenticators WHERE user=(SELECT id FROM users WHERE email=? AND recovery=?)",
+      input.email,
+      digest(input.code),
+    ),
+    query(
+      c,
+      "UPDATE users SET password=?,epoch=epoch+1,recovery=NULL WHERE email=? AND recovery=? RETURNING id",
+      hashPassword(input.password),
+      input.email,
+      digest(input.code),
+    ),
+  ]);
+  const res = reset.results[0]?.id;
   if (!res) fail(403, "Check your email and recovery code.");
   await audit(c, "password.reset", null, null, res).run();
   cookie(c, "");
@@ -570,6 +602,7 @@ api.route("/integrations", external);
 api.route("/sites/:id", imports);
 api.route("/sites/:id", extensions);
 api.route("/sites/:id", keys);
+api.route("/", factors);
 api.route("/", notices);
 api.route("/", analytics);
 api.route("/sites/:id", submissions);

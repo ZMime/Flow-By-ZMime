@@ -1,3 +1,4 @@
+import { Secret, TOTP } from "otpauth";
 import { flowClient } from "../../packages/sdk";
 import { sign } from "node:crypto";
 import { element } from "../../packages/engine";
@@ -1890,6 +1891,51 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await post("login", { email: mail, password: password + "2" })).ok(),
   ).toBeTruthy();
+  await page.reload();
+  await page.locator("button.account").click();
+  await page.getByLabel("Security action").selectOption("begin");
+  await fill("Current password", password + "2");
+  await button("Confirm");
+  const seed = await page.getByLabel("Setup secret").inputValue();
+  const rescue = await page
+    .getByRole("textbox", { name: "Single-use recovery code", exact: true })
+    .inputValue();
+  const generator = new TOTP({ secret: Secret.fromBase32(seed) });
+  await page.getByLabel("I saved this replacement code offline").check();
+  const used = generator.generate();
+  await fill("Authenticator code", used);
+  await button("Confirm");
+  await expect(
+    page.getByLabel("Authenticator code (if enabled)"),
+  ).toBeVisible();
+  const loginDetails = { email: mail, password: password + "2" };
+  expect((await post("login", loginDetails)).status()).toBe(401);
+  expect((await post("login", { ...loginDetails, otp: used })).status()).toBe(
+    401,
+  );
+  const fresh = generator.generate({ timestamp: Date.now() + 30000 });
+  const enter = () => post("login", { ...loginDetails, otp: fresh });
+  expect(
+    (await Promise.all([enter(), enter()])).map((x) => x.status()).sort(),
+  ).toEqual([200, 401]);
+  expect((await get("authenticator")).enabled).toBe(true);
+  expect(
+    (
+      await post("security", {
+        action: "recovery",
+        password: loginDetails.password,
+      })
+    ).status(),
+  ).toBe(401);
+  const rescueInput = { email: mail, password: password + "3", code: rescue };
+  expect((await post("recover", rescueInput)).status()).toBe(200);
+  expect((await post("recover", rescueInput)).status()).toBe(403);
+  expect(
+    (
+      await post("login", { email: mail, password: rescueInput.password })
+    ).status(),
+  ).toBe(200);
+  expect((await get("authenticator")).enabled).toBe(false);
   expect((await post("logout", {})).ok()).toBeTruthy();
   expect((await state()).user).toBeNull();
 });
