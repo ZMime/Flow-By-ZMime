@@ -30,3 +30,6 @@ After provisioning, eligible HTML responses and accepted forms invoke a per-site
 
 ## Optional update notices
 Only the installation owner sees Updates. The feature requires an independently pinned release public key. Network checks are disabled by default. Review the [notice settings](UPDATE_POLICY.md#installation-owner-notices) before enabling GitHub requests. Do not add deployment or signing credentials to the Worker.
+
+## Domain diagnostics and aliases
+Use Sites → Domains to compare the primary hostname with the active release. FLOW_DOMAINS keys must be lowercase ASCII hostnames without protocol, slash, wildcard, port or credentials. Use punycode for international names. Keep the admin host out of this map. Invalid configuration can block routing. The first host per site is primary. Optional FLOW_ALIAS_REDIRECTS=true redirects public GET and HEAD requests on secondary hosts to the same site's primary over HTTPS using status 308. Configure and verify the primary before enabling redirects. Form submissions are processed at their existing target.

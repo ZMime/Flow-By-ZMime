@@ -26,7 +26,7 @@ See [the read-only API and TypeScript SDK](docs/API.md) for server integrations.
 
 ### Preview boundaries
 
-- [Connected editing](MCP_SPECIFICATION.md) requires your own OAuth provider. Thirty-nine MCP tools cover draft creation, SEO, text, responsive styles, release validation and optional aggregate reports. Authoring, shared library editing and analytics require separate grants.
+- [Connected editing](MCP_SPECIFICATION.md) requires your own OAuth provider. Forty-three MCP tools cover draft creation, SEO, text, responsive styles, release validation and optional aggregate reports. Authoring, shared library editing and analytics require separate grants.
 - Site snapshots import or clone into a private website. Submissions stay on the original site. Keep independent D1 and R2 backups.
 - Review saved drafts, stage a release privately or schedule activation. Scheduled publishing uses a five-minute Cron Trigger. Static ZIP downloads link to live forms.
 - For an existing preview, preserve all bindings and apply migrations through 0016. See the [upgrade notes](DEPLOYMENT.md).

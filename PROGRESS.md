@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0016 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 39 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0016 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 43 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -128,3 +128,6 @@ Migration 0016 enables batch imports and seven collection tools under a separate
 
 ## Blog publication
 Added featured images, share metadata, heading navigation, related articles and grouped archives. Verified excluded posts, category escaping, linked headings, related items and cover output. Integration checks covered archive URLs, ZIP fragment rewriting, revision conflicts and publication permission denial. Strict checks, 31 unit tests, three installer tests, four browser scenarios, build and dry run passed locally.
+
+## Operator domain diagnostics
+Added hostname validation, optional permanent same-site alias redirects, a manager panel and four read-only MCP tools. Strict TypeScript, 33 unit checks, three updater cases, build, dry run and all browser scenarios passed. Verified malformed host rejection, redirect isolation and paths, concurrent reads, guest and cross-site denial, current release comparison and MCP tool authorization. No live DNS, TLS checks or connection automation.

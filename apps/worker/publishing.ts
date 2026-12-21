@@ -1,3 +1,4 @@
+import { domainMap, siteURL, aliasTarget, domainStatus } from "./domains";
 import {
   hashBytes,
   checkedRoutes,
@@ -45,25 +46,11 @@ async function active(c: C, site: string) {
   const obj = await c.env.BUCKET.get(pointer(site));
   return { value: obj ? await obj.json<Active>() : null, etag: obj?.etag };
 }
-function domainMap(c: C) {
-  return z
-    .record(z.string(), uuid)
-    .parse(JSON.parse(c.env.FLOW_DOMAINS || "{}"));
-}
-function siteURL(c: C, id: string) {
-  const primary = Object.entries(domainMap(c)).find(
-    ([, value]) => value === id,
-  )?.[0];
-  return primary
-    ? "https://" + primary + "/"
-    : new URL(c.req.url).origin + "/s/" + id + "/";
-}
 export async function publicRoute(c: C) {
   const started = Date.now();
   const url = new URL(c.req.url);
-  const mapped = Object.entries(domainMap(c)).find(
-    ([key]) => key === url.host,
-  )?.[1];
+  const map = domainMap(c);
+  const mapped = Object.entries(map).find(([key]) => key === url.host)?.[1];
   const match = url.pathname.match(/^\/s\/([a-f0-9-]{36})\/(.*)$/);
   if (!mapped && !match) return null;
   const id = mapped ?? match![1],
@@ -91,6 +78,8 @@ export async function publicRoute(c: C) {
       );
     return receive(c, id, value.id, parts[2], parts[3]);
   }
+  const target = aliasTarget(map, url, c.env.FLOW_ALIAS_REDIRECTS === "true");
+  if (target) return c.redirect(target, 308);
   const redirect = value.routes?.find((r) => r.from === path);
   if (redirect) {
     const target = new URL(url.origin);
@@ -407,6 +396,10 @@ async function activate(
 publishing.get("/releases/:release/export", exportRelease);
 publishing.get("/releases/:release/compare", compareRelease);
 publishing.post("/releases/:release/cancel", cancelSchedule);
+publishing.get("/domains", async (c) => {
+  const s = await access(c, "manage");
+  return c.json(await domainStatus(c, s.id));
+});
 publishing.get("/releases", async (c) => {
   const s = await access(c);
   const { value, etag } = await active(c, s.id);

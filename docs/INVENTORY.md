@@ -867,7 +867,7 @@ Never hardcode the following in deployments.
 - [x] validate_release
 - [ ] publish_site
 - [ ] publish_page
-- [ ] list_releases
+- [x] list_releases
 - [ ] rollback_release
 
 **Analytics**
@@ -878,9 +878,9 @@ Never hardcode the following in deployments.
 
 **Domains**
 
-- [ ] list_domains
-- [ ] get_domain_status
-- [ ] diagnose_domain
+- [x] list_domains
+- [x] get_domain_status
+- [x] diagnose_domain
 
 ### MCP safety
 

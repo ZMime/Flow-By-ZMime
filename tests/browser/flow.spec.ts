@@ -332,6 +332,16 @@ test("installation, recovery and tenant boundaries", async ({
   );
   const first = await get(pub + "releases");
   expect(first.active).toBeTruthy();
+  expect((await guest.request.get(path + pub + "domains")).status()).toBe(404);
+  const reportsForHost = await Promise.all([
+    get(pub + "domains"),
+    get(pub + "domains"),
+  ]);
+  expect(reportsForHost[0]).toEqual(reportsForHost[1]);
+  expect(reportsForHost[0].published).toBe(baseURL + live);
+  await button("Domains");
+  await expect(page.getByText(/DNS ownership and TLS/)).toBeVisible();
+  await button("Close");
   const html = await (await p.get(live)).text();
   const redirect = await p.get(live + "newsroom?src=test", { maxRedirects: 0 });
   expect(redirect.status()).toBe(301);
@@ -483,6 +493,10 @@ test("installation, recovery and tenant boundaries", async ({
     "list_posts",
     "inspect_internal_links",
     "get_site",
+    "list_domains",
+    "diagnose_domain",
+    "get_domain_status",
+    "list_releases",
     "get_performance_report",
     "audit_performance",
     "suggest_optimizations",

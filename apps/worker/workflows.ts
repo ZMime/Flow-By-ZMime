@@ -1,3 +1,4 @@
+import { domainStatus } from "./domains";
 import { collectionTools } from "./collectionTools";
 import { libraryWorkflows } from "./libraryWorkflows";
 import { z } from "zod";
@@ -38,6 +39,50 @@ export function workflows(
   output: Output,
 ) {
   collectionTools(c, server, permit, output);
+  for (const tool of [
+    "list_domains",
+    "get_domain_status",
+    "diagnose_domain",
+    "list_releases",
+  ] as const) {
+    server.registerTool(
+      tool,
+      {
+        description:
+          tool === "list_releases"
+            ? "Read the latest 50 release summaries for the granted site."
+            : "Inspect configured hostnames and canonical URL. DNS and TLS require separate verification.",
+        annotations: { readOnlyHint: true },
+        inputSchema: { site: z.uuid() },
+      },
+      async ({ site }) => {
+        await permit(site, tool, "read");
+        if (tool === "list_releases")
+          return output(
+            (
+              await query(
+                c,
+                "SELECT id,created,files,bytes,base FROM releases WHERE site=? ORDER BY created DESC LIMIT 50",
+                site,
+              ).all()
+            ).results,
+          );
+        const data = await domainStatus(c, site);
+        return output(
+          tool === "list_domains"
+            ? data.names
+            : tool === "diagnose_domain"
+              ? {
+                  expected: data.expected,
+                  checks: data.checks,
+                  dns: null,
+                  tls: null,
+                }
+              : data,
+        );
+      },
+    );
+  }
   libraryWorkflows(c, server, permit, output);
   server.registerTool(
     "get_site_usage",
