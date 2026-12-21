@@ -323,6 +323,13 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(page.getByText(/Within the static byte budget/)).toHaveCount(2);
   await button("Publish website");
   await expect(page.getByText("View live website")).toBeVisible();
+  const archive = await (await p.get(live + "_archive")).text();
+  expect(archive).toContain("Field &amp; garden");
+  expect(archive).toContain("Robin");
+  expect(archive).toContain(live + "blog/news");
+  expect(await (await p.get(live + "blog/news")).text()).toContain(
+    "_archive#author-",
+  );
   const first = await get(pub + "releases");
   expect(first.active).toBeTruthy();
   const html = await (await p.get(live)).text();
@@ -797,13 +804,11 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Collections");
   await page.getByRole("button", { name: /Inventory/ }).click();
   await page.getByText("Import records").click();
-  await page
-    .getByLabel("Records file")
-    .setInputFiles({
-      name: "items.json",
-      mimeType: "application/json",
-      buffer: Buffer.from("[[25],[30]]"),
-    });
+  await page.getByLabel("Records file").setInputFiles({
+    name: "items.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("[[25],[30]]"),
+  });
   await expect(page.getByText("Review 2 records")).toBeVisible();
   expect(await get(importPath)).toHaveLength(0);
   await button("Append records");
@@ -1126,6 +1131,12 @@ test("installation, recovery and tenant boundaries", async ({
   expect(exported.status()).toBe(200);
   const zip = unzipSync(await exported.body());
   expect(strFromU8(zip["index.html"])).toContain("Inline edit");
+  expect(strFromU8(zip["blog/news/index.html"])).toContain(
+    "../../_archive/index.html#author-",
+  );
+  expect(strFromU8(zip["_archive/index.html"])).toContain(
+    "../blog/news/index.html",
+  );
   expect(strFromU8(zip["blog/news/index.html"])).toContain("Robin");
   expect(strFromU8(zip["_redirects"])).toContain("/newsroom /blog/news 301");
   expect((await get(releaseApi + "/" + activeID + "/compare"))[0].change).toBe(

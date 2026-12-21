@@ -99,3 +99,6 @@ See the [extension example](API.md#declarative-site-extensions) for a designer p
 
 ## Import collection records
 In Collections open a collection and choose Import records. Upload a JSON array of up to 40 arrays in schema order, such as [[5],[4]] for one numeric field. Review the parsed values before choosing Append records. Invalid rows stop the entire import. Separate uploads append separate batches. Records are displayed newest first. Stay within the backup limit of 40 records per site when using content snapshots.
+
+## Blog navigation
+In Post details, choose a featured image and check its description. Enable the contents list for links to H2 and H3 headings. Indexed posts link to a static /_archive page grouped by author, category and tag. Up to three other indexed posts with shared tags or category appear after the article. These links are created during release compilation.

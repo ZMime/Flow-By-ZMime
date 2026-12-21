@@ -125,3 +125,6 @@ Verification of 34aa635 also included the production dependency audit, signed so
 
 ## Import collection records
 Migration 0016 enables batch imports and seven collection tools under a separate grant. Strict types, 30 unit and three installer tests, build, dry run and all four local browser scenarios passed. Tested UI preview, cross-site rejection, missing scope, malformed rows, concurrent retries, stale revisions and revocation. Schema changes are limited to collection renaming.
+
+## Blog publication
+Added featured images, share metadata, heading navigation, related articles and grouped archives. Verified excluded posts, category escaping, linked headings, related items and cover output. Integration checks covered archive URLs, ZIP fragment rewriting, revision conflicts and publication permission denial. Strict checks, 31 unit tests, three installer tests, four browser scenarios, build and dry run passed locally.

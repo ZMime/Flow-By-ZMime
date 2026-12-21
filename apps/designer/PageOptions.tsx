@@ -1,11 +1,13 @@
 import { useState } from "react";
-import type { Draft } from "../../packages/engine";
+import type { Asset, Draft } from "../../packages/engine";
 export function PageOptions({
   page,
+  assets,
   original,
   edit,
 }: {
   page: Draft;
+  assets: Asset[];
   original: string;
   edit: (fn: (d: Draft) => void) => void;
 }) {
@@ -28,6 +30,61 @@ export function PageOptions({
       {page.kind === "post" && (
         <details open>
           <summary>Post details</summary>
+          <label>
+            Featured image
+            <select
+              value={article.featured ?? ""}
+              onChange={(e) =>
+                edit((d) => {
+                  d.document.article = {
+                    ...article,
+                    featured: e.target.value || undefined,
+                    featuredAlt:
+                      assets.find((a) => a.id === e.target.value)?.alt ?? "",
+                  };
+                })
+              }
+            >
+              <option value="">None</option>
+              {assets.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {article.featured && (
+            <label>
+              Featured image description
+              <input
+                maxLength={300}
+                value={article.featuredAlt ?? ""}
+                onChange={(e) =>
+                  edit((d) => {
+                    d.document.article = {
+                      ...article,
+                      featuredAlt: e.target.value,
+                    };
+                  })
+                }
+              />
+            </label>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={!!article.contents}
+              onChange={(e) =>
+                edit((d) => {
+                  d.document.article = {
+                    ...article,
+                    contents: e.target.checked,
+                  };
+                })
+              }
+            />{" "}
+            Table of contents from H2 and H3 headings
+          </label>
           {(["author", "category", "excerpt"] as const).map((key) => (
             <label key={key}>
               {key}

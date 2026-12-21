@@ -33,7 +33,10 @@ analytics.get("/sites/:id/analytics", async (c) => {
   c.header("Cache-Control", "private, no-store");
   if (!c.env.INSIGHTS) return c.json({ available: false });
   const days = windowSize.parse(c.req.query("days"));
-  const slug = draft.shape.slug.optional().parse(c.req.query("slug"));
+  const slug = z
+    .union([draft.shape.slug, z.literal("_archive")])
+    .optional()
+    .parse(c.req.query("slug"));
   const data = await metrics(c, s.id).report(
     days,
     slug === undefined ? undefined : "/" + slug,

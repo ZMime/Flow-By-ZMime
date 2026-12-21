@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
-import { starter } from "../../packages/engine";
+import { blogIndex, archiveHTML } from "../../packages/engine/blog";
+import { starter, element } from "../../packages/engine";
 import {
   contrast,
   redirects,
@@ -63,4 +64,55 @@ it("finds low contrast in inherited and mobile styles", () => {
   expect(contrastIssues(p, initial.data)).toEqual([]);
   p.document.blocks[0].mobile.color = "#ece7ff";
   expect(contrastIssues(p, initial.data).length).toBeGreaterThan(0);
+});
+
+it("groups only indexed posts, links related posts and renders a cover with accessible contents", () => {
+  const post = (slug: string) => ({
+    ...home(),
+    slug,
+    title: slug,
+    id: crypto.randomUUID(),
+    kind: "post" as const,
+    updated: 1,
+    archived: 0,
+    version: 1,
+  });
+  const a = post("first"),
+    b = post("next"),
+    hidden = post("private");
+  hidden.document.noindex = true;
+  const id = "b".repeat(64);
+  a.document.article = {
+    tags: ["Art", "art"],
+    author: "Alice",
+    category: "Design",
+    contents: true,
+    featured: id,
+    featuredAlt: "Cover",
+  };
+  b.document.article = { tags: ["ART"] };
+  const heading = element("h2", "Details");
+  a.document.blocks.push(heading);
+  const index = blogIndex([a, b, hidden]);
+  const archive = archiveHTML(index, "/", "en", "Demo", (s) => s);
+  expect(archive).not.toContain("private");
+  expect(index.groups.size).toBe(3);
+  const { slug, title, kind, document } = a;
+  const html = render(
+    { slug, title, kind, document },
+    "en",
+    "/",
+    "/images/",
+    [{ id, name: "cover", width: 20, height: 20, bytes: 32 }],
+    undefined,
+    undefined,
+    undefined,
+    [],
+    index,
+  );
+  expect(html).toContain('href="#b' + heading.id + '"');
+  expect(html).toContain('property="og:image" content="/images/' + id);
+  expect(html).toContain("Related posts");
+  expect(html).toContain('href="/next"');
+  expect(html).not.toContain("private");
 });

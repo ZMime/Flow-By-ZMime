@@ -548,17 +548,17 @@ Never hardcode the following in deployments.
 - [ ] Authors.
 - [ ] Categories.
 - [ ] Tags.
-- [ ] Featured images.
+- [x] Featured images.
 - [ ] Excerpts.
 - [ ] Rich-text content.
-- [ ] Related posts.
+- [x] Related posts.
 - [ ] Scheduled publishing.
 - [x] RSS feeds.
-- [ ] Author archives.
-- [ ] Category archives.
-- [ ] Tag archives.
+- [x] Author archives.
+- [x] Category archives.
+- [x] Tag archives.
 - [ ] Reading time.
-- [ ] Table of contents.
+- [x] Table of contents.
 - [ ] Pagination.
 
 ### Dynamic CMS collections

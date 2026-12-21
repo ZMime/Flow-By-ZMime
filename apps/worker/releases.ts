@@ -96,13 +96,20 @@ export async function exportRelease(c: C) {
           /(href|src)="([^"]*)"/g,
           (original: string, attr: string, url: string) => {
             if (!url.startsWith(base)) return original;
-            const path = url.slice(base.length);
+            const [path, fragment] = url.slice(base.length).split("#");
             const relative = path.startsWith("_media/")
               ? path + ".png"
               : path === "feed.xml"
                 ? path
                 : (path ? path + "/" : "") + "index.html";
-            return attr + '="' + root + relative + '"';
+            return (
+              attr +
+              '="' +
+              root +
+              relative +
+              (fragment ? "#" + fragment : "") +
+              '"'
+            );
           },
         );
       });

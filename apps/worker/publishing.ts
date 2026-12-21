@@ -12,6 +12,7 @@ import {
 import { checkLinks, designFor, getRecords } from "./design";
 import { extensionsFor } from "./extensions";
 import { extensionIssues } from "../../packages/sdk/extensions";
+import { blogIndex, archiveHTML } from "../../packages/engine/blog";
 import { digest } from "../../packages/auth";
 import {
   feed,
@@ -104,7 +105,13 @@ export async function publicRoute(c: C) {
       path === "sitemap.xml" ||
       path === "feed.xml",
     txt = path === "robots.txt";
-  if (!png && !xml && !txt && !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(path))
+  if (
+    path !== "_archive" &&
+    !png &&
+    !xml &&
+    !txt &&
+    !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(path)
+  )
     return c.notFound();
   const file =
     png || xml || txt ? path : "pages/" + (path || "_home") + ".html";
@@ -233,6 +240,7 @@ export async function snapshot(
     overBudget: boolean;
     recommendation: string;
   }[] = [];
+  const blog = blogIndex(pages);
   const media = new Set<string>();
   const base = siteURL(c, s.id),
     warnings: string[] = siteIssues(pages),
@@ -281,6 +289,12 @@ export async function snapshot(
           p.title + " · Missing translations · " + missing.join(", "),
         );
     }
+    const cover = p.kind === "post" ? p.document.article?.featured : undefined;
+    if (cover) {
+      if (!assets.some((a) => a.id === cover))
+        fail(400, "Choose a valid featured image.");
+      media.add(cover);
+    }
     const html = render(
       { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
       s.locale,
@@ -291,12 +305,16 @@ export async function snapshot(
       { library: design.data, records },
       base + "_submit/" + release + "/" + p.id + "/",
       variants,
+      blog,
     );
     const htmlBytes = new TextEncoder().encode(html).length;
     const pageBytes =
       htmlBytes +
       assets
-        .filter((a) => p.document.blocks.some((b) => b.image === a.id))
+        .filter(
+          (a) =>
+            a.id === cover || p.document.blocks.some((b) => b.image === a.id),
+        )
         .reduce((sum, a) => sum + a.bytes, 0);
     const images = pageBytes - htmlBytes;
     weights.push({
@@ -317,6 +335,11 @@ export async function snapshot(
       warnings.push(p.title + " · Initial HTML and images exceed 200 KB.");
     add("pages/" + (p.slug || "_home") + ".html", html);
   }
+  if (blog.posts.length)
+    add(
+      "pages/_archive.html",
+      archiveHTML(blog, base, s.locale, s.name, escape),
+    );
   add("feed.xml", feed(s.name, base, pages));
   if (media.size > 12)
     fail(400, "Use up to 12 distinct images per release in this preview.");

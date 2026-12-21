@@ -41,7 +41,12 @@ export async function checkAssets(c: C, site: string, d: Doc) {
     }
   }
   await checkLinks(c, site, d.blocks);
-  const ids = [...new Set(d.blocks.flatMap((b) => (b.image ? [b.image] : [])))];
+  const ids = [
+    ...new Set([
+      ...(d.article?.featured ? [d.article.featured] : []),
+      ...d.blocks.flatMap((b) => (b.image ? [b.image] : [])),
+    ]),
+  ];
   if (ids.length > 30) fail(400, "Use up to 30 different images per page.");
   if (
     ids.length &&
@@ -220,7 +225,7 @@ content.get("/media", async (c) => {
       await query(
         c,
         `SELECT a.id,name,width,height,bytes,created,coalesce(folder,'') folder,coalesce(alt,'') alt,coalesce(version,0) version,
- (SELECT count(DISTINCT p.id) FROM pages p,json_each(p.document,'$.blocks') b WHERE p.site=a.site AND p.archived=0 AND json_extract(b.value,'$.image')=a.id) drafts,
+ (SELECT count(DISTINCT p.id) FROM pages p LEFT JOIN json_each(p.document,'$.blocks') b ON 1=1 WHERE p.site=a.site AND p.archived=0 AND (json_extract(b.value,'$.image')=a.id OR json_extract(p.document,'$.article.featured')=a.id)) drafts,
  (SELECT count(DISTINCT json_extract(t.value,'$.id')) FROM site_design d,json_each(d.data,'$.components') t,json_each(t.value,'$.blocks') b WHERE d.site=a.site AND json_extract(b.value,'$.image')=a.id) components
  FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? ORDER BY created DESC`,
         s.id,

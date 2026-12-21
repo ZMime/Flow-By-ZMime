@@ -869,7 +869,12 @@ export default function Designer({
                 </button>
               )}
             </details>
-            <PageOptions page={d} original={page.slug} edit={edit} />
+            <PageOptions
+              assets={assets}
+              page={d}
+              original={page.slug}
+              edit={edit}
+            />
           </aside>
         )}
       </div>

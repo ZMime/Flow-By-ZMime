@@ -176,6 +176,12 @@ export const doc = z
       .optional(),
     article: z
       .strictObject({
+        contents: z.boolean().optional(),
+        featured: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        featuredAlt: z.string().max(300).optional(),
         author: z.string().max(80).optional(),
         category: z.string().max(80).optional(),
         tags: z.array(name).max(12).optional(),

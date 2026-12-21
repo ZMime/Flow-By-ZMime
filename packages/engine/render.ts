@@ -1,3 +1,4 @@
+import { blogNavigation, type Blog } from "./blog";
 import { motionCSS } from "./motion";
 import { resolveDocument, stylesFor, initial, type Context } from "./design";
 import { draft, type Asset, type Block, type Draft, type Style } from "./index";
@@ -29,6 +30,7 @@ export function render(
   context: Context = { library: initial.data, records: {} },
   submitBase?: string,
   translations: Draft[] = [],
+  blog?: Blog,
 ) {
   const page = draft.parse(input);
   const lang = page.document.language ?? locale;
@@ -261,6 +263,35 @@ export function render(
     .split(/\s+/)
     .filter(Boolean).length;
   const post = page.kind === "post";
+  const featured =
+    post && article?.featured
+      ? assets.find((a) => a.id === article.featured)
+      : undefined;
+  const cover = featured
+    ? '<img fetchpriority="high" src="' +
+      escape(media + featured.id) +
+      '" width="' +
+      featured.width +
+      '" height="' +
+      featured.height +
+      '" alt="' +
+      escape(article?.featuredAlt ?? "") +
+      '">'
+    : "";
+  const headings = blocks.filter(
+    (b) => ["h2", "h3"].includes(b.tag) && b.text.trim(),
+  );
+  const contents =
+    post && article?.contents && headings.length
+      ? '<nav aria-label="Table of contents"><strong>Contents</strong><ol>' +
+        headings
+          .map(
+            (h) =>
+              '<li><a href="#b' + h.id + '">' + escape(h.text) + "</a></li>",
+          )
+          .join("") +
+        "</ol></nav>"
+      : "";
   const details = post
     ? "<header><p>" +
       [
@@ -278,6 +309,7 @@ export function render(
       JSON.stringify({
         "@context": "https://schema.org",
         "@type": "BlogPosting",
+        image: featured ? media + featured.id : undefined,
         headline: page.title,
         url,
         description: article?.excerpt || description,
@@ -290,11 +322,13 @@ export function render(
       "</script>"
     : "";
   const tags =
-    post && article?.tags?.length
-      ? "<footer>" +
-        article.tags.map((t) => "#" + escape(t)).join(" ") +
-        "</footer>"
-      : "";
+    post && blog && !noindex
+      ? blogNavigation(page, blog, base, escape)
+      : post && article?.tags?.length
+        ? "<footer>" +
+          article.tags.map((t) => "#" + escape(t)).join(" ") +
+          "</footer>"
+        : "";
   return (
     '<!doctype html><html lang="' +
     escape(lang) +
@@ -319,13 +353,26 @@ export function render(
     escape(base + "feed.xml") +
     '">' +
     links +
+    (featured
+      ? '<meta property="og:image" content="' +
+        escape(media + featured.id) +
+        '"><meta property="og:image:alt" content="' +
+        escape(article?.featuredAlt ?? "") +
+        '">'
+      : "") +
     metadata +
     "<style>" +
     css +
     "</style></head><body><main>" +
     switcher +
     (page.kind === "post"
-      ? "<article>" + details + children(null) + tags + "</article>"
+      ? "<article>" +
+        details +
+        cover +
+        contents +
+        children(null) +
+        tags +
+        "</article>"
       : children(null)) +
     "</main></body></html>"
   );

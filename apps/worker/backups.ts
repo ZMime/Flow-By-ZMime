@@ -59,7 +59,11 @@ function validate(json: string, site?: string) {
       fail(409, "Image verification failed.");
   }
   for (const p of data.pages)
-    if (p.document.blocks.some((b) => b.image && !included.has(b.image)))
+    if (
+      (p.document.article?.featured &&
+        !included.has(p.document.article.featured)) ||
+      p.document.blocks.some((b) => b.image && !included.has(b.image))
+    )
       fail(409, "Media reference missing from backup.");
   if (!data.pages.some((p) => !p.slug && !p.archived && p.kind === "page"))
     fail(400, "The file needs an active home page.");
