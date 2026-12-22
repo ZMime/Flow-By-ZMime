@@ -781,13 +781,13 @@ Never hardcode the following in deployments.
 
 **Workspace and websites**
 
-- [ ] list_workspaces
+- [x] list_workspaces
 - [x] list_sites
 - [x] get_site
 - [ ] create_site
 - [ ] clone_site
 - [x] get_site_usage
-- [ ] export_site
+- [x] export_site
 
 **Pages**
 
@@ -916,17 +916,17 @@ Never hardcode the following in deployments.
 ## 22. Authentication and authorization
 
 - [x] Email and password.
-- [ ] Secure password reset.
-- [ ] Email verification where configured.
+- [x] Secure password reset.
+- [x] Email verification where configured.
 - [x] Two-factor authentication.
 - [x] Passkeys where supported.
 - [x] Session management.
 - [x] Session revocation.
 - [x] Invitation links.
 - [x] Recovery codes.
-- [ ] Optional OAuth login.
+- [x] Optional OAuth login.
 - [ ] Brute-force protection.
-- [ ] Turnstile integration.
+- [x] Turnstile integration.
 
 ### Roles
 
@@ -1037,7 +1037,7 @@ Never hardcode the following in deployments.
 
 ## 28. Automatic CMS updates
 
-- [ ] GitHub Releases.
+- [x] GitHub Releases.
 - [x] Signed release manifests.
 - [x] Cryptographic signature verification.
 - [x] Artifact checksums.
@@ -1192,7 +1192,7 @@ Never hardcode the following in deployments.
 - [x] CMS CSV export.
 - [x] Media export.
 - [x] Template export.
-- [ ] WordPress content import.
+- [x] WordPress content import.
 - [x] HTML import where practical.
 - [x] JSON import.
 - [x] CSV import.

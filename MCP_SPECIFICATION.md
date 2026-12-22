@@ -5,7 +5,7 @@ The Worker implements a stateless Streamable HTTP resource server at /mcp with t
 ## Operator setup
 1. Choose an OAuth provider with discovery, resource indicators, PKCE, user consent and short-lived JWT access tokens. Configure refresh rotation and revocation there. Register each client and its exact redirect URIs with that provider. Do not send Cloudflare credentials to clients.
 2. Supply FLOW_MCP_ISSUER as the exact HTTPS issuer and FLOW_MCP_JWKS as its public verification key set encoded as JSON. Only include trusted public ES256 or RS256 keys. Pin and rotate keys manually in Worker settings. Never upload a private signing key.
-3. Require at+jwt access tokens with exp, iat, sub, client_id, scope, iss and aud. Maximum accepted age is 15 minutes. Identity and client claims must be provider-controlled. Require `flow:read`. Additional scopes are `flow:edit` for draft text, `flow:design` for styles, `flow:author` for authoring, `flow:analytics` for aggregate reports, `flow:editorial` for revisions, structure, redirects and media, `flow:collections` for records or `flow:library` for components and shared colors.
+3. Require at+jwt access tokens with exp, iat, sub, client_id, scope, iss and aud. Maximum accepted age is 15 minutes. Identity and client claims must be provider-controlled. Require `flow:read`. Additional scopes are `flow:edit` for draft text, `flow:design` for styles, `flow:author` for authoring, `flow:export` for private site backups, `flow:analytics` for aggregate reports, `flow:editorial` for revisions, structure, redirects and media, `flow:collections` for records or `flow:library` for components and shared colors.
 4. Open a website → MCP. Verify the subject and registered client independently, then grant the needed capability. All grants include draft reading, including analytics grants. Select a single permission per client and subject on each site. Changing write permission requires revocation and a new grant. To disconnect, revoke the grant in Flow and revoke the provider token. Removal blocks subsequent requests.
 5. In a compatible remote client use the HTTPS resource URL and authenticate through the issuer. Browser-origin requests from other origins are denied. No compatibility claim for ChatGPT, Codex or Claude until full provider and client trials.
 
@@ -84,3 +84,11 @@ Grant a dedicated connection publication access with flow:read and flow:publicat
 - rollback_release requires release, an existing release UUID for that site.
 
 Start with a dry run. After checking the result submit dryRun=false and confirm=true. Identical proposals with the same request ID reuse a request within 30 minutes. Five pending requests are allowed per connection. No proposal automatically changes live content. Managers approve or reject from the MCP panel. Approval consumes the request once, validates the live release and checks draft versions for new builds. Refresh the preview after changes. Revocation removes pending requests. An approved schedule is managed in Releases.
+
+## Workspace discovery and private exports
+
+Migration 0027 adds an independent export grant. The read-only `list_workspaces` tool groups only active site IDs already visible to this client by workspace ID. It reveals no unrelated sites or member list.
+
+Grant **Read drafts and download all saved site backups including media** only to trusted clients. The `export_site` tool requires both flow:read and flow:export plus that site grant. Each request is audited. Start with the site UUID and optionally a backup UUID. Without a backup ID the newest saved snapshot is selected. This tool does not create a new backup.
+
+Decode each base64 chunk and append it at the returned byte offset. Repeat with the same site, returned backup ID and next offset until next is null. Verify the combined byte count and SHA-256 against bytes and sha256 before parsing the UTF-8 backup JSON. Chunks are at most 45,000 bytes. Resume after throttling with the same backup ID and offset. Treat the data as confidential and untrusted.

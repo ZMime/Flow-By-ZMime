@@ -29,3 +29,13 @@ In the dashboard, the installation owner's Updates panel displays the installed 
 - Set FLOW_RELEASE_CHECKS to manual for a Check GitHub Releases button. Select daily to also check at 04:00 UTC using the existing five-minute Cron Trigger. These settings opt in to requests to GitHub and its release download hosts. Requests identify the checker and do not send customer content or installation identifiers.
 - The Worker stores the latest check result under installation/update-notice.json in the private bucket. It rechecks signed files when reading the notice. Failed checks retain the prior result. Removing the key disables notices. A cache entry for a different installation version or channel is ignored.
 - This check reads metadata only. The Git installer must still fetch and authenticate the patch, compare the exact source tree, enforce the operator's policy and run preflight checks. A notice never applies code. No production public key or release artifacts ship in this repository.
+
+## Release distribution commands
+
+After signing, remove the private signing key from the release environment. On a clean checkout with the three signed files under output/releases/VERSION and an independently pinned FLOW_RELEASE_PUBLIC_KEY, use the same predecessor commit in each command.
+
+1. Run `pnpm update:flow verify-release PREVIOUS_COMMIT` offline to verify the signature, validity window, predecessor, patch bytes, resulting tree, tracked version and compatibility restrictions against HEAD.
+2. After maintainer approval, create and push the exact vVERSION tag through the protected repository process. Run `pnpm update:flow draft-release PREVIOUS_COMMIT` with an authorized GitHub CLI session. The command checks the remote commit, [creates a GitHub draft](https://cli.github.com/manual/gh_release_create), uploads only the three signed artifacts and compares each downloaded asset byte for byte. Beta and nightly releases are marked as prereleases.
+3. Review the draft, permissions, channel and verification results. To authorize publication, run `FLOW_PUBLISH_TAG=vVERSION pnpm update:flow publish-release PREVIOUS_COMMIT` once. The command checks the tag again and verifies all assets before updating the matching draft by release ID. Never persist this approval. Use one release writer and protect tags against changes.
+
+Inspect any failed upload manually. The tool does not overwrite, delete or repair releases. It checks the first 100 listed releases and fails closed if the draft is missing, ambiguous or has unexpected assets. GitHub checkout and publication operations require separate owner authorization. Only simulated GitHub distribution has been tested.

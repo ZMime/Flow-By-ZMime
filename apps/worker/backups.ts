@@ -298,6 +298,41 @@ async function verified(c: C, site: string, id: string, hash: string) {
     fail(409, "Integrity check failed. Nothing restored.");
   return validate(json, site);
 }
+export async function backupChunk(
+  c: C,
+  site: string,
+  id: string | undefined,
+  offset: number,
+) {
+  const chunk = 45000;
+  if ((offset && !id) || offset % chunk !== 0)
+    throw Error("Continue with the backup ID and next byte offset.");
+  const row = await query(
+    c,
+    "SELECT id,bytes,checksum FROM backups WHERE site=? AND (? IS NULL OR id=?) ORDER BY created DESC,id DESC LIMIT 1",
+    site,
+    id ?? null,
+    id ?? null,
+  ).first<{ id: string; bytes: number; checksum: string }>();
+  if (!row || offset >= row.bytes)
+    throw Error("Backup unavailable. Ask the manager to create a backup.");
+  const length = Math.min(chunk, row.bytes - offset);
+  const object = await c.env.BUCKET.get(key(site, row.id), {
+    range: { offset, length },
+  });
+  if (!object || object.size !== row.bytes)
+    throw Error("Backup size mismatch.");
+  const data = Buffer.from(await object.arrayBuffer());
+  if (data.length !== length) throw Error("Backup incomplete.");
+  return {
+    backup: row.id,
+    bytes: row.bytes,
+    sha256: row.checksum,
+    offset,
+    next: offset + length < row.bytes ? offset + length : null,
+    base64: data.toString("base64"),
+  };
+}
 async function lookup(c: C, site: string) {
   const id = z.uuid().parse(c.req.param("backup"));
   const hash = await query(

@@ -1,6 +1,6 @@
-import { DraftImport, type Imported } from "./DraftImport";
+import { materialize, DraftImport, type Imported } from "./DraftImport";
 import { translationStatus } from "../../packages/engine/coverage";
-import { rasterSource, convertImage } from "./imageTools";
+import { uploadImage, convertImage } from "./imageTools";
 import { readRecords } from "../../packages/core/records";
 import { Files } from "./Files";
 import { useEffect, useState, lazy, Suspense } from "react";
@@ -173,14 +173,13 @@ export default function Content({ site }: { site: Site }) {
                           kind: post ? "post" : "page",
                           document: {
                             schema: 1,
-                            description: "",
                             noindex: false,
-                            article: imported?.article,
-                            blocks: [
-                              element("h1", title),
-                              ...(imported?.blocks || []),
-                              element("rich"),
-                            ],
+                            ...(await materialize(
+                              base,
+                              title,
+                              (post ? "blog/" : "") + f.get("slug"),
+                              imported,
+                            )),
                           },
                         });
                     await open(result.id);
@@ -261,56 +260,13 @@ export function Media({
   useEffect(() => {
     void run(refresh);
   }, [base]);
-  async function upload(file: Blob, name: string, trim = false) {
-    if (
-      file.size > 10000000 ||
-      ![
-        "image/png",
-        "image/jpeg",
-        "image/webp",
-        "image/avif",
-        "image/svg+xml",
-      ].includes(file.type)
-    )
-      throw Error("Choose a PNG, JPEG, WebP, AVIF or simple SVG below 10 MB.");
-    const img = await rasterSource(file);
-    try {
-      const canvas = document.createElement("canvas");
-      const w = trim
-          ? Math.min(img.width, img.height * aspect) / zoom
-          : img.width,
-        h = trim ? w / aspect : img.height;
-      let ratio = Math.min(1, 1600 / Math.max(w, h)),
-        base64 = "";
-      do {
-        canvas.width = Math.max(1, Math.round(w * ratio));
-        canvas.height = Math.max(1, Math.round(h * ratio));
-        canvas
-          .getContext("2d")!
-          .drawImage(
-            img,
-            ((img.width - w) * x) / 100,
-            ((img.height - h) * y) / 100,
-            w,
-            h,
-            0,
-            0,
-            canvas.width,
-            canvas.height,
-          );
-        base64 = canvas.toDataURL("image/png").split(",")[1];
-        ratio *= 0.82;
-      } while (base64.length > 230000);
-      await api(base + "media", {
-        name:
-          file.type === "image/svg+xml"
-            ? name.replace(/\.svg$/i, "").slice(0, 76) + ".png"
-            : name.slice(0, 80),
-        base64,
-      });
-    } finally {
-      img.close();
-    }
+  function upload(file: Blob, name: string, trim = false) {
+    return uploadImage(
+      base,
+      file,
+      name,
+      trim ? { aspect, zoom, x, y } : undefined,
+    );
   }
   function files(list: File[]) {
     void run(async () => {

@@ -19,6 +19,7 @@ import {
 } from "./content";
 import { query, login, type C } from "./service";
 export type Capability =
+  | "export"
   | "publication"
   | "editorial"
   | "collections"

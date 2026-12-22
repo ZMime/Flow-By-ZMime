@@ -211,11 +211,21 @@ test("installation, recovery and tenant boundaries", async ({
     name: "blog.xml",
     mimeType: "application/xml",
     buffer: Buffer.from(
-      `<rss xmlns:wp="urn:wp" xmlns:dc="urn:dc" xmlns:content="urn:content"><channel><item><title>News</title><wp:post_type>post</wp:post_type><dc:creator>Writer</dc:creator><category domain="category">Nature</category><category domain="post_tag">Plant</category><content:encoded><![CDATA[<p>Imported story</p>]]></content:encoded></item></channel></rss>`,
+      `<rss xmlns:wp="urn:wp" xmlns:dc="urn:dc" xmlns:content="urn:content"><channel><item><wp:post_type>attachment</wp:post_type><wp:post_id>55</wp:post_id><wp:attachment_url>https://example.org/iris.png</wp:attachment_url></item><item><title>News</title><link>https://example.org/old-news/</link><wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value>55</wp:meta_value></wp:postmeta><wp:postmeta><wp:meta_key>_yoast_wpseo_metadesc</wp:meta_key><wp:meta_value>Garden preview</wp:meta_value></wp:postmeta><wp:post_type>post</wp:post_type><dc:creator>Writer</dc:creator><category domain="category">Nature</category><category domain="post_tag">Plant</category><content:encoded><![CDATA[<p>Imported story</p><img src='/iris-320x200.png' alt='Purple iris'>]]></content:encoded></item></channel></rss>`,
     ),
   });
   await page.getByLabel("WordPress entry").selectOption("0");
   await expect(page.locator("input[name=title]")).toHaveValue("News");
+  await page.getByLabel("Match local images").setInputFiles({
+    name: "iris.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  });
+  await expect(page.getByText("iris-320x200.png → iris.png")).toBeVisible();
+  await page.getByLabel("Redirect /old-news").check();
   await page.locator("input[name=slug]").fill("news");
   await button("Create draft");
   await page.getByRole("button", { name: "rich", exact: true }).click();
@@ -705,7 +715,11 @@ test("installation, recovery and tenant boundaries", async ({
       .map((r) => r.status())
       .sort(),
   ).toEqual([200, 409]);
-  expect((await get(pub + "media"))[0]).toMatchObject({
+  expect(
+    (await get(pub + "media")).find(
+      (item: { id: string }) => item.id === image.id,
+    ),
+  ).toMatchObject({
     ...details,
     version: 1,
     drafts: 0,
@@ -715,7 +729,9 @@ test("installation, recovery and tenant boundaries", async ({
   expect((await g(pub + "media/move", move)).status()).toBe(404);
   const backup = await (await post(pub + "backups", {})).json();
   const saved = await get(pub + "backups/" + backup.id);
-  expect(saved.images[0].data).toBe(png);
+  expect(
+    saved.images.find((item: { id: string }) => item.id === image.id).data,
+  ).toBe(png);
   const mediaExport = path + pub + "backups/" + backup.id + "?format=media";
   expect((await guest.request.get(mediaExport)).status()).toBe(404);
   const mediaZip = unzipSync(await (await p.get(mediaExport)).body());
@@ -736,7 +752,11 @@ test("installation, recovery and tenant boundaries", async ({
     })
   ).json();
   const copy = "sites/" + restored.id + "/";
-  expect((await get(copy + "media"))[0]).toMatchObject({
+  expect(
+    (await get(copy + "media")).find(
+      (item: { id: string }) => item.id === image.id,
+    ),
+  ).toMatchObject({
     folder: "Garden",
     alt: "Seedling",
   });
@@ -757,7 +777,10 @@ test("installation, recovery and tenant boundaries", async ({
     (
       await post("imports", {
         workspace,
-        data: { ...saved, images: [{ ...saved.images[0], width: 80 }] },
+        data: {
+          ...saved,
+          images: [{ ...saved.images[0], width: 80 }, ...saved.images.slice(1)],
+        },
       })
     ).status(),
   ).toBe(409);
@@ -1286,6 +1309,9 @@ test("installation, recovery and tenant boundaries", async ({
     "../blog/news/index.html",
   );
   expect(strFromU8(zip["blog/news/index.html"])).toContain("Robin");
+  expect(strFromU8(zip["blog/news/index.html"])).toContain("Purple iris");
+  expect(strFromU8(zip["blog/news/index.html"])).toContain("Garden preview");
+  expect(strFromU8(zip["_redirects"])).toContain("/old-news /blog/news 301");
   expect(strFromU8(zip["_redirects"])).toContain("/newsroom /blog/news 301");
   expect((await get(releaseApi + "/" + activeID + "/compare"))[0].change).toBe(
     "Added",

@@ -1,3 +1,4 @@
+import { VerifyEmail } from "./AccountEmail";
 import { templates } from "../../packages/core";
 import { supported, Passkeys } from "./Passkeys";
 import { Domains } from "./Domains";
@@ -608,6 +609,13 @@ function Manage({
           </Submit>
         )}
       </form>
+      {title === "Account" &&
+        state.accountEmail &&
+        (state.verifiedEmail ? (
+          <p>Email verified for password resets</p>
+        ) : (
+          <VerifyEmail load={load} />
+        ))}
       {title === "Account" && factor && supported() && (
         <Passkeys factor={factor.enabled} />
       )}

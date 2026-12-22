@@ -1,3 +1,4 @@
+import { backupChunk } from "./backups";
 import { workflows, type Capability } from "./workflows";
 import { Hono } from "hono";
 import { createLocalJWKSet, jwtVerify } from "jose";
@@ -28,7 +29,7 @@ connections.get("/connections", async (c) => {
   const list = (
     await query(
       c,
-      "SELECT id,subject,client,COALESCE(f.capability,CASE WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE m.site=?",
+      "SELECT id,subject,client,COALESCE(f.capability,CASE WHEN ex.connection IS NOT NULL THEN 'export' WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m LEFT JOIN mcp_export_grants ex ON ex.connection=m.id LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE m.site=?",
       s.id,
     ).all()
   ).results;
@@ -48,6 +49,7 @@ connections.post("/connections", async (c) => {
         "design",
         "author",
         "analytics",
+        "export",
         "publication",
         "editorial",
         "collections",
@@ -68,6 +70,9 @@ connections.post("/connections", async (c) => {
       data.client,
       data.permission === "edit" ? "edit" : "read",
     ),
+    ...(data.permission === "export"
+      ? [query(c, "INSERT INTO mcp_export_grants VALUES(?)", id)]
+      : []),
     ...(data.permission === "publication"
       ? [query(c, "INSERT INTO mcp_publication_grants VALUES(?)", id)]
       : []),
@@ -122,11 +127,13 @@ export function discovery(c: C) {
       "flow:editorial",
       "flow:collections",
       "flow:library",
+      "flow:export",
     ],
     bearer_methods_supported: ["header"],
   });
 }
 type Grant = {
+  workspace: string;
   site: string;
   user: string;
   id: string;
@@ -180,7 +187,7 @@ export async function mcp(c: C) {
   const grants = (
     await query(
       c,
-      "SELECT m.id,m.site,m.user,COALESCE(f.capability,CASE WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m JOIN sites s ON s.id=m.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE issuer=? AND subject=? AND client=? AND s.archived=0 AND w.role IN ('owner','admin') LIMIT 51",
+      "SELECT s.workspace,m.id,m.site,m.user,COALESCE(f.capability,CASE WHEN ex.connection IS NOT NULL THEN 'export' WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m JOIN sites s ON s.id=m.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user LEFT JOIN mcp_export_grants ex ON ex.connection=m.id LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE issuer=? AND subject=? AND client=? AND s.archived=0 AND w.role IN ('owner','admin') LIMIT 51",
       auth,
       sub,
       client_id,
@@ -231,6 +238,39 @@ export async function mcp(c: C) {
       annotations: { readOnlyHint: true },
     },
     async () => output(grants.map((g) => ({ id: g.site }))),
+  );
+  server.registerTool(
+    "list_workspaces",
+    {
+      description:
+        "Group granted active site IDs by workspace. Other websites and memberships stay private.",
+      inputSchema: z.strictObject({}),
+      annotations: { readOnlyHint: true },
+    },
+    async () =>
+      output(
+        [...new Set(grants.map((g) => g.workspace))].map((id) => ({
+          id,
+          sites: grants.filter((g) => g.workspace === id).map((g) => g.site),
+        })),
+      ),
+  );
+  server.registerTool(
+    "export_site",
+    {
+      description:
+        "Read an existing Flow backup in base64 chunks with flow:export. Start without a backup for the latest. Continue with the returned backup and next offset. Verify SHA-256 before opening.",
+      inputSchema: z.strictObject({
+        site,
+        backup: z.uuid().optional(),
+        offset: z.number().int().min(0).max(8000000).default(0),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ site, backup, offset }) => {
+      await permitted(site, "export_site", "export");
+      return output(await backupChunk(c, site, backup, offset));
+    },
   );
   for (const name of ["list_pages", "list_posts"] as const)
     server.registerTool(

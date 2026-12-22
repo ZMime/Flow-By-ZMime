@@ -59,6 +59,10 @@ export type Site = SiteInput & {
 export type User = { name: string; email: string; id: string };
 export type State = {
   installationOwner?: boolean;
+  accountEmail?: boolean;
+  federated?: boolean;
+  verifiedEmail?: boolean;
+  challengeKey?: string;
   installed: boolean;
   host: string;
   database: boolean;

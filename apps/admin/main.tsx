@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { Federated, callback } from "./Federated";
+import { Challenge } from "./AccountEmail";
 import { createRoot } from "react-dom/client";
 import {
   ArrowLeft,
@@ -50,6 +52,7 @@ function App() {
         <p role="status">Checking your installation…</p>
       </main>
     );
+  if (state.federated && callback) return <Federated />;
   if (state.user && !location.hash.startsWith("#join="))
     return <Dashboard state={state} load={load} />;
   return <Access state={state} load={load} />;
@@ -64,7 +67,19 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
     [workspace, W] = useState<string>(saved.workspace || ""),
     [site, S] = useState<typeof defaults>(saved.site || defaults),
     [otp, setOtp] = useState(""),
-    [recover, R] = useState(false);
+    [recover, R] = useState(false),
+    [byMail, mail] = useState(false),
+    [notice, note] = useState(""),
+    [challenge, prove] = useState(""),
+    [generation, renew] = useState(0);
+  async function account(path: string, data: unknown) {
+    try {
+      await api(path, data, challenge);
+    } finally {
+      prove("");
+      renew((g) => g + 1);
+    }
+  }
   const { busy, error, run } = useTask(),
     join = location.hash.startsWith("#join="),
     setup = !state.installed;
@@ -162,7 +177,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                   });
                   sessionStorage.removeItem("draft");
                 } else if (join) {
-                  await api("join", {
+                  await account("join", {
                     name,
                     email,
                     password,
@@ -170,13 +185,21 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                   });
                   history.replaceState(null, "", "/");
                 } else if (recover) {
-                  await api("recover", { email, password, code: key });
+                  await account(byMail ? "email/reset" : "recover", {
+                    email,
+                    password,
+                    code: key,
+                    ...(byMail && otp ? { otp } : {}),
+                  });
+                  note("Password updated. Sign in with your new password.");
+                  mail(false);
+                  setOtp("");
                   K("");
                   P("");
                   R(false);
                   return;
                 } else
-                  await api("login", {
+                  await account("login", {
                     email,
                     password,
                     otp: otp || undefined,
@@ -312,11 +335,13 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                   {join
                     ? "Create an account to accept this private invitation."
                     : recover
-                      ? "Enter your single-use recovery code. This signs you out on every device, invalidates integration keys and removes passkeys and the authenticator."
+                      ? byMail
+                        ? "Request a code for a verified address. Enter it with a new password and your authenticator code if enabled. Resetting ends existing sessions and invalidates recovery and integration keys."
+                        : "Enter your single-use recovery code. This signs you out on every device, invalidates integration keys and removes passkeys and the authenticator."
                       : "Sign in to manage your websites."}
                 </p>
                 {credentials}
-                {!join && !recover && (
+                {!join && (!recover || byMail) && (
                   <label>
                     Authenticator code (if enabled)
                     <input
@@ -330,7 +355,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                 )}
                 {recover && (
                   <label>
-                    Recovery code
+                    {byMail ? "Email reset code" : "Recovery code"}
                     <input
                       required
                       type="password"
@@ -341,6 +366,32 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                 )}
               </>
             )}
+            {!setup && state.challengeKey && (
+              <Challenge
+                key={generation}
+                sitekey={state.challengeKey}
+                change={prove}
+              />
+            )}
+            {byMail && (
+              <button
+                type="button"
+                disabled={
+                  busy || !email || (!!state.challengeKey && !challenge)
+                }
+                onClick={() =>
+                  run(async () => {
+                    await account("email/request", { email });
+                    note(
+                      "If this address is verified, check your inbox for a code. It expires in 15 minutes.",
+                    );
+                  })
+                }
+              >
+                Send reset code
+              </button>
+            )}
+            {notice && <p role="status">{notice}</p>}
             {error}
             <div className="actions">
               {setup && step > 0 && (
@@ -353,7 +404,9 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                   Back
                 </button>
               )}
-              <Submit busy={busy}>
+              <Submit
+                busy={busy || (!setup && !!state.challengeKey && !challenge)}
+              >
                 {setup
                   ? !state.ready || checks.some((check) => !check.ok)
                     ? "Retry checks"
@@ -370,6 +423,30 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                       : "Sign in"}
               </Submit>
             </div>
+            {!setup && !join && !recover && state.federated && (
+              <button
+                type="button"
+                disabled={busy || (!!state.challengeKey && !challenge)}
+                onClick={() =>
+                  run(async () => {
+                    try {
+                      const { url } = await api<{ url: string }>(
+                        "oidc/start",
+                        {},
+                        challenge,
+                      );
+                      location.assign(url);
+                    } catch (e) {
+                      prove("");
+                      renew((g) => g + 1);
+                      throw e;
+                    }
+                  })
+                }
+              >
+                Sign in with your organization
+              </button>
+            )}
             {!setup && !join && !recover && supported() && (
               <button
                 type="button"
@@ -384,12 +461,29 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                 Sign in with a passkey
               </button>
             )}
+            {!setup && !join && !recover && state.accountEmail && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  mail(true);
+                  R(true);
+                  K("");
+                  P("");
+                  note("");
+                }}
+              >
+                Forgot password?
+              </button>
+            )}
             {!setup && !join && (
               <button
                 type="button"
                 className="link"
                 onClick={() => {
                   R(!recover);
+                  mail(false);
+                  note("");
                   K("");
                   P("");
                 }}

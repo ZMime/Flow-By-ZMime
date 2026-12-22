@@ -359,6 +359,153 @@ export function rollback(dir, expected) {
   });
 }
 
+// Release-owner tooling. Never loaded by the Worker or scheduled installer.
+export function distribute(
+  dir,
+  action,
+  previous,
+  release,
+  publicKey,
+  approval,
+  gh = (...args) =>
+    execFileSync("gh", args, {
+      cwd: dir,
+      maxBuffer: limit + 4096,
+      env: { ...process.env, GH_HOST: "github.com", GH_PROMPT_DISABLED: "1" },
+    }),
+) {
+  assert(
+    ["verify-release", "draft-release", "publish-release"].includes(action),
+    "Unknown release operation",
+  );
+  const m = authenticate(release.data, release.signature, publicKey);
+  const tag = "v" + m.version;
+  const head = text(dir, "rev-parse", "HEAD");
+  const base = text(
+    dir,
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    previous + "^{commit}",
+  );
+  assert(!text(dir, "status", "--porcelain"), "Use a clean release checkout");
+  assert(
+    version(dir, head) === m.version &&
+      inventory(dir, head).digest === m.target,
+    "Signed target differs from HEAD",
+  );
+  const folder = mkdtempSync(join(tmpdir(), "flow-distribute-"));
+  try {
+    const candidate = stage(dir, base, m, release.patch, folder);
+    const summary = {
+      tag,
+      head,
+      channel: m.channel,
+      changes: candidate.changed.length,
+      sha256: m.sha256,
+    };
+    if (action === "verify-release") return summary;
+    const publish = action === "publish-release";
+    if (publish)
+      assert(approval === tag, "Approve this exact tag with FLOW_PUBLISH_TAG");
+    const remote = () =>
+      gh("api", "repos/" + repo + "/commits/refs/tags/" + tag, "--jq", ".sha")
+        .toString()
+        .trim();
+    assert(remote() === head, "The existing remote tag must match HEAD");
+    const assets = new Map([
+      ["flow.json", release.data],
+      ["flow.sig", release.signature],
+      ["flow.patch", release.patch],
+    ]);
+    const prerelease = m.channel !== "stable";
+    if (!publish) {
+      const paths = [];
+      for (const [name, bytes] of assets) {
+        const file = join(folder, name);
+        writeFileSync(file, bytes, { flag: "wx" });
+        paths.push(file);
+      }
+      gh(
+        "release",
+        "create",
+        tag,
+        "--repo",
+        repo,
+        "--verify-tag",
+        "--draft",
+        "--title",
+        "Flow " + tag,
+        "--notes",
+        "Signed " +
+          m.channel +
+          " update from " +
+          m.from +
+          ". SHA-256 " +
+          m.sha256,
+        ...(prerelease ? ["--prerelease"] : []),
+        ...paths,
+      );
+    }
+    const releases = JSON.parse(
+      gh("api", "repos/" + repo + "/releases?per_page=100").toString(),
+    );
+    const entries = releases.filter((r) => r.tag_name === tag);
+    const info = entries[0];
+    assert(
+      entries.length === 1 &&
+        Number.isSafeInteger(info.id) &&
+        info.draft === true &&
+        info.prerelease === prerelease &&
+        info.assets.length === assets.size,
+      "Unexpected draft or release channel",
+    );
+    for (const [name, bytes] of assets) {
+      const asset = info.assets.find((a) => a.name === name);
+      const prefix =
+        "https://api.github.com/repos/" + repo + "/releases/assets/";
+      assert(
+        asset?.size === bytes.length &&
+          asset.url?.startsWith(prefix) &&
+          /^\d+$/.test(asset.url.slice(prefix.length)),
+        "Unexpected release asset",
+      );
+      const downloaded = gh(
+        "api",
+        asset.url,
+        "-H",
+        "Accept: application/octet-stream",
+      );
+      assert(
+        downloaded.equals(bytes),
+        "Draft asset differs from local signed bytes",
+      );
+    }
+    if (publish) {
+      assert(remote() === head, "Remote tag changed during verification");
+      const result = JSON.parse(
+        gh(
+          "api",
+          "repos/" + repo + "/releases/" + info.id,
+          "-X",
+          "PATCH",
+          "-F",
+          "draft=false",
+        ).toString(),
+      );
+      assert(
+        result.draft === false &&
+          result.tag_name === tag &&
+          result.id === info.id,
+        "Check the remote release status",
+      );
+    }
+    return { ...summary, published: publish };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   const dir = process.cwd();
   const [action = "check", arg] = process.argv.slice(2);
@@ -372,6 +519,23 @@ async function main() {
     return;
   }
   if (action === "rollback") return rollback(dir, arg);
+  if (["verify-release", "draft-release", "publish-release"].includes(action)) {
+    const folder = join(dir, "output/releases", version(dir, "HEAD"));
+    const key = process.env.FLOW_RELEASE_PUBLIC_KEY;
+    assert(key && arg, "Supply the pinned public key and predecessor commit");
+    return distribute(
+      dir,
+      action,
+      arg,
+      {
+        data: readFileSync(join(folder, "flow.json")),
+        signature: readFileSync(join(folder, "flow.sig")),
+        patch: readFileSync(join(folder, "flow.patch")),
+      },
+      key,
+      process.env.FLOW_PUBLISH_TAG,
+    );
+  }
   if (action === "sign") {
     const release = createRelease(
       dir,

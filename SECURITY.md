@@ -6,7 +6,7 @@ Setup requires a deployment secret and a unique installation transaction. D1 sto
 
 Invitations are bearer links for new accounts. Keep them private. Email addresses are unverified labels. Workspace owners manage their sites. Editors and publishers have separate grants. Verify identity out of band before sharing. No administrator bypass across workspaces. Revoke access from People. Rotate lost codes in Account. If both password and code are lost, preserve the database and escalate to the infrastructure owner. Do not reopen setup.
 
-Review CPU use, concurrency, host isolation, denial of service, supply chain and backup recovery before production. MFA, passkeys, Turnstile, verified email, custom roles, full session inventory and independent penetration testing remain open.
+Review CPU use, concurrency, host isolation, denial of service, supply chain and backup recovery before production. Live validation of MFA, passkeys, Turnstile, verified email and organization login remains open alongside custom roles and independent security review. Review identity mappings, MFA policy and email delivery controls before enabling any account integrations. Never log OAuth codes, login cookies, reset codes or webhook bodies.
 
 ## External access and backup boundaries
 Remote MCP is opt-in. Pin an independent trusted authorization server and its public keys, require a dedicated audience, limit grants to named clients and subjects, and verify revocation. See MCP_SPECIFICATION.md. Tokens are not issued by Flow. Keep private issuance keys outside this deployment.

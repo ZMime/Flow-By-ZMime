@@ -21,7 +21,7 @@ For flow.zmime.com, create a separate static project in Workers & Pages. Serve t
 An advanced optional FLOW_DOMAINS variable contains a JSON object mapping lowercase hostnames to exact site UUIDs from their temporary URLs. Use only verified domains you own. Verify there is no existing website or conflicting record. Never include the admin hostname. Configure the mapping before manually attaching the corresponding Worker Custom Domain in Cloudflare. Wait for TLS issuance, then explicitly publish to write canonical URLs using the first matching hostname. Verify the public page, missing URLs, and rejection of /api/v1/state. Remove the domain binding before removing the mapping. No DNS or TLS automation operates in this build.
 
 ## Scheduled publishing
-Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0024 before starting the updated Worker. No dashboard action grants deployment permissions.
+Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0027 before starting the updated Worker. No dashboard action grants deployment permissions.
 
 ## Optional analytics
 The default Worker does not bind analytics. To opt in, merge the INSIGHTS binding and the new, uniquely tagged SQLite class migration from [the fragment](config/analytics.json) into the existing Wrangler configuration. Preserve all earlier bindings and migrations. Review [class migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/), [SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) first. Do not delete a class on rollback. Local QA merges this fragment into a disposable local template.
@@ -78,3 +78,28 @@ Set the Worker secret `FLOW_REPORT_PROVIDERS` to one JSON object keyed by exact 
 - Restrict the key to the [Chrome UX Report API](https://developer.chrome.com/docs/crux/api) and set an HTTPS origin without a path. Field data may be unavailable.
 
 These integrations read existing reports on demand. They add no tracking scripts and do not authorize new data collection. Check the site mapping carefully because its managers will be able to read the configured totals. Test each provider with your own account before relying on its reports.
+
+## Optional account services
+
+Apply migrations 0025–0027 first. Existing password, passkey and recovery-code flows remain available with these services disabled. Keep account settings separate from MCP issuer settings.
+
+### Account email
+
+Set `FLOW_ACCOUNT_EMAIL` as a Worker secret containing JSON with an HTTPS `url` and a random `token` of 32–512 printable non-space ASCII characters. Use a private mail relay you control. It receives a JSON POST authenticated with a Bearer token. Fields are `to`, `purpose` (verify or reset), `origin`, `code` and `expires` in Unix milliseconds. Require authentication, send the single-use code only to the supplied recipient, avoid logging bodies and return a 2xx response on acceptance. Flow does not supply the relay. This is independent of form delivery.
+
+In Account, request and enter a verification code before relying on emailed resets. [Password reset](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) requests return the same acknowledgement for unknown and known addresses. Codes expire after 15 minutes. A second request during that period leaves a delivered code valid. Reset requires an enabled authenticator's current code and revokes sessions, recovery codes and integration keys. Passkeys and authenticator enrollment remain intact.
+
+### Organization login
+
+Register a confidential [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html) web client for the exact installation origin with a trailing slash as its only redirect URI. Use authorization code flow, query response mode, S256 PKCE and client_secret_post. Set the Worker secret `FLOW_LOGIN_OIDC` to JSON with these fields.
+
+- `issuer`, `authorization` and `token` are the exact issuer identifier and authorization and token endpoints. Use HTTPS with no query or fragment.
+- `clientId` and `clientSecret` are the client credentials.
+- `keys` is an array of pinned public signing JWKs for ES256 or RS256. Rotate keys with the provider. Never include private key material.
+- `accounts` maps provider subject strings to existing Flow user UUIDs. Verify both ends independently before linking. Obtain the user's own UUID from the authenticated state response. A mapped identity can sign in to that account, including an administrator account. Remove a mapping and revoke active sessions when offboarding.
+
+Flow uses five-minute single-use login requests and checks the issuer, audience, authorized party, nonce and subject. Local MFA still applies. This integration does not create accounts or issue MCP tokens. See [OAuth security guidance](https://www.rfc-editor.org/rfc/rfc9700.html).
+
+### Turnstile
+
+Register the installation host and configure both `FLOW_TURNSTILE_KEY` (public site key) and `FLOW_TURNSTILE_SECRET` (private Worker secret). The account form loads the [explicit widget](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/) only when configured. The Worker [validates the response](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) against the admin hostname and flow_account action on password login, invitation acceptance, recovery, emailed reset requests and completion, and organization login initiation. API callers must supply a fresh token in X-Flow-Challenge. A partial configuration blocks protected requests. Remove both settings to disable the integration. Passkey challenges and public website forms use separate controls.

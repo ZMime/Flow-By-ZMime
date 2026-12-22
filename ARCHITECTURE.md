@@ -37,3 +37,8 @@ The optional INSIGHTS binding routes successful page reads and form accepts asyn
 Author, analytics, library and design permissions extend a connection with an explicit extra grant. Tokens must carry the corresponding scope. A foreign-keyed request ledger commits a draft and its retry key together. The MCP release check invokes the dashboard compiler without activation.
 
 Owner-only update notices use a pinned public key. The Worker revalidates cached signatures from private R2 storage and contacts GitHub only when the operator enables online checks. The source installer runs outside the Worker. Signed manifests bind a managed base tree to a target tree and patch. The controller checks an independent public key, expected source, policy, version and local tests before a fast-forward. Hosted automation separates candidate execution from the runner that verifies the exact tested tree and pushes it. See [update policy](UPDATE_POLICY.md).
+
+## Account integrations and backup access
+Email challenges bind a digest to one user, purpose, address, expiry and account epoch. A successful email reset advances the epoch in a conditional write. Organization login uses a separate code exchange and a single-use D1 record bound to a browser cookie and provider configuration. The login issuer cannot grant MCP permissions. The optional Turnstile check is independent of password and local factor checks.
+
+MCP export requires both a dedicated grant and scope. Each call resolves authorization for the current site, audits access and reads a bounded range from a saved backup. The caller verifies the assembled bytes against the snapshot checksum. This interface never creates or publishes a site.

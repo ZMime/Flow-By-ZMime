@@ -12,6 +12,7 @@ import { kinds, templates, type SiteInput } from "../../packages/core";
 export async function api<T = unknown>(
   path: string,
   data?: unknown,
+  challenge?: string,
 ): Promise<T> {
   const resp = await fetch(
     "/api/v1/" + path,
@@ -19,7 +20,10 @@ export async function api<T = unknown>(
       ? {}
       : {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(challenge ? { "X-Flow-Challenge": challenge } : {}),
+          },
           body: JSON.stringify(data),
         },
   );

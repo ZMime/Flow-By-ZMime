@@ -5,6 +5,9 @@ import { approvals } from "./publicationTools";
 import { resources } from "./resources";
 import { layouts } from "./layouts";
 import { keys, external } from "./integrations";
+import { federatedRoutes } from "./federated";
+import { accountEmail } from "./accountEmail";
+import { challenge } from "./challenge";
 import { passkeyRoutes } from "./passkeys";
 import { factors, requireFactor } from "./authenticator";
 import { analytics } from "./analytics";
@@ -152,9 +155,16 @@ app.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
   c.header("Cache-Control", "private,no-store");
+  const turnstile = c.env.FLOW_TURNSTILE_KEY
+    ? " https://challenges.cloudflare.com"
+    : "";
   c.header(
     "Content-Security-Policy",
-    "default-src 'self';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;frame-src 'self' blob:;object-src 'none';base-uri 'none';form-action 'self';frame-ancestors 'none'",
+    "default-src 'self';script-src 'self'" +
+      turnstile +
+      ";style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;frame-src 'self' blob:" +
+      turnstile +
+      ";object-src 'none';base-uri 'none';form-action 'self';frame-ancestors 'none'",
   );
   if (!local(url) && url.protocol !== "https:") return c.notFound();
   const published = await publicRoute(c);
@@ -208,6 +218,18 @@ api.get("/state", async (c) => {
   const user = c.get("user");
   return c.json({
     installed: !!c.get("origin"),
+    federated: !!c.env.FLOW_LOGIN_OIDC,
+    challengeKey: c.env.FLOW_TURNSTILE_KEY,
+    accountEmail: !!c.env.FLOW_ACCOUNT_EMAIL,
+    verifiedEmail:
+      !!c.env.FLOW_ACCOUNT_EMAIL &&
+      !!user &&
+      !!(await query(
+        c,
+        "SELECT 1 FROM verified_addresses WHERE user=? AND email=?",
+        user.id,
+        user.email,
+      ).first()),
     installationOwner:
       !!user &&
       !!(await query(
@@ -297,7 +319,9 @@ api.post("/setup", async (c) => {
   return c.json({ id: s }, 201);
 });
 passkeyRoutes(api, session, cookie);
+federatedRoutes(api, session, cookie);
 api.post("/login", async (c) => {
+  await challenge(c);
   await throttle(c, "login", 12);
   const data = z
     .strictObject({
@@ -452,6 +476,7 @@ api.post("/security", async (c) => {
   return c.json({ code: revoke ? null : code });
 });
 api.post("/recover", async (c) => {
+  await challenge(c);
   await throttle(c, "recover", 8);
   const input = z
     .strictObject({ email, password, code: z.string().length(64) })
@@ -541,6 +566,7 @@ api.post("/sites/:id/invite", async (c) => {
   return c.json({ code });
 });
 api.post("/join", async (c) => {
+  await challenge(c);
   await throttle(c, "join", 10);
   const data = identity
     .extend({ code: z.string().length(64) })
@@ -622,6 +648,7 @@ api.route("/integrations", external);
 api.route("/sites/:id", imports);
 api.route("/sites/:id", extensions);
 api.route("/sites/:id", keys);
+api.route("/", accountEmail);
 api.route("/", factors);
 api.route("/", notices);
 api.route("/", analytics);

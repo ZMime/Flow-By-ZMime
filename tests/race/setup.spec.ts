@@ -703,6 +703,61 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     expect(
       (await get(pub + "backups/" + savedFiles.id)).resources,
     ).toHaveLength(2);
+    await test.step("Export only a granted site and verify snapshot bytes", async () => {
+      const backup = savedFiles;
+      const saved = await get(pub + "backups/" + backup.id);
+      const exportGrant = await (
+        await post(pub + "connections", {
+          subject: "agent",
+          client: "test",
+          permission: "export",
+        })
+      ).json();
+      const exporter = await jwt("flow:read flow:export");
+      const workspaces = JSON.parse(
+        (await call(reader, "list_workspaces", {})).content[0].text,
+      ).untrusted_content;
+      expect(workspaces).toEqual([{ id: expect.any(String), sites: [b] }]);
+      expect(workspaces[0].id).toBe(sites[0].workspace);
+      expect((await call(reader, "export_site", { site: b })).isError).toBe(
+        true,
+      );
+      expect((await call(exporter, "export_site", { site: a })).isError).toBe(
+        true,
+      );
+      expect(
+        (await call(exporter, "export_site", { site: b, offset: 45000 }))
+          .isError,
+      ).toBe(true);
+      let offset: number | null = 0;
+      const parts: Buffer[] = [];
+      while (offset !== null) {
+        const part: {
+          backup: string;
+          offset: number;
+          next: number | null;
+          base64: string;
+        } = JSON.parse(
+          (
+            await call(exporter, "export_site", {
+              site: b,
+              ...(offset ? { offset, backup: backup.id } : {}),
+            })
+          ).content[0].text,
+        ).untrusted_content;
+        expect(part.backup).toBe(backup.id);
+        expect(part.offset).toBe(offset);
+        parts.push(Buffer.from(part.base64, "base64"));
+        offset = part.next;
+      }
+      expect(JSON.parse(Buffer.concat(parts).toString())).toMatchObject(saved);
+      expect(
+        (await post(pub + "connections/revoke", { id: exportGrant.id })).ok(),
+      ).toBe(true);
+      expect((await rpc(exporter, "export_site", { site: b })).status()).toBe(
+        403,
+      );
+    });
     const restoredSite = await (
       await post(pub + "backups/" + savedFiles.id + "/restore", {
         name: "Restored library",

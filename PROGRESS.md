@@ -1,9 +1,9 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0024 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0027 for account verification, federated sign-in and MCP backup grants. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 69 MCP tools. The owner retains Cloudflare deployment and testing.
 
-[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, WordPress media migration, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, remote WordPress media retrieval, managed MCP authorization, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
@@ -187,3 +187,15 @@ Added typed CSV import and spreadsheet-safe export, editor JSON attachments and 
 
 ## Workspace content export
 Added bounded workspace ZIP downloads for workspace owners and administrators with independent site backups, archive flags and per-file checksums. Two concurrent downloads returned only the expected site and a guest was denied. The complete local pass covered strict checks, 63 unit tests, three update-manager tests, the production build, Worker dry run, three browser cases and the separate installation race. No migrations or required bindings changed.
+
+## WordPress and HTML media
+The import preview matches local images by filename, handles WordPress resized filenames and featured attachment IDs, preserves alt text in image blocks and imports HTML, Yoast and Rank Math descriptions. WordPress path redirects are opt-in. Chromium verified image matching, the description, alt text and both old and manually added redirects in a static release. Remote retrieval, perfect theme conversion and unsupported SEO fields remain outside this importer.
+
+## Release distribution
+Added offline release verification and separate GitHub draft and publication commands. A disposable Git test with a simulated remote covers tag mismatch, exact version approval, staged bytes and tampering. No release was signed with production credentials, uploaded or published.
+
+## Account services
+Migrations 0025 and 0026 add email challenges and single-use organization sign-in requests. Added optional Turnstile checks. Tests exercise isolated SQLite and simulated network responses for competing password resets, MFA, invalid and stale codes, rejected hostnames, wrong subjects, signatures, issuer, audience, browser binding and nonce. Live mail relay, identity provider and challenge accounts remain untested.
+
+## MCP workspace and export workflows
+Migration 0027 adds a separate export capability. The resource server offers list_workspaces and export_site, checks current membership and token scope, and pages over immutable backup bytes. Local integration verified grant isolation, missing scope, invalid continuation, assembled backup contents and revocation. The first combined scenario reached the write throttle at logout. Moving export checks to the second isolated installation preserved all assertions and production limits. Strict checks, 67 unit tests, four installer tests, build, dry run, three browser cases and the separate setup race passed.

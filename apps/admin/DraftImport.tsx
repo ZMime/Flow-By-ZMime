@@ -1,17 +1,74 @@
 import { useState } from "react";
-import { element, type Doc } from "../../packages/engine";
+import { uploadImage } from "./imageTools";
+import { element, doc, type Doc } from "../../packages/engine";
 
 type Source = {
   title: string;
   slug: string;
   html: string;
+  description?: string;
+  oldPath?: string;
+  cover?: string;
   article?: Doc["article"];
 };
 export type Imported = Omit<Source, "html"> & {
   blocks: Doc["blocks"];
-  images: string[];
+  images: Map<string, string>;
+  files?: File[];
+  redirect?: boolean;
 };
 
+function basename(src: string) {
+  try {
+    return decodeURIComponent(src.split(/[?#]/)[0].split("/").pop() || "");
+  } catch {
+    return "";
+  }
+}
+function match(src: string, files: File[]) {
+  const name = basename(src);
+  const matches = files.filter((f) => f.name === name);
+  if (matches.length === 1) return matches[0];
+  const original = name.replace(/-\d+x\d+(?=\.[^.]+$)/, "");
+  const alternatives = files.filter((f) => f.name === original);
+  return alternatives.length === 1 ? alternatives[0] : undefined;
+}
+export async function materialize(
+  base: string,
+  title: string,
+  slug: string,
+  item?: Imported | null,
+) {
+  const uploaded = new Map<File, string>();
+  const blocks = [element("h1", title)];
+  const files = item?.files || [];
+  async function resolve(src: string) {
+    const file = match(src, files);
+    if (!file) return;
+    if (!uploaded.has(file))
+      uploaded.set(file, (await uploadImage(base, file, file.name)).id);
+    return uploaded.get(file);
+  }
+  for (const block of item?.blocks || []) {
+    if (block.tag !== "img") blocks.push(block);
+    else {
+      const image = await resolve(item!.images.get(block.id)!);
+      if (image) blocks.push({ ...block, image });
+    }
+  }
+  blocks.push(element("rich"));
+  const featured = item?.cover ? await resolve(item.cover) : undefined;
+  const article = featured ? { ...item?.article, featured } : item?.article;
+  return {
+    blocks,
+    article,
+    description: item?.description || "",
+    redirects:
+      item?.redirect && item.oldPath && item.oldPath !== slug
+        ? [{ from: item.oldPath, status: 301 }]
+        : undefined,
+  };
+}
 function wordpress(text: string, post: boolean): Source[] {
   if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))
     throw Error(
@@ -20,6 +77,12 @@ function wordpress(text: string, post: boolean): Source[] {
   const xml = new DOMParser().parseFromString(text, "application/xml");
   if (xml.querySelector("parsererror"))
     throw Error("Choose a valid WordPress XML export.");
+  const attachments = new Map<string, string>();
+  for (const entry of xml.querySelectorAll("rss > channel > item")) {
+    const id = entry.getElementsByTagName("wp:post_id")[0]?.textContent;
+    const src = entry.getElementsByTagName("wp:attachment_url")[0]?.textContent;
+    if (id && src) attachments.set(id, src.trim());
+  }
   const result: Source[] = [];
   for (const item of xml.querySelectorAll("rss > channel > item")) {
     const fields = Array.from(item.children);
@@ -39,7 +102,32 @@ function wordpress(text: string, post: boolean): Source[] {
         )
         .map((f) => f.textContent?.trim() || "")
         .filter(Boolean);
+    const meta = new Map(
+      fields
+        .filter((f) => f.nodeName === "wp:postmeta")
+        .map((f) => [
+          f.getElementsByTagName("wp:meta_key")[0]?.textContent,
+          f.getElementsByTagName("wp:meta_value")[0]?.textContent,
+        ]),
+    );
+    let oldPath = "";
+    try {
+      const link = new URL(read("link"));
+      if (!link.search) oldPath = link.pathname.replace(/^\/|\/$/g, "");
+    } catch {}
     result.push({
+      oldPath: doc.shape.redirects.safeParse([{ from: oldPath, status: 301 }])
+        .success
+        ? oldPath
+        : undefined,
+      cover: post
+        ? attachments.get(meta.get("_thumbnail_id") || "")
+        : undefined,
+      description: (
+        meta.get("_yoast_wpseo_metadesc") ||
+        meta.get("rank_math_description") ||
+        ""
+      ).slice(0, 320),
       title: read("title"),
       slug: read("wp:post_name"),
       html: read("content:encoded"),
@@ -77,13 +165,19 @@ function convert(source: Source): Imported {
     root.querySelector("h1")?.textContent?.trim() ||
     "";
   root.querySelectorAll("title").forEach((n) => n.remove());
-  const images = Array.from(
-    root.querySelectorAll("img"),
-    (img) => img.getAttribute("src") || img.alt || "Unnamed image",
-  );
+  const images = new Map<string, string>();
+  const description =
+    source.description ||
+    root
+      .querySelector('meta[name="description" i]')
+      ?.getAttribute("content")
+      ?.slice(0, 320);
   const blocks: Doc["blocks"] = [];
   const content = root.querySelector("main") || root;
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(
+    content,
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+  );
   let owner: Element | null = null,
     line = "";
   function flush() {
@@ -103,6 +197,19 @@ function convert(source: Source): Imported {
     );
   }
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.nodeType === Node.ELEMENT_NODE) {
+      if (n instanceof HTMLImageElement || n.nodeName === "IMG") {
+        const img = n as HTMLImageElement;
+        const src = img.getAttribute("src") || img.getAttribute("data-src");
+        if (src && !src.startsWith("data:")) {
+          flush();
+          const block = element("img", img.alt.slice(0, 300));
+          images.set(block.id, src);
+          blocks.push(block);
+        }
+      } else if (n.nodeName === "BR") flush();
+      continue;
+    }
     const parent =
       n.parentElement?.closest(
         "p,h1,h2,h3,h4,h5,h6,li,blockquote,div,section,article,pre,tr",
@@ -114,7 +221,8 @@ function convert(source: Source): Imported {
     line += n.textContent + " ";
   }
   flush();
-  if (!blocks.length) throw Error("No readable body text in this entry.");
+  if (!blocks.some((b) => b.tag !== "img"))
+    throw Error("No readable body text in this entry.");
   if (blocks.length > 148 || blocks.some((b) => b.text.length > 20000))
     throw Error(
       "Split this entry into fewer than 149 paragraphs of up to 20,000 characters each.",
@@ -128,6 +236,9 @@ function convert(source: Source): Imported {
     slug,
     blocks,
     images,
+    description,
+    oldPath: source.oldPath,
+    cover: source.cover,
     article: source.article,
   };
 }
@@ -143,6 +254,15 @@ export function DraftImport({
   const [error, warn] = useState("");
   const [busy, loading] = useState(false);
   const [preview, show] = useState<Imported>();
+  function update(patch: Partial<Imported>) {
+    const next = { ...preview!, ...patch };
+    show(next);
+    change(next);
+    warn("");
+  }
+  const sources = preview
+    ? [...preview.images.values(), ...(preview.cover ? [preview.cover] : [])]
+    : [];
   function select(source?: Source) {
     show(undefined);
     change(null);
@@ -158,7 +278,7 @@ export function DraftImport({
   }
   return (
     <fieldset>
-      <legend>Optional text import</legend>
+      <legend>Optional content import</legend>
       <label>
         HTML or WordPress XML
         <input
@@ -226,9 +346,60 @@ export function DraftImport({
       {preview && (
         <>
           <p>
-            {preview.blocks.length} text blocks. Styling, links and embedded
-            media are omitted.
+            {preview.blocks.length - preview.images.size} text blocks. Styling,
+            links and embeds are omitted.
           </p>
+          {preview.description && (
+            <p>SEO description · {preview.description}</p>
+          )}
+          {preview.oldPath && (
+            <label>
+              <input
+                type="checkbox"
+                checked={!!preview.redirect}
+                onChange={(e) => update({ redirect: e.target.checked })}
+              />
+              Redirect /{preview.oldPath} to this draft on publication
+            </label>
+          )}
+          {sources.length > 0 && (
+            <>
+              <label>
+                Match local images
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (
+                      files.length > 12 ||
+                      files.some((f) => f.size > 10000000)
+                    ) {
+                      update({ files: [] });
+                      warn("Choose up to 12 images of 10 MB each.");
+                      change(null);
+                      e.target.value = "";
+                      return;
+                    }
+                    update({ files });
+                  }}
+                />
+              </label>
+              <p>
+                Only matched files upload when you create the draft. Unmatched
+                images are skipped. Uploaded files remain in Media if draft
+                creation fails.
+              </p>
+              {sources.map((src, i) => (
+                <p key={i}>
+                  {i === preview.images.size ? "Featured image · " : ""}
+                  {basename(src)} →{" "}
+                  {match(src, preview.files || [])?.name || "Unmatched"}
+                </p>
+              ))}
+            </>
+          )}
           {preview.article && (
             <p>
               {[
@@ -245,10 +416,7 @@ export function DraftImport({
             {preview.blocks.map((b) => (
               <p key={b.id}>{b.text}</p>
             ))}
-            {preview.images.length > 0 && (
-              <p>Upload separately through Media</p>
-            )}
-            {preview.images.map((src, i) => (
+            {sources.map((src, i) => (
               <p key={i}>{src}</p>
             ))}
           </details>

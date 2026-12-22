@@ -164,6 +164,10 @@ export function Connections({ site }: { site: string }) {
                   <option value="author">
                     Read drafts, create pages and posts, edit SEO
                   </option>
+                  <option value="export">
+                    Read drafts and download all saved site backups including
+                    media
+                  </option>
                   <option value="analytics">
                     Read drafts and aggregate analytics
                   </option>

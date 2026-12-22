@@ -164,7 +164,7 @@ Files belong to the site. A library label can change without changing the file a
 ## Move content between sites
 
 - In Pages or Blog, open New page or New post and optionally choose an HTML or WordPress XML file up to 4 MB. Select one matching WordPress entry, review text and image references, then check the title and address. Create draft opens the designer. Nothing publishes automatically.
-- This is a text migration. It keeps paragraphs and basic headings, plus the author, first category and tags for WordPress posts within Flow limits. Upload referenced images separately and recreate links, styling and embeds. Password-protected, trash and automatic drafts are skipped. Use JSON beside an existing draft to download its saved document.
+- Flow keeps paragraphs and basic headings, plus the author, first category and tags for WordPress posts within Flow limits. Select up to 12 local images of 10 MB each to match filenames and WordPress thumbnail references. Review the matches before creating the draft. Images are converted through Media and uploaded once per matched file. Flow skips unmatched images and never downloads the source URLs. Recreate links, styling and embeds. Password-protected, trash and automatic drafts are skipped. Use JSON beside an existing draft to download its saved document.
 - In Collections, export CSV for spreadsheet use. Formula-like text is escaped. Exports support up to 5,000 rows and 4 MB of stored records. Import records accepts JSON or UTF-8 CSV in batches of 40. Use exact field labels in order, decimal numbers and true or false for switches. Review the preview before confirming.
 - In Backups, choose Media ZIP on a saved snapshot to download images, files and their index. Use the original backup JSON for site recovery.
 
@@ -177,3 +177,11 @@ Open Analytics and expand External reports as a site manager. Choose a configure
 Select a workspace and choose Export workspace ZIP as an owner or administrator. The ZIP includes archived and active sites regardless of search filters. Each site has its own backup JSON for Import website. The index lists the site names, archive status and SHA-256 checksums. Treat the download as private because it contains drafts.
 
 This export supports ten sites and 12 MB of combined backup JSON, subject to the individual backup limits. Larger workspaces require individual backups. Each site is captured separately, so pause edits for a coordinated copy. Memberships, domains, credentials, form responses and release history stay in the original installation.
+
+For WordPress imports, include attachment records in the XML to match a featured image. A resized name such as photo-320x200.jpg can match photo.jpg. Check the imported description and select the previous address only if you want a permanent redirect. Review redirect conflicts before publishing. Files already transferred remain in Media if the draft fails to save.
+
+## Account recovery and organization sign-in
+
+When enabled by your administrator, use Account → Verify email to confirm your address. Keep your recovery code offline. For a forgotten password choose Forgot password, enter the verified address and request a code. Complete any security check again before submitting the code with the new password. An enrolled authenticator is still required.
+
+For organization sign-in, choose Sign in with your organization and complete the provider prompt. On returning to Flow enter your authenticator code if enabled and continue. If the request expires or you enter an incorrect code, start again from sign-in.

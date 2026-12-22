@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   createRelease,
+  distribute,
   authenticate,
   policy,
   discover,
@@ -66,6 +67,7 @@ function fixture(migration = false) {
   update(publisher, "1.0.1");
   return {
     user,
+    publisher,
     release: createRelease(publisher, "HEAD^", privateKey, "stable", true),
   };
 }
@@ -194,4 +196,76 @@ test("refuses migrations, policy mismatches and modified checkouts", () => {
     policy({ ...meta, channel: "nightly" }, { mode: "patch" }),
     false,
   );
+});
+
+test("distribution binds the signed patch to the checkout and verifies every staged byte before publishing", () => {
+  const { publisher, release } = fixture();
+  const tag = "v1.0.1";
+  const assets = [
+    ["flow.json", release.data],
+    ["flow.sig", release.signature],
+    ["flow.patch", release.patch],
+  ];
+  const info = {
+    id: 10,
+    draft: true,
+    tag_name: tag,
+    prerelease: false,
+    assets: assets.map(([name, bytes], i) => ({
+      name,
+      size: bytes.length,
+      url:
+        "https://api.github.com/repos/ZMime/Flow-By-ZMime/releases/assets/" +
+        (i + 1),
+    })),
+  };
+  let created = 0,
+    published = 0,
+    tamper = false,
+    wrongTag = false;
+  function gh(...args) {
+    if (args[0] === "release") {
+      assert.equal(args[1], "create");
+      assert.ok(args.includes("--draft") && args.includes("--verify-tag"));
+      for (const [name, bytes] of assets)
+        assert.deepEqual(
+          readFileSync(args.find((p) => p.endsWith("/" + name))),
+          bytes,
+        );
+      created++;
+      return;
+    }
+    if (args[1].includes("/commits/"))
+      return Buffer.from(
+        wrongTag ? "other" : git(publisher, "rev-parse", "HEAD"),
+      );
+    if (args[1].includes("?per_page"))
+      return Buffer.from(JSON.stringify([info]));
+    if (args.includes("PATCH")) {
+      assert.equal(args[1], "repos/ZMime/Flow-By-ZMime/releases/10");
+      published++;
+      return Buffer.from(JSON.stringify({ ...info, draft: false }));
+    }
+    return tamper
+      ? Buffer.from("wrong")
+      : assets.find(
+          ([name]) => name === info.assets.find((a) => a.url === args[1]).name,
+        )[1];
+  }
+  const run = (action, approval) =>
+    distribute(publisher, action, "HEAD^", release, publicKey, approval, gh);
+  assert.equal(run("verify-release").tag, tag);
+  assert.equal(created, 0);
+  wrongTag = true;
+  assert.throws(() => run("draft-release"), /remote tag/);
+  wrongTag = false;
+  assert.equal(run("draft-release").published, false);
+  assert.equal(created, 1);
+  assert.throws(() => run("publish-release", "v1.0.2"), /Approve/);
+  tamper = true;
+  assert.throws(() => run("publish-release", tag), /differs/);
+  assert.equal(published, 0);
+  tamper = false;
+  assert.equal(run("publish-release", tag).published, true);
+  assert.equal(published, 1);
 });

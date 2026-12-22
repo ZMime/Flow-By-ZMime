@@ -1,3 +1,4 @@
+import { api } from "./ui";
 // Rebuild only simple geometry. No stylesheets, links, animation, text or external resources.
 export async function rasterSource(file: Blob) {
   if (file.type !== "image/svg+xml") return createImageBitmap(file);
@@ -111,5 +112,63 @@ export async function convertImage(
     return blob;
   } finally {
     image.close();
+  }
+}
+
+export async function uploadImage(
+  base: string,
+  file: Blob,
+  name: string,
+  crop?: { aspect: number; zoom: number; x: number; y: number },
+) {
+  if (
+    file.size > 10000000 ||
+    ![
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/avif",
+      "image/svg+xml",
+    ].includes(file.type)
+  )
+    throw Error("Choose a PNG, JPEG, WebP, AVIF or simple SVG below 10 MB.");
+  const img = await rasterSource(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const { aspect, zoom, x, y } = crop ?? { aspect: 1, zoom: 1, x: 0, y: 0 };
+    const w = crop
+        ? Math.min(img.width, img.height * aspect) / zoom
+        : img.width,
+      h = crop ? w / aspect : img.height;
+    let ratio = Math.min(1, 1600 / Math.max(w, h)),
+      base64 = "";
+    do {
+      canvas.width = Math.max(1, Math.round(w * ratio));
+      canvas.height = Math.max(1, Math.round(h * ratio));
+      canvas
+        .getContext("2d")!
+        .drawImage(
+          img,
+          ((img.width - w) * x) / 100,
+          ((img.height - h) * y) / 100,
+          w,
+          h,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+      base64 = canvas.toDataURL("image/png").split(",")[1];
+      ratio *= 0.82;
+    } while (base64.length > 230000);
+    return await api<{ id: string }>(base + "media", {
+      name:
+        file.type === "image/svg+xml"
+          ? name.replace(/\.svg$/i, "").slice(0, 76) + ".png"
+          : name.slice(0, 80),
+      base64,
+    });
+  } finally {
+    img.close();
   }
 }

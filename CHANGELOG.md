@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Added local WordPress and HTML media matching, featured images, description import and optional old-path redirects.
+- Added email verification, emailed password resets, Turnstile and mapped OpenID Connect login. All are opt-in.
+- Added scoped MCP backup export and workspace discovery, plus maintainer commands for verifying and distributing signed releases. Apply migrations through 0027.
+
 - Added optional site-scoped external reports, public Search Console verification tags and Chrome UX Report field metrics.
 - Added CSV record transfer, JSON draft downloads, workspace and media archives, and text import from HTML and WordPress XML.
 
