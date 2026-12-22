@@ -269,3 +269,22 @@ test("distribution binds the signed patch to the checkout and verifies every sta
   assert.equal(run("publish-release", tag).published, true);
   assert.equal(published, 1);
 });
+
+test("a failed pre-update data checkpoint blocks the source merge", () => {
+  const { user, release } = fixture();
+  const head = git(user, "rev-parse", "HEAD");
+  const destination = mkdtempSync(join(tmpdir(), "flow-checkpoint-test-"));
+  const apply = (recovery) =>
+    install(user, release, publicKey, { apply: true, recovery }, () => {});
+  assert.throws(() => apply({ destination }), /three recovery paths/);
+  assert.throws(
+    () =>
+      apply({
+        destination,
+        database: join(destination, "absent"),
+        objects: destination,
+      }),
+    /checkpoint failed/,
+  );
+  assert.equal(git(user, "rev-parse", "HEAD"), head);
+});

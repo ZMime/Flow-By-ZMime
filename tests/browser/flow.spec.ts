@@ -1417,6 +1417,25 @@ test("installation, recovery and tenant boundaries", async ({
   const releaseApi = base + "releases";
   const publishedState = await get(releaseApi);
   const activeID = publishedState.active;
+  const rawRelease =
+    path + releaseApi + "/" + activeID + "/export?format=recovery";
+  expect((await guest.request.get(rawRelease)).status()).toBe(404);
+  for (const file of await Promise.all([
+    p.get(rawRelease),
+    p.get(rawRelease),
+  ])) {
+    expect(file.status()).toBe(200);
+    const original = unzipSync(await file.body());
+    const metadata = JSON.parse(strFromU8(original["manifest.json"]));
+    expect(metadata.release).toBe(activeID);
+    expect(metadata.site).toBe(imported.id);
+    for (const entry of metadata.manifest.files)
+      expect(
+        createHash("sha256")
+          .update(original["objects/" + entry.key])
+          .digest("hex"),
+      ).toBe(entry.hash);
+  }
   const exported = await p.get(path + releaseApi + "/" + activeID + "/export");
   expect(exported.status()).toBe(200);
   const zip = unzipSync(await exported.body());

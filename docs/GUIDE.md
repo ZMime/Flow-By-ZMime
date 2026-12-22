@@ -225,3 +225,13 @@ Choose an XML entry and expand **Fetch WordPress images**. Check each address be
 Open **Domains** on an active site and choose **Check HTTPS route** beside a configured hostname. The browser makes a single request to that hostname. A match means the response identifies the expected site and active release. Refresh the list after publishing. A mismatch can indicate stale routing or a newer release. An unavailable result can reflect DNS, TLS, browser restrictions or missing Worker routes. Check certificate expiry, domain ownership and actual page redirects separately in Cloudflare.
 
 Installation owners can open **Infrastructure** to inspect aggregate counts of mapped hosts, inactive destinations, pending or failed alerts and release events, plus the presence of recent database tables. These checks do not query provider billing or certificate records.
+
+## Daily recovery and selective restore
+
+Open **Backups** on an active site as an owner or administrator. Under **Daily backups** enable the schedule, choose 1–30 copies and confirm. Check storage costs first. The installation processes one eligible site per scheduled tick. The next run is eligible 24 hours after success. Failures retry after an hour. Large sites can exceed the [content backup limits](../DEPLOYMENT.md#recovery-checkpoints). Archiving or transferring a site turns its schedule off.
+
+Only older daily copies are retired after a replacement passes verification. Disabling the schedule keeps saved copies. Use **Create backup** or **Save pre-update copy** to retain a snapshot outside this rotation. Download independent copies. The list shows the newest 100 backups.
+
+Choose **Review and restore** to recheck the stored bytes and see the page list. Keep the home page and select any other pages or posts. All design, collection, file and image dependencies are copied to a new private site. Check links and language groups after excluding pages. No site is overwritten or automatically published.
+
+In release history, managers can choose **Back up original release** to download the original immutable files, hashes, routes, page versions, form definitions and storage metadata. This ZIP preserves original addresses and has no submission answers. It is separate from the static website ZIP and the editable content JSON.

@@ -803,6 +803,44 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         403,
       );
     });
+    await test.step("Verify selected pages and rotate daily copies without deleting manual checkpoints", async () => {
+      const schedule = pub + "backup-schedule",
+        list = pub + "backups";
+      const update = (version: number, enabled = true) =>
+        post(schedule, { version, enabled, keep: 1 });
+      expect((await get(schedule)).enabled).toBe(0);
+      expect(
+        (await Promise.all([update(0), update(0)]))
+          .map((r) => r.status())
+          .sort(),
+      ).toEqual([200, 409]);
+      const tick = () => p.get("/__scheduled");
+      await Promise.all([tick(), tick()]);
+      const daily = async () =>
+        (await get(list)).filter((r: { kind: string }) => r.kind === "daily");
+      await expect.poll(async () => (await daily()).length).toBe(1);
+      const first = (await daily())[0].id;
+      const preview = await get(list + "/" + first + "/preview");
+      expect(preview.pages.length).toBeGreaterThan(1);
+      const restore = (slugs: string[]) =>
+        post(list + "/" + first + "/restore", {
+          name: "Selected pages",
+          slugs,
+        });
+      expect((await restore(["absent"])).status()).toBe(400);
+      const copy = await (await restore([""])).json();
+      expect(await get("sites/" + copy.id + "/pages")).toHaveLength(1);
+      const before = await (await post(list, { kind: "pre-update" })).json();
+      expect((await update(1, false)).ok()).toBe(true);
+      expect((await update(2)).ok()).toBe(true);
+      await tick();
+      await expect.poll(async () => (await daily())[0]?.id).not.toBe(first);
+      expect(await daily()).toHaveLength(1);
+      expect((await p.get(path + list + "/" + first)).status()).toBe(404);
+      for (const id of [savedFiles.id, before.id])
+        expect((await p.get(path + list + "/" + id)).ok()).toBe(true);
+      expect((await update(3, false)).ok()).toBe(true);
+    });
     const restoredSite = await (
       await post(pub + "backups/" + savedFiles.id + "/restore", {
         name: "Restored library",
@@ -892,6 +930,20 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       ).toBe(true);
       const id = (await (await reader.get(path + "state")).json()).user.id;
       const base = "sites/" + restoredSite.id + "/";
+      expect(
+        (
+          await send(pub + "backup-schedule", {
+            version: 4,
+            enabled: true,
+            keep: 1,
+          })
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await reader.get(path + pub + "backups/" + savedFiles.id + "/preview")
+        ).status(),
+      ).toBe(404);
       const invite = async () =>
         (await (await post(base + "invite", { role: "viewer" })).json()).code;
       const unused = await invite();

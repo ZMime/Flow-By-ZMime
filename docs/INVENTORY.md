@@ -1116,21 +1116,21 @@ Never hardcode the following in deployments.
 
 ## 31. Backup and recovery
 
-- [ ] Automatic daily recovery checkpoints.
-- [ ] Pre-update backups.
+- [x] Automatic daily recovery checkpoints. Opt-in per site.
+- [x] Pre-update backups. Manual site copies and optional offline update guard.
 - [x] Manual backups.
-- [ ] Site-specific backups.
-- [ ] Workspace backups.
+- [x] Site-specific backups.
+- [x] Workspace backups. Bounded workspace ZIP.
 - [ ] Full installation exports.
-- [ ] Database recovery.
-- [ ] Media manifests.
-- [ ] Published release backups.
-- [ ] Configurable retention.
+- [x] Database recovery. Offline SQLite restoration into a new directory.
+- [x] Media manifests.
+- [x] Published release backups. Verified original files and release metadata.
+- [x] Configurable retention. Daily copies only.
 - [x] Backup integrity checks.
-- [ ] Restore previews.
-- [ ] Selective restoration.
+- [x] Restore previews.
+- [x] Selective restoration. Page selection with shared dependencies.
 - [x] Backup download.
-- [ ] Optional external backup destinations.
+- [x] Optional external backup destinations. Operator-mounted storage for offline copies.
 
 ## 32. Agency features
 

@@ -301,6 +301,20 @@ export default function Publish({ site }: { site: Site }) {
                       Download ZIP
                     </a>
                   )}
+                  {can(site.role, "manage") && (
+                    <a
+                      download
+                      href={
+                        "/api/v1/" +
+                        base +
+                        "releases/" +
+                        r.id +
+                        "/export?format=recovery"
+                      }
+                    >
+                      Back up original release
+                    </a>
+                  )}
                   {changes?.id === r.id && (
                     <div>
                       <strong>Page revisions only</strong>

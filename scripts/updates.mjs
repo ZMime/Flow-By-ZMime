@@ -16,6 +16,7 @@ import { createPrivateKey, sign } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  realpathSync,
   mkdirSync,
   writeFileSync,
   readFileSync,
@@ -26,8 +27,8 @@ import {
   copyFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { resolve, join, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import semver from "semver";
 import { z } from "zod";
 
@@ -295,6 +296,38 @@ export function install(
       if (!options.apply || !report.eligible)
         return { ...report, installed: false };
       validate(dir, tree, folder);
+      if (options.recovery) {
+        const { database, objects, destination } = options.recovery;
+        assert(
+          database && objects && destination,
+          "Configure all three recovery paths",
+        );
+        const root = realpathSync(dir),
+          out = realpathSync(destination);
+        assert(
+          root !== out && !out.startsWith(root + sep),
+          "Store recovery copies outside the checkout",
+        );
+        const copy = mkdtempSync(join(out, "flow-" + head.slice(0, 12) + "-"));
+        try {
+          execFileSync(
+            process.execPath,
+            [
+              fileURLToPath(new URL("./recovery.mjs", import.meta.url)),
+              "create",
+              resolve(database),
+              resolve(objects),
+              join(copy, "checkpoint"),
+            ],
+            { stdio: "pipe", timeout: 900000, env: {} },
+          );
+        } catch {
+          throw Error(
+            "Data checkpoint failed. Verify the offline SQLite and object copies before retrying.",
+          );
+        }
+        log("data-checkpoint", { head, copy: copy.slice(out.length + 1) });
+      }
       assert(
         text(dir, "rev-parse", "HEAD") === head &&
           !text(dir, "status", "--porcelain"),
@@ -577,6 +610,17 @@ async function main() {
   return install(dir, release, key, {
     track,
     apply: action === "apply",
+    recovery: [
+      "FLOW_RECOVERY_DATABASE",
+      "FLOW_RECOVERY_OBJECTS",
+      "FLOW_RECOVERY_DESTINATION",
+    ].some((k) => Object.hasOwn(process.env, k))
+      ? {
+          database: process.env.FLOW_RECOVERY_DATABASE,
+          objects: process.env.FLOW_RECOVERY_OBJECTS,
+          destination: process.env.FLOW_RECOVERY_DESTINATION,
+        }
+      : undefined,
     mode: process.env.FLOW_UPDATE_POLICY,
     approve: process.env.FLOW_APPROVE_VERSION,
   });

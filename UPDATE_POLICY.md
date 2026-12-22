@@ -39,3 +39,7 @@ After signing, remove the private signing key from the release environment. On a
 3. Review the draft, permissions, channel and verification results. To authorize publication, run `FLOW_PUBLISH_TAG=vVERSION pnpm update:flow publish-release PREVIOUS_COMMIT` once. The command checks the tag again and verifies all assets before updating the matching draft by release ID. Never persist this approval. Use one release writer and protect tags against changes.
 
 Inspect any failed upload manually. The tool does not overwrite, delete or repair releases. It checks the first 100 listed releases and fails closed if the draft is missing, ambiguous or has unexpected assets. GitHub checkout and publication operations require separate owner authorization. Only simulated GitHub distribution has been tested.
+
+### Offline pre-update data guard
+
+For a trusted operator checkout with current offline exports, set FLOW_RECOVERY_DATABASE to the SQLite file, FLOW_RECOVERY_OBJECTS to the matching bucket directory and FLOW_RECOVERY_DESTINATION to a separate existing private directory outside the checkout. Setting any one requires all three. During an eligible CLI apply, the installer runs the [offline recovery tool](DEPLOYMENT.md#offline-operator-drill) after candidate validation and before advancing Git. Failed capture or verification stops the merge. The history entry records the checkpoint folder name. This opt-in guard checks the supplied files and cannot establish their freshness. The hosted source-only template does not have these private files.

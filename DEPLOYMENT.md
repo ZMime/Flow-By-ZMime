@@ -21,7 +21,7 @@ For flow.zmime.com, create a separate static project in Workers & Pages. Serve t
 An advanced optional FLOW_DOMAINS variable contains a JSON object mapping lowercase hostnames to exact site UUIDs from their temporary URLs. Use only verified domains you own. Verify there is no existing website or conflicting record. Never include the admin hostname. Configure the mapping before manually attaching the corresponding Worker Custom Domain in Cloudflare. Wait for TLS issuance, then explicitly publish to write canonical URLs using the first matching hostname. Verify the public page, missing URLs, and rejection of /api/v1/state. Remove the domain binding before removing the mapping. No DNS or TLS automation operates in this build.
 
 ## Scheduled publishing
-Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0032 before starting the updated Worker. No dashboard action grants deployment permissions.
+Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0033 before starting the updated Worker. No dashboard action grants deployment permissions.
 
 ## Optional analytics
 The default Worker does not bind analytics. To opt in, merge the INSIGHTS binding and the new, uniquely tagged SQLite class migration from [the fragment](config/analytics.json) into the existing Wrangler configuration. Preserve all earlier bindings and migrations. Review [class migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/), [SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) first. Do not delete a class on rollback. Local QA merges this fragment into a disposable local template.
@@ -112,7 +112,7 @@ Set FLOW_DATABASE_BUDGET and FLOW_STORAGE_BUDGET to positive integer byte counts
 
 ## Managed MCP connections
 
-Apply migrations through 0032 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
+Apply migrations through 0033 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
 
 ## Release build events
 
@@ -121,3 +121,21 @@ Apply through migration 0032. Optional signed delivery requires both an enabled 
 Each completed build queues at most one event per site and release, including staged and scheduled builds. A build event does not confirm public activation. The JSON body contains type `release.built`, site, release and created (Unix milliseconds). Verify X-Flow-Signature as `sha256=` followed by the hex HMAC-SHA256 of X-Flow-Timestamp, a period and the raw body, using the decoded secret bytes. Reject stale timestamps and deduplicate Idempotency-Key values. Return a 2xx response to acknowledge.
 
 The existing scheduled handler claims up to six events per invocation and retries up to five attempts with increasing delays. Delivery pauses during archival. Changes to the registry revision or destination cancel pending deliveries. Disconnect the mapping before transferring a site. Check status in website releases. No new runtime binding is required for installations that leave webhooks off.
+
+## Recovery checkpoints
+
+Apply migration 0033 before starting this Worker. It adds schedule, backup kind and cleanup records to the existing database. Use the existing five-minute trigger. Each tick can process one due site and remove up to 20 retired objects. Check D1, R2 and CPU usage before enabling daily copies. Each content snapshot supports up to 25 pages and posts, 12 images, 12 resources, 10 collections, 40 items and 8 MB of JSON. A failed verification leaves previous checkpoints available.
+
+### Offline operator drill
+
+Use Node 24 on a trusted recovery machine. Take a consistent offline SQLite copy of the installation database and a matching directory of actual bucket object bytes named by key. A SQL text dump, a Wrangler storage directory and an object listing are not interchangeable with these inputs. Pause changes during capture. Store private directories outside the checkout on encrypted storage. They contain user data, credential records and active sessions.
+
+```sh
+pnpm recovery create /private-copy/flow.sqlite /private-copy/bucket /external/checkpoint
+pnpm recovery verify /external/checkpoint
+pnpm recovery restore /external/checkpoint /rehearsal/new-copy
+```
+
+Use fresh destination directories with existing parents. Restore verifies the source, writes a separate copy and verifies it again. Only trust a successful exit. An interrupted attempt may leave a partial directory. Verification checks database integrity and foreign keys, embedded resources, media, saved backups, release hashes and any active pointers present. Legacy releases without manifests require independent preservation. The inventory includes hashes for extra files and reconstructs the form metadata needed when restoring release pages. It cannot identify omitted unreferenced objects or a missing active pointer. Compare the source inventory independently and protect the manifest from tampering.
+
+This tool does not fetch or replace live D1 or R2 data. Preserve deployment configuration, secrets, provider metadata and separate analytics storage independently. Review recovery targets, invalidate old session credentials and test on isolated infrastructure before any live cutover.

@@ -1,7 +1,22 @@
 import { useState } from "react";
 import { HardDriveDownload } from "lucide-react";
 import { Modal, api, useTask, Submit } from "./ui";
+type Policy = {
+  version: number;
+  enabled: number;
+  keep: number;
+  due?: number;
+  last_failure?: number;
+  last_success?: number;
+};
+type Preview = {
+  pages: { slug: string; title: string; archived: number; kind: string }[];
+  items: number;
+  resources: number;
+  components: number;
+};
 type Summary = {
+  kind: string;
   id: string;
   created: number;
   bytes: number;
@@ -17,10 +32,20 @@ export function Backups({
   reload: () => Promise<void>;
 }) {
   const [rows, L] = useState<Summary[]>(),
-    [selected, S] = useState<Summary>();
+    [policy, P] = useState<Policy>(),
+    [slugs, choose] = useState<string[]>([]),
+    [selected, S] = useState<Omit<Summary, "pages"> & Preview>();
   const { run, busy, error } = useTask();
   const path = "sites/" + site + "/backups";
-  const refresh = async () => L(await api(path));
+  const schedule = "sites/" + site + "/backup-schedule";
+  const refresh = async () => {
+    const [list, current] = await Promise.all([
+      api<Summary[]>(path),
+      api<Policy>(schedule),
+    ]);
+    P(current);
+    L(list);
+  };
   return (
     <>
       <button onClick={() => run(refresh)}>
@@ -41,7 +66,10 @@ export function Backups({
                 e.preventDefault();
                 const name = new FormData(e.currentTarget).get("name");
                 void run(async () => {
-                  await api(path + "/" + selected.id + "/restore", { name });
+                  await api(path + "/" + selected.id + "/restore", {
+                    name,
+                    slugs,
+                  });
                   await reload();
                   S(undefined);
                   L(undefined);
@@ -49,10 +77,44 @@ export function Backups({
               }}
             >
               <p>
-                Restore {selected.pages} pages and posts, {selected.images}{" "}
-                images and {selected.collections} collections to a new private
-                site in this workspace. Existing websites stay unchanged.
+                Restore {slugs.length} of {selected.pages.length} pages and
+                posts, {selected.images} images and {selected.collections}{" "}
+                collections to a new private site in this workspace. Existing
+                websites stay unchanged.
               </p>
+              <p>
+                All {selected.items} collection records, {selected.resources}{" "}
+                files and {selected.components} components are included. Check
+                links to excluded pages before publishing.
+              </p>
+              <fieldset>
+                <legend>Verified pages and posts</legend>
+                {selected.pages.map((page) => (
+                  <label key={page.slug}>
+                    <input
+                      type="checkbox"
+                      checked={slugs.includes(page.slug)}
+                      disabled={!page.slug || busy}
+                      onChange={(e) =>
+                        choose(
+                          e.target.checked
+                            ? [...slugs, page.slug]
+                            : slugs.filter((s) => s !== page.slug),
+                        )
+                      }
+                    />
+                    {page.title} · /{page.slug}{" "}
+                    {page.archived ? "(archived)" : ""}
+                  </label>
+                ))}
+              </fieldset>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => S(undefined)}
+              >
+                Back to backups
+              </button>
               <label>
                 New website name
                 <input name="name" required maxLength={80} />
@@ -78,9 +140,101 @@ export function Backups({
               >
                 Create backup
               </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await api(path, { kind: "pre-update" });
+                    await refresh();
+                  })
+                }
+              >
+                Save pre-update copy
+              </button>
+              <button disabled={busy} onClick={() => run(refresh)}>
+                Refresh backups
+              </button>
+              {policy && (
+                <details>
+                  <summary>
+                    Daily backups · {policy.enabled ? "On" : "Off"}
+                  </summary>
+                  <form
+                    key={policy.version}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      const enabled = f.has("enabled"),
+                        keep = Number(f.get("keep"));
+                      if (
+                        enabled &&
+                        !confirm(
+                          "Store daily copies in R2 and retire older daily backups beyond the newest " +
+                            keep +
+                            " after each successful run?",
+                        )
+                      )
+                        return;
+                      void run(async () => {
+                        await api(schedule, {
+                          enabled,
+                          keep,
+                          version: policy.version,
+                        });
+                        await refresh();
+                      });
+                    }}
+                  >
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="enabled"
+                        defaultChecked={!!policy.enabled}
+                      />
+                      Enable daily backups
+                    </label>
+                    <label>
+                      Daily copies to keep
+                      <input
+                        name="keep"
+                        type="number"
+                        min={1}
+                        max={30}
+                        required
+                        defaultValue={policy.keep}
+                      />
+                    </label>
+                    <p>
+                      Runs on the scheduled worker and uses storage. Manual and
+                      pre-update copies stay available. Turning off the schedule
+                      keeps existing copies.
+                    </p>
+                    {policy.last_success && (
+                      <p>
+                        Last verified ·{" "}
+                        {new Date(policy.last_success).toLocaleString()}
+                      </p>
+                    )}
+                    {!!policy.enabled && policy.due && (
+                      <p>
+                        Next eligible run ·{" "}
+                        {new Date(policy.due).toLocaleString()}
+                      </p>
+                    )}
+                    {policy.last_failure && (
+                      <p role="alert">
+                        Backup failed at{" "}
+                        {new Date(policy.last_failure).toLocaleString()}. Check
+                        storage and backup limits.
+                      </p>
+                    )}
+                    <Submit busy={busy}>Save backup schedule</Submit>
+                  </form>
+                </details>
+              )}
               {rows.map((row) => (
                 <div className="listing" key={row.id}>
-                  {new Date(row.created).toLocaleString()} ·{" "}
+                  {row.kind} · {new Date(row.created).toLocaleString()} ·{" "}
                   {Math.ceil(row.bytes / 1024)} KB
                   <a href={"/api/v1/" + path + "/" + row.id} download>
                     Download
@@ -91,7 +245,20 @@ export function Backups({
                   >
                     Media ZIP
                   </a>
-                  <button onClick={() => S(row)}>Restore copy</button>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const preview = await api<Preview>(
+                          path + "/" + row.id + "/preview",
+                        );
+                        choose(preview.pages.map((p) => p.slug));
+                        S({ ...row, ...preview });
+                      })
+                    }
+                  >
+                    Review and restore
+                  </button>
                 </div>
               ))}
             </>

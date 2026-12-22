@@ -67,7 +67,8 @@ export async function checkedRoutes(env: Bindings, site: string, id: string) {
   return legacy ? legacy.json<Redirect[]>() : [];
 }
 export async function exportRelease(c: C) {
-  const site = await access(c, "publish"),
+  const original = c.req.query("format") === "recovery";
+  const site = await access(c, original ? "manage" : "publish"),
     id = z.uuid().parse(c.req.param("release"));
   const base = await query(
     c,
@@ -80,6 +81,53 @@ export async function exportRelease(c: C) {
   if (!manifest) fail(409, "Create a new release to enable ZIP downloads.");
   const files = await readFiles(c.env, site.id, id, manifest);
   const archive: Record<string, Uint8Array> = Object.create(null);
+  if (original) {
+    const metadata: Record<string, { base: string; forms: string }> =
+      Object.create(null);
+    for (const [key, bytes] of files) {
+      if (
+        !/^[a-zA-Z0-9_./-]+$/.test(key) ||
+        key.split("/").some((x) => !x || x === "." || x === "..")
+      )
+        fail(409, "Invalid release path.");
+      archive["objects/" + key] = bytes;
+      if (
+        key.startsWith("pages/") &&
+        new TextDecoder().decode(bytes).includes("<form ")
+      )
+        metadata[key] = { forms: "yes", base };
+    }
+    const forms = (
+      await query(
+        c,
+        "SELECT * FROM release_forms WHERE site=? AND release=? ORDER BY page,block",
+        site.id,
+        id,
+      ).all()
+    ).results;
+    archive["manifest.json"] = strToU8(
+      JSON.stringify(
+        {
+          format: 1,
+          site: site.id,
+          release: id,
+          base,
+          manifest,
+          metadata,
+          forms,
+        },
+        null,
+        2,
+      ),
+    );
+    await audit(c, "release.backup." + id, site.workspace, site.id).run();
+    return c.body(zipSync(archive, { level: 0 }), 200, {
+      "Content-Type": "application/zip",
+      "Cache-Control": "private,no-store",
+      "Content-Disposition":
+        'attachment; filename="flow-recovery-' + id + '.zip"',
+    });
+  }
   for (const [key, bytes] of files) {
     if (key.startsWith("pages/")) {
       const slug = key.slice(6, -5);

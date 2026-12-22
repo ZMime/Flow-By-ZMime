@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0032 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 74 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0033 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 74 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -238,3 +238,9 @@ Migration 0032 adds signed release build events with per-site operator configura
 Domain Manager now offers an explicit HTTPS route check for mapped hosts with an active release. Infrastructure displays aggregate host and delivery status and checks the three recent schema tables. Loading the dashboard after sign-in reduced the initial Vite JS chunk from 501.05 KB to 400.21 KB.
 
 Formatting, strict checks, 81 unit tests, four installer tests, build, dry run, three Chromium scenarios and isolated concurrency tests passed. Tested matching and mismatched route responses, Origin rejection, owner-only infrastructure access and concurrent status reads. GitHub verification passed for 67e2e94. All 13 static starter tests passed. The [Lighthouse report](PERFORMANCE_BUDGETS.md) records three zero-blocking-time failures in the 39-run lab collection. Live custom hosts, certificates and provider deployment history remain unverified.
+
+## Recovery schedules, previews and offline drills
+
+Migration 0033 adds opt-in daily site backups, retention and retryable object cleanup. Added selected-page restore, pre-update copies and original release downloads. The offline recovery tool verifies supplied SQLite and bucket copies and can block source installation on failed verification. It never fetches provider data.
+
+Strict checks, 81 unit tests, five update tests, three recovery tests, production build, dry run, three browser scenarios and isolated concurrency tests passed locally. Provider recovery, analytics storage and live scheduled capacity are unverified.

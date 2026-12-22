@@ -9,9 +9,10 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "recovery": "node scripts/recovery.mjs",
     "verify:upgrade": "node scripts/verify-upgrade.mjs",
     "update:flow": "node scripts/updates.mjs",
-    "test:updates": "node --test tests/updates/*.test.mjs",
+    "test:updates": "node --test tests/updates/*.test.mjs tests/recovery/*.test.mjs",
     "build": "vite build && node scripts/source.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run tests/unit && pnpm test:updates",

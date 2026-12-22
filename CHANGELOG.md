@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Migration 0033 adds daily backup schedules and retention. Added pre-update checkpoints, verified page selection, original release archives and offline recovery drills.
+
 - Domain Manager can check HTTPS routing from the browser. Infrastructure shows mapped host counts, queue failures and recent schema checks. The dashboard loads after sign-in.
 
 - Expanded the declarative extension SDK with editable components, choice fields, dashboard cards, release checks and MCP reviews. Migration 0032 adds signed release event deliveries.

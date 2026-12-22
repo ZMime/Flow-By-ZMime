@@ -20,7 +20,13 @@ import { notices, dailyCheck } from "./notices";
 import { expireSubmissions } from "./retention";
 import { submissions } from "./forms";
 import { designs } from "./design";
-import { backups, importSite, exportWorkspace } from "./backups";
+import {
+  dailyBackup,
+  cleanRetired,
+  backups,
+  importSite,
+  exportWorkspace,
+} from "./backups";
 import { team } from "./team";
 import { oauth, consent } from "./oauth";
 import { connections, mcp, discovery } from "./mcp";
@@ -717,6 +723,7 @@ export default {
   scheduled: async (event: ScheduledController, env: Bindings) => {
     await Promise.all([
       runScheduled(env),
+      dailyBackup(env, Date.now()).then(() => cleanRetired(env)),
       sendReleases(env, Date.now()),
       ...(env.FLOW_MCP_CLIENTS
         ? [

@@ -16,6 +16,7 @@ import {
   query,
   throttle,
   type App,
+  type Bindings,
   type C,
 } from "./service";
 import { decode, insertPage, inspectPNG, fields, parseItem } from "./content";
@@ -201,7 +202,7 @@ export async function exportWorkspace(c: C) {
     "Content-Disposition": 'attachment; filename="flow-workspace.zip"',
   });
 }
-async function capture(c: C, s: Site) {
+async function capture(c: Pick<C, "env">, s: Site) {
   // A D1 batch reads one consistent snapshot. Media keys are content-addressed.
   const [pages, assets, collections, items, design] = await c.env.DB.batch<
     Record<string, unknown>
@@ -290,7 +291,12 @@ async function capture(c: C, s: Site) {
   validate(json, s.id);
   return json;
 }
-async function verified(c: C, site: string, id: string, hash: string) {
+async function verified(
+  c: Pick<C, "env">,
+  site: string,
+  id: string,
+  hash: string,
+) {
   const record = await c.env.BUCKET.get(key(site, id));
   if (!record) fail(404, "Backup unavailable.");
   const json = await record.text();
@@ -350,35 +356,65 @@ backups.get("/backups", async (c) => {
     (
       await query(
         c,
-        "SELECT * FROM backups WHERE site=? ORDER BY created DESC LIMIT 50",
+        "SELECT b.*,coalesce(k.kind,'manual') kind FROM backups b LEFT JOIN backup_kinds k ON b.site=k.site AND b.id=k.backup WHERE b.site=? ORDER BY b.created DESC,b.id DESC LIMIT 100",
         s.id,
       ).all()
     ).results,
   );
 });
+async function prepareBackup(env: Bindings, s: Site, id: string) {
+  const json = await capture({ env }, s),
+    hash = checksum(json);
+  await env.BUCKET.put(key(s.id, id), json);
+  const checked = await verified({ env }, s.id, id, hash);
+  return [
+    s.id,
+    id,
+    Date.now(),
+    hash,
+    Buffer.byteLength(json),
+    checked.pages.length,
+    checked.images.length,
+    checked.collections.length,
+  ];
+}
 backups.post("/backups", async (c) => {
   const s = await access(c, "manage");
-  const id = crypto.randomUUID(),
-    json = await capture(c, s),
-    hash = checksum(json);
-  await c.env.BUCKET.put(key(s.id, id), json);
-  const checked = await verified(c, s.id, id, hash);
-  await c.env.DB.batch<Record<string, unknown>>([
-    query(
-      c,
-      "INSERT INTO backups VALUES(?,?,?,?,?,?,?,?)",
-      s.id,
-      id,
-      Date.now(),
-      hash,
-      Buffer.byteLength(json),
-      checked.pages.length,
-      checked.images.length,
-      checked.collections.length,
-    ),
+  const { kind = "manual" } = z
+    .strictObject({ kind: z.enum(["manual", "pre-update"]).optional() })
+    .parse(await c.req.json());
+  const id = crypto.randomUUID();
+  const values = await prepareBackup(c.env, s, id);
+  await c.env.DB.batch([
+    query(c, "INSERT INTO backups VALUES(?,?,?,?,?,?,?,?)", ...values),
+    ...(kind === "manual"
+      ? []
+      : [
+          query(
+            c,
+            "INSERT INTO backup_kinds VALUES(?,?,'pre-update')",
+            s.id,
+            id,
+          ),
+        ]),
     audit(c, "backup.verified." + id, s.workspace, s.id),
   ]);
   return c.json({ id }, 201);
+});
+backups.get("/backups/:backup/preview", async (c) => {
+  const site = await access(c, "manage");
+  const data = await lookup(c, site.id);
+  return c.json({
+    pages: data.pages.map(({ title, slug, kind, archived }) => ({
+      title,
+      slug,
+      kind,
+      archived,
+    })),
+    items: data.items.length,
+    resources: data.resources.length,
+    components: data.design?.components.length ?? 0,
+  });
 });
 backups.get("/backups/:backup", async (c) => {
   const s = await access(c, "manage");
@@ -409,8 +445,18 @@ backups.get("/backups/:backup", async (c) => {
 });
 backups.post("/backups/:backup/restore", async (c) => {
   const s = await access(c, "manage");
-  const { name: label } = z.strictObject({ name }).parse(await c.req.json());
+  const { name: label, slugs } = z
+    .strictObject({
+      name,
+      slugs: z.array(draft.shape.slug).min(1).max(25).optional(),
+    })
+    .parse(await c.req.json());
   const data = await lookup(c, s.id);
+  if (slugs) {
+    data.pages = data.pages.filter((p) => slugs.includes(p.slug));
+    if (!slugs.includes("") || data.pages.length !== slugs.length)
+      fail(400, "Select the home page and distinct pages from this backup.");
+  }
   return restore(c, s.workspace, label, data, "backup.restored");
 });
 async function restore(
@@ -609,4 +655,164 @@ export async function approvedCopy(
     validate(json, site.id),
     "site.clone.approved",
   );
+}
+
+backups.get("/backup-schedule", async (c) => {
+  const site = await access(c, "manage");
+  const schedule = await query(
+    c,
+    "SELECT version,enabled,keep,due,last_success,last_failure FROM backup_schedules WHERE site=?",
+    site.id,
+  ).first();
+  return c.json(schedule ?? { version: 0, enabled: 0, keep: 7 });
+});
+backups.post("/backup-schedule", async (c) => {
+  const s = await access(c, "manage");
+  if (s.archived) fail(409, "Restore this site before scheduling backups.");
+  const { version, enabled, keep } = z
+    .strictObject({
+      version: z.number().int().nonnegative(),
+      enabled: z.boolean(),
+      keep: z.number().int().min(1).max(30),
+    })
+    .parse(await c.req.json());
+  const actor = login(c).id,
+    now = Date.now();
+  const [row] = await c.env.DB.batch([
+    query(
+      c,
+      `INSERT INTO backup_schedules(site,actor,version,enabled,keep,due)
+ SELECT s.id,w.user,1,?,?,? FROM sites s JOIN workspace_members w ON w.workspace=s.workspace
+ WHERE s.id=? AND w.user=? AND s.workspace=? AND s.archived=0 AND w.role IN ('admin','owner')
+ AND (?=0 OR EXISTS(SELECT 1 FROM backup_schedules WHERE site=s.id AND version=?))
+ ON CONFLICT(site) DO UPDATE SET version=backup_schedules.version+1,enabled=excluded.enabled,keep=excluded.keep,actor=excluded.actor,lease=NULL,
+ due=CASE WHEN backup_schedules.enabled=1 AND excluded.enabled=1 THEN backup_schedules.due ELSE excluded.due END
+ WHERE backup_schedules.version=?`,
+      Number(enabled),
+      keep,
+      now,
+      s.id,
+      actor,
+      s.workspace,
+      version,
+      version,
+      version,
+    ),
+    query(
+      c,
+      "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,?,?,?,? WHERE changes()=1",
+      actor,
+      "backup.schedule." + (enabled ? keep : "off"),
+      s.workspace,
+      s.id,
+      now,
+    ),
+  ]);
+  if (!row.meta.changes) fail(409, "Schedule changed. Refresh and try again.");
+  return c.json({ version: version + 1 });
+});
+
+export async function cleanRetired(env: Bindings) {
+  const rows = await env.DB.prepare(
+    "SELECT site,backup FROM retired_backups LIMIT 20",
+  ).all<{ site: string; backup: string }>();
+  if (!rows.results.length) return;
+  await env.BUCKET.delete(rows.results.map((r) => key(r.site, r.backup)));
+  await env.DB.batch(
+    rows.results.map((r) =>
+      env.DB.prepare(
+        "DELETE FROM retired_backups WHERE site=? AND backup=?",
+      ).bind(r.site, r.backup),
+    ),
+  );
+}
+export async function dailyBackup(env: Bindings, now: number) {
+  const c = { env },
+    id = crypto.randomUUID();
+  const site = await query(
+    c,
+    `SELECT s.*,p.actor,p.version FROM backup_schedules p JOIN sites s ON s.id=p.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=p.actor
+ WHERE p.enabled=1 AND p.due<=? AND s.archived=0 AND w.role IN ('owner','admin') ORDER BY p.due,s.id LIMIT 1`,
+    now,
+  ).first<Site & { actor: string; version: number }>();
+  if (!site) return;
+  const claimed = await query(
+    c,
+    "UPDATE backup_schedules SET lease=?,due=? WHERE site=? AND enabled=1 AND version=? AND due<=?",
+    id,
+    now + 1800000,
+    site.id,
+    site.version,
+    now,
+  ).run();
+  if (!claimed.meta.changes) return;
+  try {
+    const values = await prepareBackup(env, site, id);
+    const [inserted] = await env.DB.batch([
+      query(
+        c,
+        `INSERT INTO backups SELECT ?,?,?,?,?,?,?,? FROM backup_schedules p JOIN sites s ON p.site=s.id JOIN workspace_members w ON w.workspace=s.workspace AND w.user=p.actor
+ WHERE p.site=? AND p.lease=? AND s.archived=0 AND s.workspace=? AND p.enabled=1 AND w.role IN ('admin','owner')`,
+        ...values,
+        site.id,
+        id,
+        site.workspace,
+      ),
+      query(
+        c,
+        "INSERT INTO backup_kinds SELECT ?,?,'daily' WHERE changes()=1",
+        site.id,
+        id,
+      ),
+      query(
+        c,
+        "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,?,?,?,? WHERE changes()=1",
+        site.actor,
+        "backup.daily." + id,
+        site.workspace,
+        site.id,
+        now,
+      ),
+      query(
+        c,
+        `INSERT INTO retired_backups(site,backup)
+ SELECT b.site,b.id FROM backups b JOIN backup_kinds k ON k.site=b.site AND k.backup=b.id
+ WHERE b.site=? AND k.kind='daily' AND EXISTS(SELECT 1 FROM backups WHERE site=? AND id=?)
+ ORDER BY (b.id=?) DESC,b.created DESC,b.id DESC LIMIT -1 OFFSET (SELECT keep FROM backup_schedules WHERE site=?)`,
+        site.id,
+        site.id,
+        id,
+        id,
+        site.id,
+      ),
+      query(
+        c,
+        "DELETE FROM backups WHERE site=? AND id IN (SELECT backup FROM retired_backups WHERE site=?)",
+        site.id,
+        site.id,
+      ),
+      query(
+        c,
+        "UPDATE backup_schedules SET last_success=?,last_failure=NULL,lease=NULL,due=? WHERE lease=? AND site=? AND EXISTS(SELECT 1 FROM backups WHERE site=? AND id=?)",
+        now,
+        now + 86400000,
+        id,
+        site.id,
+        site.id,
+        id,
+      ),
+    ]);
+    if (!inserted.meta.changes) await env.BUCKET.delete(key(site.id, id));
+  } catch {
+    // A response can be lost after the commit. Only remove bytes when the lease still belongs to this attempt.
+    const failed = await query(
+      c,
+      "UPDATE backup_schedules SET last_failure=?,due=?,lease=NULL WHERE site=? AND lease=?",
+      now,
+      now + 3600000,
+      site.id,
+      id,
+    ).run();
+    if (failed.meta.changes) await env.BUCKET.delete(key(site.id, id));
+  }
 }

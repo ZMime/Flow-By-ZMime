@@ -44,7 +44,7 @@ export function fail(
 }
 export const login = (c: C) =>
   c.get("user") ?? fail(401, "Sign in to continue.");
-export const query = (c: C, q: string, ...args: unknown[]) =>
+export const query = (c: Pick<C, "env">, q: string, ...args: unknown[]) =>
   c.env.DB.prepare(q).bind(...args);
 export const audit = (
   c: C,
