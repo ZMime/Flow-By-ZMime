@@ -17,6 +17,9 @@ export type Bindings = {
   FLOW_TURNSTILE_SECRET?: string;
   FLOW_ACCOUNT_EMAIL?: string;
   FLOW_LOGIN_OIDC?: string;
+  FLOW_BRAND?: string;
+  FLOW_DATABASE_BUDGET?: string;
+  FLOW_STORAGE_BUDGET?: string;
   FLOW_MFA_KEY?: string;
   FLOW_SETUP_KEY?: string;
   FLOW_ADMIN_HOST?: string;

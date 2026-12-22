@@ -39,7 +39,8 @@ export function validateLinks(
       if (
         b.tag !== "collection" ||
         !count ||
-        b.binding.fields.some((n) => n >= count)
+        b.binding.fields.some((n) => n >= count) ||
+        b.binding.translations?.some((t) => t.translated >= count)
       )
         fail(400, "Choose fields from a collection on this website.");
     }

@@ -764,3 +764,18 @@ input[type="checkbox"] {
   cursor: pointer;
   font-size: 14px;
 }
+.logo.agency {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.logo.agency b {
+  background: #4b319c;
+  color: white;
+  border-radius: 10px;
+  padding: 8px;
+  min-width: 38px;
+  text-align: center;
+  font-size: 17px;
+}

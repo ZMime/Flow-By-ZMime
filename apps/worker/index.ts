@@ -1,4 +1,6 @@
 export { SiteInsights } from "./insights";
+import { version } from "../../package.json";
+import { budget } from "./usage";
 import { imports } from "./collectionTools";
 import { extensions } from "./extensions";
 import { approvals } from "./publicationTools";
@@ -218,6 +220,7 @@ api.get("/state", async (c) => {
   const user = c.get("user");
   return c.json({
     installed: !!c.get("origin"),
+    brand: z.string().trim().min(1).max(32).safeParse(c.env.FLOW_BRAND).data,
     federated: !!c.env.FLOW_LOGIN_OIDC,
     challengeKey: c.env.FLOW_TURNSTILE_KEY,
     accountEmail: !!c.env.FLOW_ACCOUNT_EMAIL,
@@ -267,23 +270,34 @@ api.get("/infrastructure", async (c) => {
     ).first())
   )
     fail(404, "Owner access required.");
-  const stats = await query(
+  const measured = await query(
     c,
     `SELECT
     (SELECT count(*) FROM sites WHERE archived=0) sites,
     (SELECT count(*) FROM sites s WHERE s.archived=0 AND NOT EXISTS(SELECT 1 FROM backups b WHERE b.site=s.id)) unprotected,
     (SELECT max(created) FROM backups) latest,
     (SELECT coalesce(sum(bytes),0) FROM backups) snapshots,
+    (SELECT coalesce(sum(bytes),0) FROM assets) originals,
     (SELECT coalesce(sum(bytes),0) FROM assets)+(SELECT coalesce(sum(length(data)),0) FROM site_resources) media,
     (SELECT coalesce(sum(bytes),0) FROM releases) releases,
     (SELECT count(*) FROM scheduled_publications WHERE state IN ('running','pending')) queued`,
-  ).first();
+  ).all<Record<string, number>>();
+  const stats = measured.results[0];
   const errors = await query(
     c,
     "SELECT state,updated FROM scheduled_publications WHERE state IN ('conflict','revoked','failed') ORDER BY updated DESC LIMIT 10",
   ).all();
   return c.json({
     stats,
+    version,
+    databaseBudget: budget(
+      measured.meta.size_after,
+      c.env.FLOW_DATABASE_BUDGET,
+    ),
+    storageBudget: budget(
+      stats.originals + stats.releases + stats.snapshots,
+      c.env.FLOW_STORAGE_BUDGET,
+    ),
     errors: errors.results,
     storage: await storage(c),
     timestamp: Date.now(),

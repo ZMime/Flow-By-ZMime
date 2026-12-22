@@ -2003,6 +2003,8 @@ test("installation, recovery and tenant boundaries", async ({
     get("infrastructure"),
   ]);
   for (const report of reports) {
+    expect(report.databaseBudget.bytes).toBeGreaterThan(0);
+    expect(report.storageBudget.bytes).toBeGreaterThan(0);
     expect(report.stats.media).toBeGreaterThan(0);
     expect(report.stats.snapshots).toBeGreaterThan(0);
     expect(

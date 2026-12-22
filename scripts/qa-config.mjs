@@ -6,7 +6,7 @@ writeFileSync(
   JSON.stringify({
     ...read("config/wrangler.template"),
     ...(process.env.RACE
-      ? {}
+      ? { vars: { FLOW_BRAND: "Orchid Studio", FLOW_DATABASE_BUDGET: "1000" } }
       : {
           ...read("config/analytics.json"),
           vars: {

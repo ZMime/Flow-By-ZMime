@@ -103,3 +103,9 @@ Flow uses five-minute single-use login requests and checks the issuer, audience,
 ### Turnstile
 
 Register the installation host and configure both `FLOW_TURNSTILE_KEY` (public site key) and `FLOW_TURNSTILE_SECRET` (private Worker secret). The account form loads the [explicit widget](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/) only when configured. The Worker [validates the response](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) against the admin hostname and flow_account action on password login, invitation acceptance, recovery, emailed reset requests and completion, and organization login initiation. API callers must supply a fresh token in X-Flow-Challenge. A partial configuration blocks protected requests. Remove both settings to disable the integration. Passkey challenges and public website forms use separate controls.
+
+## Installation branding and capacity warnings
+
+Set the optional public variable FLOW_BRAND to a name of up to 32 characters for the loaded admin header, generated monogram, setup welcome and browser title. The source link and AGPL attribution remain available. This setting applies to every workspace on the installation.
+
+Set FLOW_DATABASE_BUDGET and FLOW_STORAGE_BUDGET to positive integer byte counts for the installation. The owner Infrastructure panel displays a warning at 80 percent. Database size uses D1 query metadata. Recorded storage sums original images, release sizes and backup sizes from the database. It can omit untracked objects and count reused content more than once. Compare with the provider dashboard for actual billed usage. Budgets do not enforce limits or enable paid services.

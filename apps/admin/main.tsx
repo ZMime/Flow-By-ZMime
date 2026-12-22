@@ -13,7 +13,16 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { State } from "../../packages/core";
-import { api, defaults, Logo, SiteFields, Submit, Tools, useTask } from "./ui";
+import {
+  Agency,
+  api,
+  defaults,
+  Logo,
+  SiteFields,
+  Submit,
+  Tools,
+  useTask,
+} from "./ui";
 import { supported, authenticate } from "./Passkeys";
 import Dashboard from "./Dashboard";
 import Landscape from "./Landscape";
@@ -35,6 +44,9 @@ function App() {
   useEffect(() => {
     void load();
   }, []);
+  useEffect(() => {
+    document.title = state?.brand || "Flow by ZMime";
+  }, [state?.brand]);
   if (error)
     return (
       <main className="loading">
@@ -52,10 +64,17 @@ function App() {
         <p role="status">Checking your installation…</p>
       </main>
     );
-  if (state.federated && callback) return <Federated />;
-  if (state.user && !location.hash.startsWith("#join="))
-    return <Dashboard state={state} load={load} />;
-  return <Access state={state} load={load} />;
+  return (
+    <Agency.Provider value={state.brand}>
+      {state.federated && callback ? (
+        <Federated />
+      ) : state.user && !location.hash.startsWith("#join=") ? (
+        <Dashboard state={state} load={load} />
+      ) : (
+        <Access state={state} load={load} />
+      )}
+    </Agency.Provider>
+  );
 }
 function Access({ state, load }: { state: State; load: () => Promise<void> }) {
   const saved = JSON.parse(sessionStorage.getItem("draft") || "{}");
@@ -213,7 +232,8 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                 {step === 0 && (
                   <>
                     <h1>
-                      Welcome to Flow<span>.</span>
+                      Welcome to {state.brand || "Flow"}
+                      <span>.</span>
                     </h1>
                     <p className="intro">
                       Let’s set up your workspace and create your first website.

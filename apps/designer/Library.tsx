@@ -19,6 +19,7 @@ export function Binding({
   options: Collection[];
   patch: (b: Partial<Block>) => void;
 }) {
+  const [language, choose] = useState("");
   const value = block.binding;
   const source = options.find((c) => c.id === value?.collection);
   return (
@@ -66,6 +67,9 @@ export function Binding({
                       patch({
                         binding: {
                           ...value,
+                          translations: checked
+                            ? value.translations?.filter((t) => t.field !== n)
+                            : value.translations,
                           fields: checked
                             ? value.fields.filter((i) => i !== n)
                             : [...value.fields, n],
@@ -78,6 +82,80 @@ export function Binding({
               );
             })}
           </fieldset>
+          {source.fields.length > 1 && (
+            <details>
+              <summary>
+                Translate public fields ({value.translations?.length || 0})
+              </summary>
+              <p>
+                Use a language code such as fr or fr-CA. Missing values fall
+                back to the base language and then the default field. All mapped
+                fields can become public.
+              </p>
+              <label>
+                Collection language
+                <input
+                  value={language}
+                  placeholder="fr-CA"
+                  maxLength={5}
+                  onChange={(e) => choose(e.target.value.trim())}
+                />
+              </label>
+              {!!language && !/^[a-z]{2}(-[A-Z]{2})?$/.test(language) && (
+                <p>
+                  Use two lowercase letters and an optional uppercase region.
+                </p>
+              )}
+              {[...new Set(value.translations?.map((t) => t.language))].map(
+                (code) => (
+                  <button key={code} type="button" onClick={() => choose(code)}>
+                    {code}
+                  </button>
+                ),
+              )}
+              {/^[a-z]{2}(-[A-Z]{2})?$/.test(language) &&
+                value.fields.map((field) => {
+                  const other = (value.translations || []).filter(
+                    (t) => t.field !== field || t.language !== language,
+                  );
+                  const current = value.translations?.find(
+                    (t) => t.field === field && t.language === language,
+                  );
+                  return (
+                    <label key={field}>
+                      {source.fields[field]?.label} · {language}
+                      <select
+                        disabled={other.length >= 60}
+                        value={current?.translated ?? ""}
+                        onChange={(e) => {
+                          const translations =
+                            e.target.value === ""
+                              ? other
+                              : [
+                                  ...other,
+                                  {
+                                    language,
+                                    field,
+                                    translated: Number(e.target.value),
+                                  },
+                                ];
+                          patch({ binding: { ...value, translations } });
+                        }}
+                      >
+                        <option value="">Use fallback</option>
+                        {source.fields.map((f, i) =>
+                          i === field ? null : (
+                            <option key={i} value={i}>
+                              {f.label}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                  );
+                })}
+            </details>
+          )}
           <label>
             Latest entries
             <select

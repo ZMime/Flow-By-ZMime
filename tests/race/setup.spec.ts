@@ -82,6 +82,12 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     expect((await page.request.get("/api/v1/passkeys")).status()).toBe(401);
     await page.context().addCookies((await request.storageState()).cookies);
     await page.goto("/");
+    await expect(page).toHaveTitle("Orchid Studio");
+    await expect(page.locator(".logo.agency")).toContainText("Orchid Studio");
+    expect(
+      (await (await request.get("/api/v1/infrastructure")).json())
+        .databaseBudget.warning,
+    ).toBe(true);
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true }).click();
     const open = async () => {

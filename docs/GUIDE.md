@@ -185,3 +185,9 @@ For WordPress imports, include attachment records in the XML to match a featured
 When enabled by your administrator, use Account → Verify email to confirm your address. Keep your recovery code offline. For a forgotten password choose Forgot password, enter the verified address and request a code. Complete any security check again before submitting the code with the new password. An enrolled authenticator is still required.
 
 For organization sign-in, choose Sign in with your organization and complete the provider prompt. On returning to Flow enter your authenticator code if enabled and continue. If the request expires or you enter an incorrect code, start again from sign-in.
+
+## Translate collection entries
+
+Add separate fields for the default text and each translation when creating a collection. Keep optional translations blank where needed. In the designer select the collection block and check only the default fields in Public fields. In Translate public fields, enter the page language code and choose a translation for each displayed value. For example, a page in fr-CA checks the fr-CA mapping, then fr, then the default field for each record. Zero and false are valid values. Selecting Use fallback removes a mapping. Removing a public field clears its mappings.
+
+Review every mapped field before publishing because mapped values may be visible to visitors. Existing untranslated blocks keep their original field selections.

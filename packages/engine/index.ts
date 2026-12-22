@@ -172,7 +172,26 @@ export const block = z.strictObject({
       collection: z.uuid(),
       fields: z.array(z.number().int().min(0).max(19)).min(1).max(6),
       limit: z.number().int().min(1).max(12),
+      translations: z
+        .array(
+          z.strictObject({
+            language: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/),
+            field: z.number().int().min(0).max(19),
+            translated: z.number().int().min(0).max(19),
+          }),
+        )
+        .max(60)
+        .optional(),
     })
+    .refine(
+      ({ fields, translations = [] }) =>
+        translations.every(
+          (t) => fields.includes(t.field) && t.field !== t.translated,
+        ) &&
+        new Set(translations.map((t) => t.field + "-" + t.language)).size ===
+          translations.length,
+      "Use one translation per selected field and language.",
+    )
     .optional(),
   style,
   tablet: style,

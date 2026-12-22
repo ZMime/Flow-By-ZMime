@@ -15,3 +15,13 @@ it("salts credentials and verifies them", () => {
   expect(verify("secret", first)).toBe(true);
   expect(verify("wrong", first)).toBe(false);
 });
+
+import { budget } from "../../apps/worker/usage";
+it("warns at the configured capacity threshold and distinguishes missing data", () => {
+  expect(budget(799, "1000").warning).toBe(false);
+  expect(budget(800, "1000").warning).toBe(true);
+  expect(budget(1300, "1000").percent).toBe(130);
+  expect(budget(undefined, "1000").percent).toBeNull();
+  expect(budget(900, "0").invalid).toBe(true);
+  expect(budget(900).limit).toBeNull();
+});

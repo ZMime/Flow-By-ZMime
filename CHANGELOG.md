@@ -37,3 +37,5 @@ Migration 0019 adds workspace template history for owners and admins. Apply befo
 Migrations 0020 and 0021 add optional webhook and email delivery plus manager-reviewed MCP publication requests. Individual page and post releases require a full baseline release on the updated build.
 
 Migrations 0023 and 0024 add site-specific WOFF2 fonts, PDF and UTF-8 document downloads, and an analytics-only key for reporting integrations. The new files count toward storage, backup and release limits. Existing keys retain their scopes.
+
+Collection blocks now support localized fields and fallback values. Optional installation branding and owner-configured capacity warnings are available in the administration interface.

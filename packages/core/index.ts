@@ -61,6 +61,7 @@ export type State = {
   installationOwner?: boolean;
   accountEmail?: boolean;
   federated?: boolean;
+  brand?: string;
   verifiedEmail?: boolean;
   challengeKey?: string;
   installed: boolean;

@@ -214,12 +214,34 @@ export function render(
       const rows = binding
         ? (context.records[binding.collection] ?? []).slice(0, binding.limit)
         : [];
+      const choices =
+        binding?.fields.map((field) => {
+          const translations = binding.translations?.filter(
+            (t) => t.field === field,
+          );
+          const indices = [lang, lang.split("-")[0]].map(
+            (code) =>
+              translations?.find((t) => t.language === code)?.translated,
+          );
+          return [...indices, field].filter(
+            (n): n is number => n !== undefined,
+          );
+        }) ?? [];
       const values = rows
         .map(
           (row) =>
             "<li>" +
-            binding!.fields
-              .map((n) => escape(String(row.data[n] ?? "")))
+            choices
+              .map((indices) =>
+                escape(
+                  String(
+                    indices
+                      .map((n) => row.data[n])
+                      .find((v) => v !== undefined && v !== null && v !== "") ??
+                      "",
+                  ),
+                ),
+              )
               .join(" · ") +
             "</li>",
         )

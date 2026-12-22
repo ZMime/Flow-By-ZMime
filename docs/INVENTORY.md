@@ -1008,13 +1008,13 @@ Never hardcode the following in deployments.
 
 - [x] Multiple website languages.
 - [x] Translated pages.
-- [ ] Translated CMS content. Posts supported, collection localization pending.
+- [x] Translated CMS content. Posts and explicit per-language collection fields.
 - [x] Language-specific slugs.
 - [x] Language-specific SEO metadata.
 - [x] Hreflang.
 - [x] Language switchers.
 - [x] Default locale.
-- [ ] Locale fallback. Default language alternate only.
+- [x] Locale fallback. Regional collection fields fall back to the base language and default field. Pages retain the default language alternate.
 - [x] RTL layouts.
 - [x] Locale-specific sitemaps.
 - [x] Translation status. Coverage by active locale and content type.
@@ -1139,7 +1139,7 @@ Never hardcode the following in deployments.
 - [ ] Website cloning.
 - [ ] Client invitations.
 - [ ] Client permissions.
-- [ ] White labeling.
+- [x] White labeling. Installation-wide name and monogram with source attribution retained.
 - [ ] Shared templates.
 - [ ] Shared component libraries.
 - [ ] Shared design systems.
@@ -1245,8 +1245,8 @@ Never hardcode the following in deployments.
 - [ ] Relevant Cloudflare limits.
 - [ ] Recent errors.
 - [ ] Approaching free-tier limits.
-- [ ] Database capacity.
-- [ ] Storage usage.
+- [x] Database capacity. Operator-defined budget and D1 metadata.
+- [x] Storage usage. Recorded data sizes and configurable budget. Provider billing totals require separate verification.
 - [ ] CPU limitations.
 - [ ] Expired credentials.
 - [ ] Failed backups.

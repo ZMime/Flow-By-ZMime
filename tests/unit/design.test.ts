@@ -12,6 +12,7 @@ import {
   library,
   stylesFor,
 } from "../../packages/engine/design";
+import { validateLinks } from "../../apps/worker/design";
 import { render } from "../../packages/engine/render";
 const page = () =>
   starter({
@@ -198,4 +199,47 @@ it("applies linked slot content and variant styles through detach and library tr
       components: [{ ...card, slots: { [root.id]: "Root" } }],
     }).success,
   ).toBe(false);
+});
+
+it("uses regional, language and default collection values without exposing unmapped fields", () => {
+  const d = page(),
+    b = element("collection"),
+    collection = crypto.randomUUID();
+  b.binding = {
+    collection,
+    fields: [0],
+    limit: 6,
+    translations: [
+      { language: "fr", field: 0, translated: 1 },
+      { language: "fr-CA", field: 0, translated: 2 },
+    ],
+  };
+  expect(() =>
+    validateLinks([b], initial.data, new Map([[collection, 2]])),
+  ).toThrow();
+  expect(() =>
+    validateLinks([b], initial.data, new Map([[collection, 3]])),
+  ).not.toThrow();
+  d.document.blocks.push(b);
+  d.document.language = "fr-CA";
+  const rows = [
+    ["Default", "Bonjour", "<Salut>", "private"],
+    ["Default", "Allô", null],
+    ["Default", "", ""],
+    ["Default", "Hello", false],
+    ["Default", "Hello", 0],
+  ];
+  const show = () =>
+    render(d, "en", "/", "/", [], undefined, {
+      library: initial.data,
+      records: { [collection]: rows.map((data) => ({ data })) },
+    });
+  expect(show()).toContain(
+    "<li>&lt;Salut&gt;</li><li>Allô</li><li>Default</li><li>false</li><li>0</li>",
+  );
+  expect(show()).not.toContain("private");
+  d.document.language = "en";
+  expect(show()).not.toContain("Bonjour");
+  b.binding.translations!.push({ language: "fr", field: 0, translated: 3 });
+  expect(show).toThrow();
 });

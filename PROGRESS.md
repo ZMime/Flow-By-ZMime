@@ -199,3 +199,9 @@ Migrations 0025 and 0026 add email challenges and single-use organization sign-i
 
 ## MCP workspace and export workflows
 Migration 0027 adds a separate export capability. The resource server offers list_workspaces and export_site, checks current membership and token scope, and pages over immutable backup bytes. Local integration verified grant isolation, missing scope, invalid continuation, assembled backup contents and revocation. The first combined scenario reached the write throttle at logout. Moving export checks to the second isolated installation preserved all assertions and production limits. Strict checks, 67 unit tests, four installer tests, build, dry run, three browser cases and the separate setup race passed.
+
+## Published-page measurements
+Ran three local Lighthouse checks for each of 13 static starters on e273c06. All 39 measurements are summarized in PERFORMANCE_BUDGETS.md. Each starter had median performance 100 and zero median layout shift. Seven failed the strict zero blocking time budget. The new summary script checks fixture coverage and prints per-metric medians without changing the assertions.
+
+## Collection translations and installation controls
+Added explicit language-specific field mappings with regional, base-language and default fallbacks. Tests cover escaping, private fields, invalid mappings and preserving zero and false. Added optional agency branding and owner-only D1 size and recorded storage budget warnings. Verified a custom installation name and budget warning in the second installation and checked guest denial and concurrent owner reads. The complete strict check, 69 unit tests, four update-manager tests, production build, Worker dry run and both local browser installations passed.

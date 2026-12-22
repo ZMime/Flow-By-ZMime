@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   CircleHelp,
@@ -53,7 +53,23 @@ export function useTask() {
   }
   return { run, busy, error: error && <p role="alert">{error}</p> };
 }
+export const Agency = createContext<string | undefined>(undefined);
 export function Logo() {
+  const agency = useContext(Agency);
+  if (agency)
+    return (
+      <div className="logo agency">
+        <b aria-hidden="true">
+          {agency
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => Array.from(w)[0])
+            .join("")
+            .toUpperCase()}
+        </b>
+        {agency}
+      </div>
+    );
   return (
     <div className="logo">
       <img alt="" width="37" height="37" src="/flow.svg" />

@@ -65,3 +65,25 @@ All three static transfer checks and all configured Lighthouse assertions passed
 |Studio|100|602 ms|602 ms|0|0 ms|
 
 One Blank run reached 28.5 ms blocking time and one Journal run reached 20 ms. The other seven measured zero. The variation seen in earlier measurements persists. These static checks do not measure deployed edge or field performance.
+
+## Measurement on e273c06
+
+Lighthouse 13.9.0, HeadlessChrome 159, default simulated mobile settings, localhost static HTTP server. Three cold loads per generated starter. These are per-metric medians across 39 runs. All 13 generated pages passed the script-free and HTML byte checks.
+
+|Starter|Performance|FCP (ms)|LCP (ms)|CLS|TBT (ms)|
+|---|---:|---:|---:|---:|---:|
+|agency|100|602.75|602.75|0|0|
+|blank|100|601.53|601.53|0|0|
+|blog|100|601.76|601.76|0|0|
+|business|100|601.15|601.15|0|0|
+|journal|100|601.76|601.76|0|2.5|
+|local|100|601.21|601.21|0|9|
+|news|100|601.11|601.11|0|10|
+|portfolio|100|601.2|601.2|0|0|
+|product|100|601.41|601.41|0|42|
+|saas|100|601.99|601.99|0|11|
+|services|100|601.6|601.6|0|0|
+|soon|100|601.58|601.58|0|8|
+|studio|100|601.54|601.54|0|1|
+
+The strict zero blocking time assertion failed on seven starters. The 3,042-byte Product page had two long tasks of 92 and 95 ms categorized as unattributable, and a third run with zero blocking time. The test gives no specific application script to remove. Scores do not measure Worker latency or real user experience. The zero threshold remains in place.

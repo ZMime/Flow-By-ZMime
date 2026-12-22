@@ -1,7 +1,41 @@
 import { useState } from "react";
 import { Activity } from "lucide-react";
 import { Modal, api, useTask } from "./ui";
+type Budget = ReturnType<typeof import("../worker/usage").budget>;
+function Capacity({ title, data }: { title: string; data: Budget }) {
+  return (
+    <div className="listing">
+      <h4>{title}</h4>
+      <p>
+        {data.bytes === null
+          ? "Size unavailable"
+          : data.bytes.toLocaleString() + " bytes"}
+        {data.limit &&
+          " of " + data.limit.toLocaleString() + " configured bytes"}
+      </p>
+      {data.percent !== null && (
+        <progress
+          aria-label={title}
+          max={100}
+          value={Math.min(100, data.percent)}
+        />
+      )}
+      {data.warning && (
+        <p role="alert">
+          {data.percent}% of the configured budget used. Check provider usage
+          and capacity before uploading more content.
+        </p>
+      )}
+      {data.invalid && (
+        <p role="alert">Set a positive byte count for this budget.</p>
+      )}
+    </div>
+  );
+}
 type Report = {
+  version: string;
+  databaseBudget: Budget;
+  storageBudget: Budget;
   stats: {
     sites: number;
     unprotected: number;
@@ -52,6 +86,7 @@ export function Infrastructure() {
               </p>
               <section className="listing">
                 <h3>Worker and database responding</h3>
+                <p>Running version {data.version}</p>
                 <p role={data.storage ? undefined : "alert"}>
                   {data.storage
                     ? "R2 metadata read succeeded"
@@ -62,6 +97,11 @@ export function Infrastructure() {
                 </p>
               </section>
               <h3>Backups and storage</h3>
+              <Capacity title="D1 database" data={data.databaseBudget} />
+              <Capacity
+                title="Recorded R2 images, backups and releases"
+                data={data.storageBudget}
+              />
               <p>
                 {data.stats.sites} active sites · {data.stats.unprotected}{" "}
                 without a recorded snapshot
