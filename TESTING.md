@@ -1,11 +1,11 @@
 # Verification
-Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The browser suite needs installed Chrome locally or Playwright Chromium on CI. It starts Wrangler on 127.0.0.1:8974 with unique state under .wrangler/qa. A separate launch tests competing setup requests. Never aim these tests at a customer account.
+Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The browser suite needs installed Chrome locally or Playwright Chromium on CI. It starts Wrangler on 127.0.0.1:8974 with unique state under .wrangler/qa. Separate launches test competing setup requests and collection workflows with fresh databases. Never aim these tests at a customer account.
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
 ## Reproducible tests
 
-- pnpm test runs 104 unit tests, five update-manager tests and three recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 109 unit tests, five update-manager tests and three recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -33,7 +33,7 @@ The design unit suite checks typed variable resolution, overrides, portable data
 
 The isolated browser suite checks competing ownership offers and acceptance, cancellation, decline, permissions and retained history. The main browser suite intercepts a WordPress image request locally and checks that no request occurs before confirmation.
 
-Extension coverage includes independent component trees, pinned choice validation, CSV handling, dashboard display, 74 MCP tools, denied or stale reviews and blocked private staging with unchanged history. Delivery tests use SQLite, ephemeral secrets and a simulated HTTP receiver for concurrent attempts, retries, cancellation and signature verification.
+Extension coverage includes independent component trees, pinned choice validation, CSV handling, dashboard display, 76 MCP tools, denied or stale reviews and blocked private staging with unchanged history. Delivery tests use SQLite, ephemeral secrets and a simulated HTTP receiver for concurrent attempts, retries, cancellation and signature verification.
 
 Route tests check incorrect origins, malformed challenges and request methods. Browser fixtures return matching and mismatched headers for a simulated domain. They do not validate public DNS or a real certificate.
 
@@ -44,3 +44,5 @@ Pattern tests render all 17 block trees including independent duplicates and esc
 The isolated Worker suite exercises editor authorization, preview, cross-site denial, revocation, duplicate requests and competing draft revisions. The SDK unit suite checks preview and commit payloads.
 
 Collection tests cover invalid dates, time zones, colors, slugs, JSON, video protocols and multi-select option constraints. Chromium checks JSON export order, download disposition and denied cross-site access. MCP coverage races record edits and repeated batch imports.
+
+The isolated collection suite runs with FLOW_CMS_TEST=1. It exercises anonymous and viewer denials, target site isolation, linked records, damaged and restored backups, a conditional numeric field, bulk edit preview and stale selections, concurrent saves, archive pagination and static ZIP links. The main browser and setup suites cover MCP filtering, bulk update races, release comparisons, permission denials and file verification.

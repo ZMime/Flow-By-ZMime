@@ -288,7 +288,9 @@ export default function Designer({
     let active = true;
     for (const id of sources.split(",").filter(Boolean)) {
       if (!records[id])
-        void api<RecordsByCollection[string]>(base + "collections/" + id)
+        void api<RecordsByCollection[string]>(
+          base + "collections/" + id + "?format=display",
+        )
           .then((items) => {
             if (active) setRecords((prev) => ({ ...prev, [id]: items }));
           })

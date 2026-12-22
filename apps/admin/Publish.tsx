@@ -40,10 +40,16 @@ export default function Publish({ site }: { site: Site }) {
     [options, setOptions] = useState<
       { id: string; title: string; archived: number }[]
     >([]);
+  const [verified, setVerified] = useState<{
+    id: string;
+    files: number;
+    bytes: number;
+  }>();
   const [mode, setMode] = useState("publish"),
     [time, setTime] = useState(""),
     [changes, setChanges] = useState<{
       id: string;
+      to?: string;
       list: { title: string; change: string }[];
     }>();
   const [state, S] = useState<Releases>(),
@@ -315,9 +321,79 @@ export default function Publish({ site }: { site: Site }) {
                       Back up original release
                     </a>
                   )}
+                  {allowed && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          setVerified(undefined);
+                          const result = await api<{
+                            files: number;
+                            bytes: number;
+                          }>(base + "releases/" + r.id + "/verify");
+                          setVerified({ id: r.id, ...result });
+                        })
+                      }
+                    >
+                      Verify stored files
+                    </button>
+                  )}
+                  {verified?.id === r.id && (
+                    <p role="status">
+                      Verified {verified.files} files ·{" "}
+                      {verified.bytes.toLocaleString()} bytes
+                    </p>
+                  )}
+                  {state.releases.some(
+                    (other) => other.verified === 1 && other.id !== r.id,
+                  ) && (
+                    <label>
+                      Compare this release to
+                      <select
+                        disabled={busy}
+                        value={changes?.id === r.id ? (changes.to ?? "") : ""}
+                        onChange={(e) => {
+                          const to = e.target.value;
+                          setChanges(undefined);
+                          if (to)
+                            void run(async () =>
+                              setChanges({
+                                id: r.id,
+                                to,
+                                list: await api(
+                                  base +
+                                    "releases/" +
+                                    r.id +
+                                    "/compare?to=" +
+                                    to,
+                                ),
+                              }),
+                            );
+                        }}
+                      >
+                        <option value="">Choose a release</option>
+                        {state.releases
+                          .filter(
+                            (other) =>
+                              other.verified === 1 && other.id !== r.id,
+                          )
+                          .map((other) => (
+                            <option key={other.id} value={other.id}>
+                              {other.id === state.active ? "Live · " : ""}
+                              {new Date(other.created).toLocaleString()} ·{" "}
+                              {other.id.slice(0, 8)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                   {changes?.id === r.id && (
                     <div>
-                      <strong>Page revisions only</strong>
+                      <strong>
+                        {changes.to
+                          ? "Release changes to " + changes.to.slice(0, 8)
+                          : "Page revisions only"}
+                      </strong>
                       {changes.list.length ? (
                         changes.list.map((item, i) => (
                           <p key={i}>
@@ -325,7 +401,11 @@ export default function Publish({ site }: { site: Site }) {
                           </p>
                         ))
                       ) : (
-                        <p>Same page revisions.</p>
+                        <p>
+                          {changes.to
+                            ? "No differences in the recorded manifests."
+                            : "Same page revisions."}
+                        </p>
                       )}
                     </div>
                   )}

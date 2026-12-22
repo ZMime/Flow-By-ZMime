@@ -25,7 +25,11 @@ if (!process.env.QA_PUBLIC) {
   process.env.QA_PRIVATE = JSON.stringify(privateKey.export({ format: "jwk" }));
 }
 export default defineConfig({
-  testDir: process.env.RACE ? "tests/race" : "tests/browser",
+  testDir: process.env.FLOW_CMS_TEST
+    ? "tests/collections"
+    : process.env.RACE
+      ? "tests/race"
+      : "tests/browser",
   workers: 1,
   timeout: 60000,
   use: {

@@ -633,6 +633,19 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
           ...options,
         }),
       );
+    const comparison = {
+      site: b,
+      from: liveState.active,
+      to: (await get(pub + "releases")).active,
+    };
+    expect(
+      untrusted(await call(publisher, "compare_releases", comparison)).changes
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      (await call(publisher, "compare_releases", { ...comparison, site: a }))
+        .isError,
+    ).toBe(true);
     const rollback = await submitProposal("rollback_release", {
       release: liveState.active,
     });

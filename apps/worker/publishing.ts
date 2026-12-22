@@ -9,6 +9,7 @@ import {
   setLive,
   exportRelease,
   compareRelease,
+  verifyRelease,
   cancelSchedule,
   type Manifest,
 } from "./releases";
@@ -19,7 +20,13 @@ import {
   extensionIssues,
   publicationIssues,
 } from "../../packages/sdk/extensions";
-import { blogIndex, archiveHTML } from "../../packages/engine/blog";
+import {
+  blogIndex,
+  archiveHTML,
+  archivePath,
+  archiveCount,
+  archivePattern,
+} from "../../packages/engine/blog";
 import { digest } from "../../packages/auth";
 import {
   feed,
@@ -120,7 +127,7 @@ export async function publicRoute(c: C) {
       path === "feed.xml",
     txt = path === "robots.txt";
   if (
-    path !== "_archive" &&
+    !archivePattern.test(path) &&
     !resource &&
     !png &&
     !xml &&
@@ -444,10 +451,10 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       );
     add("pages/" + (p.slug || "_home") + ".html", html);
   }
-  if (blog.posts.length)
+  for (let n = 1; n <= archiveCount(blog); n++)
     add(
-      "pages/_archive.html",
-      archiveHTML(blog, base, s.locale, s.name, escape),
+      "pages/" + archivePath(n) + ".html",
+      archiveHTML(blog, base, s.locale, s.name, escape, n),
     );
   add("feed.xml", feed(s.name, base, pages));
   if (media.size > 12)
@@ -537,6 +544,7 @@ async function activate(
 }
 publishing.get("/releases/:release/export", exportRelease);
 publishing.get("/releases/:release/compare", compareRelease);
+publishing.get("/releases/:release/verify", verifyRelease);
 publishing.post("/releases/:release/cancel", cancelSchedule);
 publishing.get("/domains", async (c) => {
   const s = await access(c, "manage");

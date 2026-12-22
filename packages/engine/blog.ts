@@ -81,13 +81,40 @@ export function blogNavigation(
     "</footer>"
   );
 }
+const pageSize = 8;
+export const archivePattern = /^_archive(?:\/(?:[2-9]|[1-9][0-9]))?$/;
+export function archivePath(n: number) {
+  return n === 1 ? "_archive" : "_archive/" + n;
+}
+export const archiveCount = (index: Blog) =>
+  Math.ceil(index.posts.length / pageSize);
 export function archiveHTML(
   index: Blog,
   base: string,
   locale: string,
   name: string,
   escape: (s: string) => string,
+  page = 1,
 ) {
+  const count = archiveCount(index);
+  const address = (n: number) => escape(base + archivePath(n));
+  const navigation =
+    count < 2
+      ? ""
+      : '<nav aria-label="Archive pages">' +
+        Array.from({ length: count }, (_, i) => {
+          const n = i + 1;
+          return n === page
+            ? '<strong aria-current="page">' + n + "</strong>"
+            : '<a href="' +
+                address(n) +
+                '" aria-label="Page ' +
+                n +
+                '">' +
+                n +
+                "</a>";
+        }).join(" · ") +
+        "</nav>";
   const list = (posts: Page[]) =>
     "<ul>" +
     posts
@@ -106,32 +133,36 @@ export function archiveHTML(
     escape(locale) +
     '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Archive · ' +
     escape(name) +
+    (page > 1 ? " · Page " + page : "") +
     '</title><link rel="canonical" href="' +
-    escape(base + "_archive") +
+    address(page) +
     '"><style>body{margin:3rem auto;max-width:52rem;padding:0 1.25rem;font:18px/1.6 system-ui;color:#232234;overflow-wrap:anywhere}a{color:#492cb3}section:target{background:#faf6df}section{padding:.5rem}h3{margin:0}</style></head><body><main><a href="' +
     escape(base) +
     '">' +
     escape(name) +
     "</a><h1>All posts</h1>" +
-    list(index.posts) +
-    kinds
-      .map((k) => {
-        const sections = [...index.groups]
-          .filter(([, g]) => g.kind === k)
-          .map(
-            ([id, g]) =>
-              '<section id="' +
-              id +
-              '"><h3>' +
-              escape(g.label) +
-              "</h3>" +
-              list(g.posts) +
-              "</section>",
-          )
-          .join("");
-        return sections ? "<h2>" + labels[k] + "</h2>" + sections : "";
-      })
-      .join("") +
+    list(index.posts.slice((page - 1) * pageSize, page * pageSize)) +
+    navigation +
+    (page === 1
+      ? kinds
+          .map((k) => {
+            const sections = [...index.groups]
+              .filter(([, g]) => g.kind === k)
+              .map(
+                ([id, g]) =>
+                  '<section id="' +
+                  id +
+                  '"><h3>' +
+                  escape(g.label) +
+                  "</h3>" +
+                  list(g.posts) +
+                  "</section>",
+              )
+              .join("");
+            return sections ? "<h2>" + labels[k] + "</h2>" + sections : "";
+          })
+          .join("")
+      : "") +
     "</main></body></html>"
   );
 }

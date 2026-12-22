@@ -1,3 +1,4 @@
+import { displayRows } from "./records";
 import { checkResources } from "./resources";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -85,7 +86,12 @@ export async function getRecords(c: C, site: string, blocks: Block[]) {
         id,
       ).all<{ data: string }>()
     ).results;
-    result[id] = rows.map((row) => ({ data: JSON.parse(row.data) }));
+    result[id] = await displayRows(
+      c,
+      site,
+      id,
+      rows.map((row) => ({ data: JSON.parse(row.data) })),
+    );
   }
   return result;
 }

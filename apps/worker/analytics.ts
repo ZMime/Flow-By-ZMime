@@ -1,3 +1,4 @@
+import { archivePattern } from "../../packages/engine/blog";
 import { available, settings, reportFor, provider } from "./providers";
 import { throttle } from "./service";
 import { Hono } from "hono";
@@ -36,7 +37,7 @@ analytics.get("/sites/:id/analytics", async (c) => {
   if (!c.env.INSIGHTS) return c.json({ available: false });
   const days = windowSize.parse(c.req.query("days"));
   const slug = z
-    .union([draft.shape.slug, z.literal("_archive")])
+    .union([draft.shape.slug, z.string().regex(archivePattern)])
     .optional()
     .parse(c.req.query("slug"));
   const data = await metrics(c, s.id).report(

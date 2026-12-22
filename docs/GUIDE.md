@@ -41,7 +41,7 @@ After editing a path, choose Keep links from the previous path in Redirects, or 
 
 Publish opens a review of all saved active drafts. Choose Publish now, Stage privately, or Schedule publication. A staged release stays private until activated. Scheduling captures the reviewed files immediately. Later edits stay in drafts. Pick a date in the time zone shown on your device. Only one pending job is supported per site. The Worker checks one due job per five-minute tick across the installation, so busy installations can experience delays.
 
-Open Releases to compare page revisions with current drafts, cancel pending work, activate a snapshot or download the static ZIP. Comparison excludes changes to shared styles and collection data. A schedule marked conflict means the live pointer changed. Review the new state before scheduling again. Revoked means publishing permission or site access was unavailable. If a job failed, inspect storage and create another release.
+Open Releases to compare page revisions with current drafts, cancel pending work, activate a snapshot or download the static ZIP. Draft comparison covers page revisions. Comparing two releases also checks the shared input fingerprint and file hashes. A schedule marked conflict means the live pointer changed. Review the new state before scheduling again. Revoked means publishing permission or site access was unavailable. If a job failed, inspect storage and create another release.
 
 Static ZIPs contain the HTML pages, published images, robots.txt, sitemap.xml, feed.xml and an optional _redirects file. Extract before opening index.html. Canonical, social and discovery addresses remain tied to the original site. Check the target host's routing before relying on redirects. Uploading assets to a hosting provider is separate from downloading the file. Legacy releases created without a file manifest do not offer export or comparison.
 
@@ -264,3 +264,25 @@ In Navigator expand **Section patterns**, choose a pattern and select **Insert p
 Preview shows the visitor controls. The editable canvas exposes nested blocks. **Section behavior** turns a section or div into a group of disclosures, tabbed panels, slides or a dialog. Each direct child becomes a panel or slide. Tabs use native radio controls with arrow-key navigation. Set panel labels on child articles or edit their headings. The carousel scrolls horizontally and offers numbered links. Accordion items are details blocks. A mobile menu uses a native summary and links.
 
 For a lightbox choose an image inside the group. Dialogs and lightboxes use native HTML invoker commands. Test target browsers for support before using them for essential information. Breadcrumbs and pagination are editable navigation links that need the correct destinations for your site.
+
+## Linking and filtering collection records
+
+Create the source collection first. For example, add a Name field to Authors, then enter each author's name. In Articles add a Reference field and choose Authors · Name. A Multi-reference field accepts up to 20 records. Search by the display value when editing an article and select the matching records. Only choose fields suitable for public display. Publishing a collection element that includes the link renders the selected values as text. Changes to linked records take effect on the public site after a new release.
+
+Use Search records and Apply filters to search stored values. Choose a field for numeric or text sorting. With All fields, ascending and descending use the first field. Exports include the entire collection and keep linked IDs. Use a complete site backup to move related records together.
+
+Default values fill blank cells on save. Set Show field to an earlier checkbox to reveal a field conditionally. Unchecking it clears the dependent value when you save. In CSV leave that cell blank. In JSON supply null.
+
+## Comparing two stored releases
+
+Open Website releases and select a destination under Compare this release to. The comparison runs from the listed release to the selected one. It covers page revisions, changes to shared inputs, redirects and stored file hashes. The shared input indicator combines several settings. Compare drafts checks page revisions only.
+
+Publishers can choose Verify stored files to read each stored object and check its checksum against the release manifest without activating the release. Each verification uses storage reads. Older releases without checksums have no comparison or verification controls.
+
+## Applying a change to several records
+
+In Collections, select individual rows or Select this page. Click Edit selected, choose the field and enter the replacement. Review changes shows the old and new values, including dependent fields that will clear. Apply updates at most 25 rows together. If any selected version is stale, refresh and review all rows again. The encoded update must fit in 240 KB. Link fields accept stored UUIDs during bulk edits. Use the individual editor to search by name.
+
+## Browsing a published blog
+
+Follow All posts on a published post to open the archive. Each archive page lists up to eight indexable posts in order of most recent edit. The first page also holds author, category and tag sections. Numbered pages appear automatically on the next release. They are included in the static ZIP.

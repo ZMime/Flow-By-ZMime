@@ -1,3 +1,4 @@
+import { manifestFor, compareManifests } from "./releases";
 import { provision } from "./provision";
 import { domainStatus } from "./domains";
 import { publicationTools } from "./publicationTools";
@@ -93,6 +94,34 @@ export function workflows(
       },
     );
   }
+  server.registerTool(
+    "compare_releases",
+    {
+      description:
+        "Compare two stored releases of the same site. Returns page, redirect, shared input and file changes from the first release to the second.",
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        site: z.uuid(),
+        from: z.uuid(),
+        to: z.uuid(),
+        offset: z.number().int().nonnegative().default(0),
+      },
+    },
+    async ({ site, from, to, offset }) => {
+      await permit(site, "compare_releases", "read");
+      const [before, after] = await Promise.all([
+        manifestFor(c.env, site, from),
+        manifestFor(c.env, site, to),
+      ]);
+      if (!before || !after)
+        throw Error("No comparison data for these releases.");
+      const changes = compareManifests(before, after);
+      return output({
+        changes: changes.slice(offset, offset + 25),
+        next: offset + 25 < changes.length ? offset + 25 : null,
+      });
+    },
+  );
   libraryWorkflows(c, server, permit, output);
   server.registerTool(
     "get_site_usage",

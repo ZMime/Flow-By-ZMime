@@ -1,5 +1,10 @@
 import { it, expect } from "vitest";
-import { blogIndex, archiveHTML } from "../../packages/engine/blog";
+import {
+  blogIndex,
+  archiveHTML,
+  archiveCount,
+  archivePattern,
+} from "../../packages/engine/blog";
 import { starter, element } from "../../packages/engine";
 import {
   contrast,
@@ -97,6 +102,22 @@ it("groups only indexed posts, links related posts and renders a cover with acce
   const archive = archiveHTML(index, "/", "en", "Demo", (s) => s);
   expect(archive).not.toContain("private");
   expect(index.groups.size).toBe(3);
+  const series = blogIndex([
+    ...Array.from({ length: 17 }, (_, i) =>
+      post("part-" + String(i + 1).padStart(2, "0")),
+    ),
+    hidden,
+  ]);
+  expect(archiveCount(series)).toBe(3);
+  const second = archiveHTML(series, "/", "en", "Demo", (s) => s, 2);
+  expect(second).toContain('rel="canonical" href="/_archive/2"');
+  expect(second).toContain('aria-current="page">2');
+  expect(second).toContain('href="/_archive/3"');
+  expect(second).toContain("part-09");
+  expect(second).not.toContain("part-08");
+  expect(second).not.toContain("part-17");
+  expect(archivePattern.test("_archive/2")).toBe(true);
+  expect(archivePattern.test("_archive/01")).toBe(false);
   const { slug, title, kind, document } = a;
   const html = render(
     { slug, title, kind, document },

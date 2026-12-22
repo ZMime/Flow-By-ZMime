@@ -1,6 +1,9 @@
 # Changes
 ## Unreleased
 
+- Link records across collections, set scalar defaults, show conditional fields and preview bulk edits. The collection editor loads on demand. Backups retain linked record IDs.
+- Compare stored releases, verify release objects and browse paginated archives. MCP adds bulk_update_collection_items and compare_releases.
+
 - Collections gained local dates and times, colors, slugs, HTTPS video links, JSON text, native select and multi-select controls, and JSON export.
 
 - Migration 0034 adds optional editor API keys, draft previews and retry-safe saves in the REST API and TypeScript SDK.

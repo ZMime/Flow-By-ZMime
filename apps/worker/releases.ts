@@ -30,7 +30,7 @@ export async function setLive(
     { onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" } },
   );
 }
-async function manifestFor(env: Bindings, site: string, id: string) {
+export async function manifestFor(env: Bindings, site: string, id: string) {
   const row = await env.DB.prepare(
     "SELECT manifest FROM release_contents WHERE site=? AND release=?",
   )
@@ -215,12 +215,30 @@ export async function exportRelease(c: C) {
   });
 }
 
+export async function verifyRelease(c: C) {
+  const site = await access(c, "publish"),
+    id = z.uuid().parse(c.req.param("release"));
+  const manifest = await manifestFor(c.env, site.id, id);
+  if (!manifest) fail(404, "No integrity data for this release.");
+  const files = await readFiles(c.env, site.id, id, manifest);
+  return c.json({
+    files: files.size,
+    bytes: Array.from(files.values()).reduce((n, b) => n + b.byteLength, 0),
+  });
+}
+
 export async function compareRelease(c: C) {
   const s = await access(c);
   const id = z.uuid().parse(c.req.param("release"));
   const manifest = await manifestFor(c.env, s.id, id);
   if (!manifest) fail(404, "No comparison data for this release.");
-  const changes: { title: string; change: string }[] = [];
+  const other = c.req.query("to");
+  if (other !== undefined) {
+    const target = await manifestFor(c.env, s.id, z.uuid().parse(other));
+    if (!target) fail(404, "No comparison data for the selected release.");
+    return c.json(compareManifests(manifest, target));
+  }
+
   const current = (
     await query(
       c,
@@ -228,6 +246,10 @@ export async function compareRelease(c: C) {
       s.id,
     ).all<Manifest["pages"][number]>()
   ).results;
+  return c.json(comparePages(manifest, current));
+}
+function comparePages(manifest: Manifest, current: Manifest["pages"]) {
+  const changes: { title: string; change: string }[] = [];
   for (const page of current) {
     const old = manifest.pages.find((p) => p.id === page.id);
     if (!old) changes.push({ title: page.title, change: "Added" });
@@ -240,7 +262,46 @@ export async function compareRelease(c: C) {
   for (const old of manifest.pages)
     if (!current.some((page) => page.id === old.id))
       changes.push({ title: old.title, change: "Removed" });
-  return c.json(changes);
+  return changes;
+}
+export function compareManifests(before: Manifest, after: Manifest) {
+  const changes = comparePages(before, after.pages);
+  if (before.shared !== after.shared)
+    changes.push({
+      title: "Shared inputs",
+      change:
+        before.shared && after.shared
+          ? "Site settings, design, extensions or collection values changed"
+          : "Incomplete comparison data",
+    });
+  const previous = new Map(before.routes.map((route) => [route.from, route]));
+  for (const route of after.routes) {
+    const old = previous.get(route.from);
+    if (!old || old.status !== route.status || old.to !== route.to)
+      changes.push({
+        title: "Redirect /" + route.from,
+        change:
+          (old ? old.status + " /" + old.to + " → " : "Added ") +
+          route.status +
+          " /" +
+          route.to,
+      });
+    previous.delete(route.from);
+  }
+  for (const from of previous.keys())
+    changes.push({ title: "Redirect /" + from, change: "Removed" });
+  const files = new Map(before.files.map((file) => [file.key, file.hash]));
+  for (const { key, hash } of after.files) {
+    if (files.get(key) !== hash)
+      changes.push({
+        title: key,
+        change: files.has(key) ? "File changed" : "File added",
+      });
+    files.delete(key);
+  }
+  for (const key of files.keys())
+    changes.push({ title: key, change: "File removed" });
+  return changes;
 }
 
 export async function cancelSchedule(c: C) {

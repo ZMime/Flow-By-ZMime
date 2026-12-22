@@ -544,22 +544,22 @@ Never hardcode the following in deployments.
 
 ### Blog
 
-- [ ] Posts.
-- [ ] Authors.
-- [ ] Categories.
-- [ ] Tags.
+- [x] Posts.
+- [x] Authors.
+- [x] Categories.
+- [x] Tags.
 - [x] Featured images.
-- [ ] Excerpts.
+- [x] Excerpts.
 - [ ] Rich-text content.
 - [x] Related posts.
-- [ ] Scheduled publishing.
+- [x] Scheduled publishing.
 - [x] RSS feeds.
 - [x] Author archives.
 - [x] Category archives.
 - [x] Tag archives.
-- [ ] Reading time.
+- [x] Reading time.
 - [x] Table of contents.
-- [ ] Pagination.
+- [x] Pagination.
 
 ### Dynamic CMS collections
 
@@ -577,8 +577,11 @@ Never hardcode the following in deployments.
 - [ ] Video. HTTPS links only.
 - [x] Select.
 - [x] Multi-select.
-- [ ] Reference.
-- [ ] Multi-reference.
+- [x] Reference.
+- [x] Multi-reference.
+- [x] Scalar defaults and conditional fields.
+- [x] Record search, exact filtering, sorting and pagination.
+- [x] Bulk field edits with version checks.
 - [x] JSON.
 - [x] Slug.
 
@@ -824,6 +827,7 @@ Never hardcode the following in deployments.
 - [x] list_collection_items
 - [x] create_collection_item
 - [x] update_collection_item
+- [x] bulk_update_collection_items
 - [x] import_collection_items
 
 **Blog**
@@ -868,6 +872,7 @@ Never hardcode the following in deployments.
 - [x] publish_site
 - [x] publish_page
 - [x] list_releases
+- [x] compare_releases
 - [x] rollback_release
 
 **Analytics**

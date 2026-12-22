@@ -1,3 +1,4 @@
+import { checkTargets, links } from "./records";
 import {
   initial,
   library,
@@ -52,7 +53,15 @@ const snapshot = z.object({
   collections: z
     .array(z.object({ id: z.uuid(), name, fields: z.string() }))
     .max(10),
-  items: z.array(z.object({ collection: z.uuid(), data: z.string() })).max(40),
+  items: z
+    .array(
+      z.object({
+        id: z.uuid().optional(),
+        collection: z.uuid(),
+        data: z.string(),
+      }),
+    )
+    .max(40),
 });
 function validate(json: string, site?: string) {
   if (Buffer.byteLength(json) > 8000000)
@@ -98,10 +107,22 @@ function validate(json: string, site?: string) {
       fields.parse(JSON.parse(col.fields)),
     ]),
   );
+  for (const shape of schemas.values()) checkTargets(shape, schemas);
+  const keys = new Set<string>();
+  for (const row of data.items) {
+    if (!row.id) continue;
+    const key = row.collection + "/" + row.id;
+    if (keys.has(key)) fail(400, "Duplicate collection item.");
+    keys.add(key);
+  }
   for (const row of data.items) {
     const schema = schemas.get(row.collection);
     if (!schema) fail(400, "Unknown collection in this file.");
-    row.data = JSON.stringify(parseItem(schema, JSON.parse(row.data)));
+    const parsed = parseItem(schema, JSON.parse(row.data));
+    for (const ref of links(schema, parsed))
+      if (!keys.has(ref.collection + "/" + ref.id))
+        fail(400, "The backup is missing a linked record.");
+    row.data = JSON.stringify(parsed);
     if (Buffer.byteLength(row.data) > 240000)
       fail(400, "An item exceeds the editor limit.");
   }
@@ -224,7 +245,7 @@ async function capture(c: Pick<C, "env">, s: Site) {
     ),
     query(
       c,
-      "SELECT collection,data FROM collection_items WHERE site=? ORDER BY rowid LIMIT 41",
+      "SELECT id,collection,data FROM collection_items WHERE site=? ORDER BY rowid LIMIT 41",
       s.id,
     ),
     query(c, "SELECT data FROM site_design WHERE site=?", s.id),
@@ -554,7 +575,7 @@ async function restore(
           "INSERT INTO collection_items VALUES(?,?,?,?,1)",
           id,
           cid,
-          crypto.randomUUID(),
+          item.id ?? crypto.randomUUID(),
           item.data,
         ),
       );

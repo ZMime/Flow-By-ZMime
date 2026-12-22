@@ -1,3 +1,4 @@
+import { archivePattern } from "../../packages/engine/blog";
 import { Hono } from "hono";
 import { z } from "zod";
 import { digest, token } from "../../packages/auth";
@@ -124,7 +125,9 @@ external.get("/:id/analytics", async (c) => {
   const { days, slug } = z
     .strictObject({
       days: z.coerce.number().int().min(1).max(30).default(7),
-      slug: z.union([draft.shape.slug, z.literal("_archive")]).optional(),
+      slug: z
+        .union([draft.shape.slug, z.string().regex(archivePattern)])
+        .optional(),
     })
     .parse(c.req.query());
   const data = await metrics(c, site).report(

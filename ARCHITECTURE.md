@@ -80,3 +80,9 @@ The strict style schema accepts bounded numeric values, enumerated selectors and
 ## External draft changes
 
 Migration 0034 preserves read grants and adds an explicit editor flag for draft credentials. The Worker validates the site, issuer membership, account epoch, expiry and scope again in the mutation. A D1 batch guards updates by page version and records the credential, request UUID, input digest, resulting page ID and version alongside an audit event. Matching retries return the recorded receipt even after subsequent revisions. Preview reads never acquire a write reservation.
+
+## Collection relationships and release review
+
+References are scoped by site, collection and record ID. Immutable column definitions select one scalar display field. The dashboard, imports and MCP use the same field validation and check linked IDs against D1. No record deletion endpoint exists. Rendering resolves one level of references and uses the same escaped text renderer as other fields. The shared release fingerprint includes resolved labels. Site snapshots preserve composite keys and reject dangling references. Earlier snapshots without row IDs still restore with newly assigned IDs.
+
+Release comparisons read two site-scoped manifests without loading draft values or modifying the live pointer. Publisher verification reads the stored file bytes separately and checks every listed hash. This does not verify external domain configuration or live delivery.

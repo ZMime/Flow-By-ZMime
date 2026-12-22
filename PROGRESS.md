@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0034 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 74 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0034 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -260,3 +260,15 @@ Migration 0034 adds explicit editor grants, preview by default, versioned draft 
 Added date and time, color, slug, video URL, JSON text and multi-select validation plus built-in option editing and a private JSON download. The existing scalar record format carries JSON and multi-select values as strings across the dashboard, MCP and backups. Video fields store links only. No schema migration is required for these fields.
 
 Local checks passed after renaming a duplicate test variable. Results include 104 unit tests, eight updater and recovery tests, strict TypeScript, build, Worker dry run, four browser scenarios, the isolated concurrency suite and 13 static performance tests. The production audit reported no known vulnerabilities.
+
+## Collection relationships and editorial workflows
+
+Reference and multi-reference fields now resolve a selected scalar label on the same site. Site backups retain item IDs and reject broken links. Added field defaults and conditional visibility, record search, field sorting, exact filters, and a version-checked bulk edit with a preview. The collection editor loads on demand. MCP supports filters and bulk_update_collection_items. No new schema migration is required. Current limits include 40 potential linked values per row, 1,000 per batch, and 25 bulk edits at once.
+
+## Release review and blog archives
+
+Added stored release comparisons in the dashboard and MCP, publisher file verification and numbered blog archive pages. Releases retain their existing pointer and manifest format. Static ZIPs preserve relative navigation. Analytics can filter the numbered paths.
+
+## Local test evidence for collections and publication
+
+The first combined run reached the per-address write limit. Moved the CMS scenario to its own local installation without changing production throttling. Corrected a selector that matched the field filter and a number input. Final format, strict TypeScript, 109 unit tests, five installer tests, three recovery tests, production build, Worker dry run and all six Playwright scenarios passed. Coverage includes two competing bulk writers, stale subsets, viewer and cross-site denial, backup recovery, release comparisons, checksum reads and published archive links. Live deployment remains with the owner.

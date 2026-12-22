@@ -4,7 +4,15 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Permit, Output } from "./workflows";
 import { name } from "../../packages/core";
 import { digest } from "../../packages/auth";
-import { fields, parseItem } from "./content";
+import {
+  fields,
+  parseItem,
+  checkReferences,
+  changeRecords,
+  editBatch,
+  filters,
+  listRows,
+} from "./records";
 import { access, login, audit, query, fail, type App, type C } from "./service";
 
 const site = z.uuid(),
@@ -45,6 +53,7 @@ async function insert(
       fail(400, "Check required fields and types in row " + (i + 1) + ".");
     }
   });
+  await checkReferences(c, s.id, shape, rows);
   if (input.dryRun) return { saved: false, rows };
   const actor = login(c).id;
   const fingerprint = digest(JSON.stringify([id, rows]));
@@ -145,6 +154,7 @@ export function collectionTools(
     },
     async ({ site, collection, name, fields, dryRun }) => {
       const s = await allowed(site, "create_collection");
+      await checkReferences(c, site, fields, []);
       if (dryRun) return output({ collection, name, fields });
       await c.env.DB.batch([
         query(
@@ -202,24 +212,15 @@ export function collectionTools(
       inputSchema: {
         site,
         collection,
+        ...filters,
         offset: z.number().int().nonnegative().default(0),
         limit: z.number().int().min(1).max(25).default(10),
       },
     },
-    async ({ site, collection, offset, limit }) => {
+    async ({ site, collection, offset, limit, ...filter }) => {
       await allowed(site, "list_collection_items");
       await schema(c, site, collection);
-      const rows = await query(
-        c,
-        "SELECT id,data,version FROM collection_items WHERE site=? AND collection=? ORDER BY rowid DESC LIMIT ? OFFSET ?",
-        site,
-        collection,
-        limit,
-        offset,
-      ).all<{ id: string; data: string; version: number }>();
-      return output(
-        rows.results.map((r) => ({ ...r, data: JSON.parse(r.data) })),
-      );
+      return output(await listRows(c, site, collection, offset, limit, filter));
     },
   );
   server.registerTool(
@@ -257,6 +258,30 @@ export function collectionTools(
       ),
   );
   server.registerTool(
+    "bulk_update_collection_items",
+    {
+      description:
+        "Preview changing one column for up to 25 records. Supply each item ID and version. Review hidden field clearing before committing with dryRun=false.",
+      inputSchema: {
+        site,
+        collection,
+        items: editBatch.shape.items,
+        column: editBatch.shape.column,
+        value: editBatch.shape.value,
+        dryRun,
+      },
+    },
+    async ({ site, collection, dryRun, ...body }) => {
+      const granted = await allowed(site, "bulk_update_collection_items");
+      return output(
+        await changeRecords(c, granted, collection, {
+          ...body,
+          preview: dryRun,
+        }),
+      );
+    },
+  );
+  server.registerTool(
     "update_collection_item",
     {
       description: "Preview or replace one record at its current revision.",
@@ -271,7 +296,9 @@ export function collectionTools(
     },
     async ({ site, collection, item, version, data, dryRun }) => {
       await allowed(site, "update_collection_item");
-      const next = parseItem(await schema(c, site, collection), data);
+      const shape = await schema(c, site, collection);
+      const next = parseItem(shape, data);
+      await checkReferences(c, site, shape, [next]);
       const before = await query(
         c,
         "SELECT data FROM collection_items WHERE site=? AND collection=? AND id=? AND version=?",

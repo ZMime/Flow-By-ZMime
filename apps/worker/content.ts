@@ -1,4 +1,13 @@
-import { choices } from "../../packages/sdk/extensions";
+import {
+  fields,
+  parseItem,
+  checkReferences,
+  displayRows,
+  listFilter,
+  listRows,
+  bulkEdit,
+} from "./records";
+export { fields, parseItem } from "./records";
 import { csvCell } from "./csv";
 import { resolveDocument } from "../../packages/engine/design";
 import { checkLinks, designFor } from "./design";
@@ -320,35 +329,6 @@ content.get("/media/:asset", async (c) => {
   c.header("Content-Security-Policy", "default-src 'none';sandbox");
   return c.body(obj.body, 200, { "Content-Type": "image/png" });
 });
-export const fields = z
-  .array(
-    z
-      .strictObject({
-        label: name,
-        type: z.enum([
-          "text",
-          "number",
-          "email",
-          "url",
-          "boolean",
-          "choice",
-          "multiple",
-          "datetime-local",
-          "slug",
-          "json",
-          "color",
-          "video",
-        ]),
-        options: choices.optional(),
-        required: z.boolean(),
-      })
-      .refine(
-        (f) => (f.type === "choice" || f.type === "multiple") === !!f.options,
-      ),
-  )
-  .min(1)
-  .max(20)
-  .refine((a) => new Set(a.map((f) => f.label)).size === a.length);
 content.get("/collections", async (c) => {
   const s = await access(c);
   return c.json(
@@ -364,6 +344,7 @@ content.get("/collections", async (c) => {
 content.post("/collections", async (c) => {
   const s = await access(c, "edit");
   const data = z.strictObject({ name, fields }).parse(await c.req.json());
+  await checkReferences(c, s.id, data.fields, []);
   const id = crypto.randomUUID();
   await c.env.DB.batch([
     query(
@@ -441,18 +422,30 @@ content.get("/collections/:collection", async (c) => {
     .int()
     .nonnegative()
     .parse(c.req.query("offset") ?? 0);
+  const id = z.uuid().parse(c.req.param("collection"));
+  const { column, order, search, exact } = c.req.query();
+  const rows = await listRows(
+    c,
+    s.id,
+    id,
+    offset,
+    format === "display" ? 12 : 25,
+    listFilter.parse({
+      column: column === undefined ? undefined : Number(column),
+      search,
+      order,
+      exact: exact === "true",
+    }),
+  );
+  if (format === "editor") {
+    const display = await displayRows(c, s.id, id, rows);
+    return c.json(rows.map((r, i) => ({ ...r, display: display[i].data })));
+  }
   return c.json(
-    (
-      await query(
-        c,
-        "SELECT id,data,version FROM collection_items WHERE site=? AND collection=? ORDER BY rowid DESC LIMIT 25 OFFSET ?",
-        s.id,
-        c.req.param("collection"),
-        offset,
-      ).all<{ id: string; data: string; version: number }>()
-    ).results.map((r) => ({ ...r, data: JSON.parse(r.data) })),
+    format === "display" ? await displayRows(c, s.id, id, rows) : rows,
   );
 });
+content.post("/collections/:collection/bulk", bulkEdit);
 content.post("/collections/:collection", async (c) => {
   const s = await access(c, "edit"),
     id = c.req.param("collection");
@@ -472,6 +465,7 @@ content.post("/collections/:collection", async (c) => {
     })
     .parse(await c.req.json());
   const data = parseItem(schema, input.data);
+  await checkReferences(c, s.id, schema, [data]);
   const item = input.item ?? crypto.randomUUID();
   const result = await (
     input.item
@@ -530,60 +524,6 @@ export function inspectPNG(bytes: Buffer) {
   }
   return fail(400, "Truncated PNG.");
 }
-export function parseItem(schema: z.infer<typeof fields>, values: unknown) {
-  const data = z.array(z.unknown()).length(schema.length).parse(values);
-  return schema.map((f, i) => {
-    const value = data[i];
-    if (!f.required && value === null) return null;
-    return {
-      "datetime-local": z.iso
-        .datetime({ local: true, precision: -1 })
-        .refine((v) => !v.endsWith("Z")),
-      color: z.string().regex(/^#[a-f0-9]{6}$/i),
-      slug: z
-        .string()
-        .max(120)
-        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
-      video: z.url({ protocol: /^https$/ }).max(3000),
-      json: z
-        .string()
-        .trim()
-        .max(3000)
-        .refine((v) => {
-          try {
-            JSON.parse(v);
-            return true;
-          } catch {
-            return false;
-          }
-        }),
-      multiple: z
-        .string()
-        .max(20000)
-        .refine((v) => {
-          try {
-            const list: unknown = JSON.parse(v);
-            return (
-              Array.isArray(list) &&
-              list.length > 0 &&
-              list.length <= 20 &&
-              new Set(list).size === list.length &&
-              list.every((x) => typeof x === "string" && f.options?.includes(x))
-            );
-          } catch {
-            return false;
-          }
-        }),
-      choice: z.string().refine((v) => f.options?.includes(v)),
-      text: z.string().trim().min(1).max(3000),
-      email: z.email().max(254),
-      number: z.number(),
-      boolean: z.boolean(),
-      url: z.url({ protocol: /^https$/ }).max(3000),
-    }[f.type].parse(value);
-  });
-}
-
 export async function editAsset(
   c: C,
   site: string,

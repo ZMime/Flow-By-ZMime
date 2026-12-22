@@ -1,4 +1,6 @@
 type Field = {
+  whenChecked?: number;
+  initial?: unknown;
   options?: string[];
   type: string;
   label: string;
@@ -56,7 +58,11 @@ export function readRecords(text: string, fields: Field[]) {
     r.map((raw, i) => {
       const v = raw.trim(),
         f = fields[i];
-      if (!v && !f.required) return null;
+      if (
+        !v &&
+        (!f.required || f.initial !== undefined || f.whenChecked !== undefined)
+      )
+        return null;
       if (f.type === "number") {
         if (
           /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v) &&

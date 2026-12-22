@@ -678,12 +678,12 @@ test("installation, recovery and tenant boundaries", async ({
   const tools = (await client.listTools()).tools.map((t) => t.name);
   expect(tools).toEqual(
     expect.arrayContaining(
-      "list_workspaces list_sites get_site create_site clone_site get_site_usage export_site list_pages get_page create_page update_page duplicate_page archive_page get_page_history restore_page_version get_document create_element update_element move_element duplicate_element remove_element update_styles update_responsive_styles create_component update_component insert_component update_design_tokens apply_document_patch list_collections create_collection update_collection list_collection_items create_collection_item update_collection_item import_collection_items list_posts create_post update_post schedule_post manage_categories manage_tags audit_site_seo audit_page_seo get_seo_metadata update_seo_metadata inspect_internal_links suggest_redirects create_redirect validate_structured_data list_assets upload_asset update_asset_metadata optimize_asset find_unused_assets get_performance_report inspect_page_weight audit_performance suggest_optimizations create_preview validate_release publish_site publish_page list_releases rollback_release get_site_analytics get_page_analytics get_form_statistics list_domains get_domain_status diagnose_domain".split(
+      "list_workspaces list_sites get_site create_site clone_site get_site_usage export_site list_pages get_page create_page update_page duplicate_page archive_page get_page_history restore_page_version get_document create_element update_element move_element duplicate_element remove_element update_styles update_responsive_styles create_component update_component insert_component update_design_tokens apply_document_patch list_collections create_collection update_collection list_collection_items create_collection_item update_collection_item import_collection_items list_posts create_post update_post schedule_post manage_categories manage_tags audit_site_seo audit_page_seo get_seo_metadata update_seo_metadata inspect_internal_links suggest_redirects create_redirect validate_structured_data list_assets upload_asset update_asset_metadata optimize_asset find_unused_assets get_performance_report inspect_page_weight audit_performance suggest_optimizations create_preview validate_release publish_site publish_page list_releases compare_releases bulk_update_collection_items rollback_release get_site_analytics get_page_analytics get_form_statistics list_domains get_domain_status diagnose_domain".split(
         " ",
       ),
     ),
   );
-  expect(new Set(tools).size).toBe(74);
+  expect(new Set(tools).size).toBe(76);
   expect(tools).toEqual(
     expect.arrayContaining(["list_extension_tools", "run_extension_review"]),
   );
@@ -1525,6 +1525,21 @@ test("installation, recovery and tenant boundaries", async ({
     mode: "stage",
   });
   expect(staged.status()).toBe(201);
+  const stageId = (await staged.json()).id;
+  const releaseCheck = releaseApi + "/" + stageId + "/verify";
+  expect((await get(releaseCheck)).files).toBeGreaterThan(0);
+  expect(
+    (
+      await guest.request.get(
+        path + pub + "releases/" + first.active + "/verify",
+      )
+    ).status(),
+  ).toBe(404);
+  const comparison = releaseApi + "/" + activeID + "/compare?to=";
+  expect((await p.get(path + comparison + first.active)).status()).toBe(404);
+  expect(await get(comparison + stageId)).toEqual(
+    expect.arrayContaining([expect.objectContaining({ change: "Added" })]),
+  );
   expect((await get(releaseApi)).active).toBe(activeID);
   const queued = await (
     await post(base + "publish", {
@@ -1956,7 +1971,36 @@ test("installation, recovery and tenant boundaries", async ({
     await call(cms, "list_collection_items", targetCollection),
   );
   expect(records).toHaveLength(3);
+  const filtered = untrusted(
+    await call(cms, "list_collection_items", {
+      ...targetCollection,
+      column: 0,
+      order: "ascending",
+      search: "5",
+      exact: true,
+    }),
+  );
+  expect(filtered).toEqual([records[2]]);
   expect(records[2].data).toEqual([5]);
+  const patchRecords = {
+    ...targetCollection,
+    column: 0,
+    value: 9,
+    items: records.map(({ id, version }: { id: string; version: number }) => ({
+      id,
+      version,
+    })),
+  };
+  const batchTool = "bulk_update_collection_items";
+  expect((await call(reader, batchTool, patchRecords)).isError).toBe(true);
+  expect(
+    untrusted(await call(cms, batchTool, patchRecords)).changes,
+  ).toHaveLength(3);
+  const saveBatch = () =>
+    call(cms, batchTool, { ...patchRecords, dryRun: false });
+  const bulkWrites = await Promise.all([saveBatch(), saveBatch()]);
+  expect(bulkWrites.filter((r) => r.isError)).toHaveLength(1);
+  expect(untrusted(bulkWrites.find((r) => !r.isError)!)).toEqual({ saved: 3 });
   await removeGrant(collectionGrant);
   expect((await rpc(cms, "list_collections", { site: b })).status()).toBe(403);
   const authorGrant = await newGrant("author");
