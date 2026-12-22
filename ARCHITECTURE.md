@@ -52,3 +52,9 @@ Provisioning requests require an explicit grant, matching scope and a manager's 
 ## Workspace design libraries
 
 Shared classes reference typed variables by ID. Class values resolve before local overrides. The renderer emits dark token variants under the system color preference. Workspace owners and admins with site management access can capture a portable copy of the saved design. A conditional D1 insert checks the source version, next revision per title and workspace capacity together. Reads require workspace membership with the same management rights. Import uses the destination site's existing versioned design write.
+
+## Site transfer and import boundaries
+
+An owner offers one active website to a current collaborator. Acceptance rechecks both memberships, expiry, originating workspace and scheduling state. A D1 trigger creates the destination workspace and moves the site and composite audit references together. The same batch revokes credentials and memberships conditional on the unique destination. Removing a recipient or archiving cancels open offers. Custom domains and form delivery must be disconnected before acceptance.
+
+A dedicated browser worker retrieves individually approved WordPress media. Its connection policy allows the selected HTTPS origin only. Requests omit credentials and reject redirects. The browser enforces CORS and the importer checks the size during streaming. The server never acts as a URL proxy.

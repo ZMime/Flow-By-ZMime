@@ -1,3 +1,4 @@
+import { Ownership } from "./Ownership";
 import { VerifyEmail } from "./AccountEmail";
 import { templates } from "../../packages/core";
 import { supported, Passkeys } from "./Passkeys";
@@ -145,6 +146,11 @@ export default function Dashboard({ state, load }: Props) {
                   <Activity />
                   Activity
                 </button>
+                <Ownership
+                  key={"ownership" + current.id}
+                  site={current}
+                  load={load}
+                />
                 {can(current.role, "manage") && (
                   <>
                     <Transfer

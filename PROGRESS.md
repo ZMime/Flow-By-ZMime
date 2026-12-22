@@ -1,9 +1,9 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0030 for MCP authorization, workspace site proposals and shared design libraries. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 72 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0031 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 72 MCP tools. The owner retains Cloudflare deployment and testing.
 
-[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, remote WordPress media retrieval, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
@@ -220,3 +220,9 @@ The page schema, linked styles, designer, MCP style tool, contrast audit and ren
 Migration 0030 adds immutable workspace snapshots of portable components, classes, colors and variables. Designers can bind compatible properties to named values and set optional dark colors. Shared styles respect local overrides. Workspace managers can review a revision before importing it into another site. Changes do not propagate automatically.
 
 Local formatting, type checks, 73 unit tests, four installer tests, production build, Wrangler dry run, three Chromium scenarios and the isolated installation suite passed. The new concurrency check observed one successful insert and one conflict. It also covered denied access, skipped revisions, retrieval from another site and destination isolation.
+
+## Website handoff and WordPress images
+
+Migration 0031 adds expiring offers and atomic handoff to a new workspace on the installation. Verified denial, cancellation, decline, competing offers, competing acceptances, old invitation invalidation, lost source access and preserved design and audit history. WordPress downloads require explicit confirmation per eligible image. Chromium exercised a simulated CORS host and local file fallback. Unit tests cover URL restrictions, request options, disallowed types and oversized streams.
+
+Formatting, strict checks, 76 unit tests, four installer tests, production build, dry run, three browser scenarios and the isolated setup suite passed. The migration check initially rejected delete statements in a trigger. Credential and collaborator cleanup now runs in the acceptance batch.

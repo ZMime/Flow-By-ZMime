@@ -23,6 +23,7 @@ import {
 import { Modal, api, useTask, Submit } from "./ui";
 const Designer = lazy(() => import("../designer/Designer"));
 export default function Content({ site }: { site: Site }) {
+  const [downloading, download] = useState(false);
   const [imported, source] = useState<Imported | null>();
   const [duplicate, setDuplicate] = useState<Summary>();
   const [tab, T] = useState("Pages"),
@@ -187,7 +188,13 @@ export default function Content({ site }: { site: Site }) {
                   });
                 }}
               >
-                {!duplicate && <DraftImport post={post} change={source} />}
+                {!duplicate && (
+                  <DraftImport
+                    download={download}
+                    post={post}
+                    change={source}
+                  />
+                )}
                 <div key={imported?.blocks[0]?.id}>
                   <label>
                     Title
@@ -214,7 +221,9 @@ export default function Content({ site }: { site: Site }) {
                   </label>
                 </div>
                 {error}
-                <Submit busy={busy || imported === null}>Create draft</Submit>
+                <Submit busy={busy || downloading || imported === null}>
+                  Create draft
+                </Submit>
               </form>
             </Modal>
           )}

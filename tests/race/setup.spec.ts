@@ -933,6 +933,69 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       expect(
         (await get(base + "history")).map((r: { action: string }) => r.action),
       ).toContain("invitation.accepted.viewer");
+      const endpoint = base + "ownership";
+      const propose = () => post(endpoint, { action: "offer", user: id });
+      expect(
+        (await send(endpoint, { action: "offer", user: id })).status(),
+      ).toBe(404);
+      const proposals = await Promise.all([propose(), propose()]);
+      expect(proposals.map((r) => r.status()).sort()).toEqual([201, 409]);
+      const first = (await get(endpoint)).offer.id;
+      expect(
+        (await post(endpoint, { action: "accept", id: first })).status(),
+      ).toBe(409);
+      expect(
+        (await send(endpoint, { action: "cancel", id: first })).status(),
+      ).toBe(409);
+      expect((await post(endpoint, { action: "cancel", id: first })).ok()).toBe(
+        true,
+      );
+      expect(
+        (await send(endpoint, { action: "accept", id: first })).status(),
+      ).toBe(409);
+      const second = (await (await propose()).json()).id;
+      expect(
+        (await send(endpoint, { action: "decline", id: second })).ok(),
+      ).toBe(true);
+      const pendingCode = await invite();
+      const final = (await (await propose()).json()).id;
+      expect((await (await reader.get(path + endpoint)).json()).offer.id).toBe(
+        final,
+      );
+      const take = () => send(endpoint, { action: "accept", id: final });
+      const attempts = await Promise.all([take(), take()]);
+      expect(attempts.map((r) => r.status()).sort()).toEqual([200, 409]);
+      const destination = (await attempts.find((r) => r.ok())!.json())
+        .workspace;
+      const transferred = await (await reader.get(path + "state")).json();
+      expect(
+        transferred.sites.find(
+          (site: { id: string }) => site.id === restoredSite.id,
+        ),
+      ).toMatchObject({ workspace: destination, role: "owner" });
+      expect((await p.get(path + base + "members")).status()).toBe(404);
+      expect(
+        (
+          await post("invitation", { code: pendingCode, accept: true })
+        ).status(),
+      ).toBe(409);
+      expect(await (await reader.get(path + base + "members")).json()).toEqual(
+        [],
+      );
+      expect(
+        (await (await reader.get(path + base + "history")).json()).map(
+          (row: { action: string }) => row.action,
+        ),
+      ).toEqual(
+        expect.arrayContaining([
+          "transfer.accepted." + final,
+          "invitation.accepted.viewer",
+        ]),
+      );
+      expect(
+        (await (await reader.get(path + base + "design")).json()).data
+          .variables[0].name,
+      ).toBe("Page margins");
       await ctx.close();
     });
     await test.step("Request and approve private sites only within the granting workspace", async () => {

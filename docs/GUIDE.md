@@ -164,7 +164,7 @@ Files belong to the site. A library label can change without changing the file a
 ## Move content between sites
 
 - In Pages or Blog, open New page or New post and optionally choose an HTML or WordPress XML file up to 4 MB. Select one matching WordPress entry, review text and image references, then check the title and address. Create draft opens the designer. Nothing publishes automatically.
-- Flow keeps paragraphs and basic headings, plus the author, first category and tags for WordPress posts within Flow limits. Select up to 12 local images of 10 MB each to match filenames and WordPress thumbnail references. Review the matches before creating the draft. Images are converted through Media and uploaded once per matched file. Flow skips unmatched images and never downloads the source URLs. Recreate links, styling and embeds. Password-protected, trash and automatic drafts are skipped. Use JSON beside an existing draft to download its saved document.
+- Flow keeps paragraphs and basic headings, plus the author, first category and tags for WordPress posts within Flow limits. Select up to 12 local images of 10 MB each to match filenames and WordPress thumbnail references. Review the matches before creating the draft. Images are converted through Media and uploaded once per matched file. Flow skips unmatched images unless you explicitly fetch eligible WordPress images before creating the draft. Recreate links, styling and embeds. Password-protected, trash and automatic drafts are skipped. Use JSON beside an existing draft to download its saved document.
 - In Collections, export CSV for spreadsheet use. Formula-like text is escaped. Exports support up to 5,000 rows and 4 MB of stored records. Import records accepts JSON or UTF-8 CSV in batches of 40. Use exact field labels in order, decimal numbers and true or false for switches. Review the preview before confirming.
 - In Backups, choose Media ZIP on a saved snapshot to download images, files and their index. Use the original backup JSON for site recovery.
 
@@ -209,3 +209,13 @@ Open **Design variables** and choose **New variable**. Name a value for spacing,
 Workspace owners and admins with management access can share the saved library. Under **Transfer library**, open **Workspace libraries**, load the list, enter a title and choose **Share saved library**. Review component text and links before sharing. Remove site-specific media, downloads and collection bindings. Each workspace holds up to 100 revisions in total, each up to 245 KB.
 
 In the destination site, load the list and review a revision. Choose **Add to site library** to merge it. Resolve conflicts before importing. Each revision is an independent copy. Later edits on the source site stay there until you share a new revision.
+
+## Transfer one website
+
+The workspace owner can open **Ownership** on an active website, choose an existing site collaborator and confirm an offer. Review private drafts, backups, submissions, extension settings and activity history before offering the site. Remove custom domain and form delivery mappings and cancel scheduled releases first. Save any work and ask collaborators to close active editors.
+
+The recipient opens **Ownership** on the same site within 24 hours and accepts or declines. The sender can cancel until acceptance. Removing the collaborator or archiving the site cancels the offer. Acceptance creates a new workspace named after the site on the same installation. The recipient becomes its owner. The same site ID, live release, files, history and private records remain. Existing collaborators, invitations, integration keys and MCP connections lose access. Reconnect integrations as needed. Cloudflare account ownership and workspace library snapshots stay with their existing owners.
+
+## Download images during WordPress import
+
+Choose an XML entry and expand **Fetch WordPress images**. Check each address before confirming. The source receives your browser's IP and Flow origin. Flow requests no cookies and follows no redirects. Only direct HTTPS PNG, JPEG, WebP and AVIF URLs under wp-content/uploads without query strings are eligible. The host must allow cross-origin reads. Fetch up to 12 files of 10 MB each. Downloads are matched by exact URL and uploaded through Media on draft creation. Choosing local files replaces the remote selection. Use local files for restricted hosts or nonstandard paths.

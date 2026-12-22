@@ -102,7 +102,7 @@ Never hardcode the following in deployments.
 - [x] Restore archived websites.
 - [ ] Export websites.
 - [x] Import websites.
-- [ ] Transfer website ownership.
+- [x] Transfer website ownership.
 - [x] Invite collaborators.
 - [x] Assign website-specific permissions.
 - [ ] Monitor website-specific usage.
@@ -1143,7 +1143,7 @@ Never hardcode the following in deployments.
 - [x] Shared templates.
 - [x] Shared component libraries. Versioned snapshots within one workspace.
 - [x] Shared design systems. Versioned snapshots within one workspace.
-- [ ] Website ownership transfer.
+- [x] Website ownership transfer. Recipient accepts into a new workspace on the same installation.
 - [x] Portable website exports.
 - [x] Bulk SEO audits.
 - [x] Bulk publishing.

@@ -1,3 +1,4 @@
+import { RemoteImages } from "./RemoteImages";
 import { useState } from "react";
 import { uploadImage } from "./imageTools";
 import { element, doc, type Doc } from "../../packages/engine";
@@ -15,6 +16,7 @@ export type Imported = Omit<Source, "html"> & {
   blocks: Doc["blocks"];
   images: Map<string, string>;
   files?: File[];
+  remote?: Map<string, File>;
   redirect?: boolean;
 };
 
@@ -43,7 +45,7 @@ export async function materialize(
   const blocks = [element("h1", title)];
   const files = item?.files || [];
   async function resolve(src: string) {
-    const file = match(src, files);
+    const file = item?.remote?.get(src) ?? match(src, files);
     if (!file) return;
     if (!uploaded.has(file))
       uploaded.set(file, (await uploadImage(base, file, file.name)).id);
@@ -245,9 +247,11 @@ function convert(source: Source): Imported {
 
 export function DraftImport({
   post,
+  download,
   change,
 }: {
   post: boolean;
+  download: (busy: boolean) => void;
   change: (entry?: Imported | null) => void;
 }) {
   const [entries, set] = useState<Source[]>([]);
@@ -312,6 +316,7 @@ export function DraftImport({
           WordPress entry
           <select
             required
+            disabled={busy}
             defaultValue=""
             onChange={(e) =>
               select(
@@ -331,6 +336,7 @@ export function DraftImport({
       {(error || entries.length > 0 || preview) && (
         <button
           type="button"
+          disabled={busy}
           onClick={(e) => {
             e.currentTarget.closest("fieldset")!.querySelector("input")!.value =
               "";
@@ -356,6 +362,7 @@ export function DraftImport({
             <label>
               <input
                 type="checkbox"
+                disabled={busy}
                 checked={!!preview.redirect}
                 onChange={(e) => update({ redirect: e.target.checked })}
               />
@@ -364,10 +371,24 @@ export function DraftImport({
           )}
           {sources.length > 0 && (
             <>
+              {entries.length > 0 && !preview.files?.length && (
+                <RemoteImages
+                  sources={sources}
+                  files={preview.remote ?? new Map()}
+                  lock={(value) => {
+                    loading(value);
+                    download(value);
+                  }}
+                  add={(src, file) =>
+                    update({ remote: new Map(preview.remote).set(src, file) })
+                  }
+                />
+              )}
               <label>
                 Match local images
                 <input
                   type="file"
+                  disabled={busy}
                   multiple
                   accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
                   onChange={(e) => {
@@ -376,13 +397,13 @@ export function DraftImport({
                       files.length > 12 ||
                       files.some((f) => f.size > 10000000)
                     ) {
-                      update({ files: [] });
+                      update({ files: [], remote: undefined });
                       warn("Choose up to 12 images of 10 MB each.");
                       change(null);
                       e.target.value = "";
                       return;
                     }
-                    update({ files });
+                    update({ files, remote: undefined });
                   }}
                 />
               </label>
@@ -395,7 +416,9 @@ export function DraftImport({
                 <p key={i}>
                   {i === preview.images.size ? "Featured image · " : ""}
                   {basename(src)} →{" "}
-                  {match(src, preview.files || [])?.name || "Unmatched"}
+                  {preview.remote?.get(src)?.name ||
+                    match(src, preview.files || [])?.name ||
+                    "Unmatched"}
                 </p>
               ))}
             </>

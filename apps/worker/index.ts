@@ -1,3 +1,5 @@
+import { mediaOrigin } from "../../packages/core/importMedia";
+import { ownership } from "./ownership";
 export { SiteInsights } from "./insights";
 import { version } from "../../package.json";
 import { budget } from "./usage";
@@ -152,6 +154,14 @@ app.use("*", async (c, next) => {
       turnstile +
       ";object-src 'none';base-uri 'none';form-action 'self';frame-ancestors 'none'",
   );
+  if (/^\/assets\/mediaDownload-[a-zA-Z0-9_-]+\.js$/.test(url.pathname)) {
+    const origin = mediaOrigin(url.searchParams.get("source") || "");
+    if (!origin) return c.notFound();
+    c.header(
+      "Content-Security-Policy",
+      "default-src 'none';connect-src " + origin + ";frame-ancestors 'none'",
+    );
+  }
   if (!local(url) && url.protocol !== "https:") return c.notFound();
   const published = await publicRoute(c);
   if (published) return published;
@@ -640,6 +650,7 @@ api.get("/sites/:id/history", async (c) => {
 app.route("/", oauth);
 api.route("/", consent);
 api.route("/", team);
+api.route("/sites/:id", ownership);
 app.get("/.well-known/oauth-protected-resource/mcp", discovery);
 app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   await throttle(c, "mcp", 120);

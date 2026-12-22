@@ -231,11 +231,39 @@ test("installation, recovery and tenant boundaries", async ({
     name: "blog.xml",
     mimeType: "application/xml",
     buffer: Buffer.from(
-      `<rss xmlns:wp="urn:wp" xmlns:dc="urn:dc" xmlns:content="urn:content"><channel><item><wp:post_type>attachment</wp:post_type><wp:post_id>55</wp:post_id><wp:attachment_url>https://example.org/iris.png</wp:attachment_url></item><item><title>News</title><link>https://example.org/old-news/</link><wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value>55</wp:meta_value></wp:postmeta><wp:postmeta><wp:meta_key>_yoast_wpseo_metadesc</wp:meta_key><wp:meta_value>Garden preview</wp:meta_value></wp:postmeta><wp:post_type>post</wp:post_type><dc:creator>Writer</dc:creator><category domain="category">Nature</category><category domain="post_tag">Plant</category><content:encoded><![CDATA[<p>Imported story</p><img src='/iris-320x200.png' alt='Purple iris'>]]></content:encoded></item></channel></rss>`,
+      `<rss xmlns:wp="urn:wp" xmlns:dc="urn:dc" xmlns:content="urn:content"><channel><item><wp:post_type>attachment</wp:post_type><wp:post_id>55</wp:post_id><wp:attachment_url>https://example.org/wp-content/uploads/iris.png</wp:attachment_url></item><item><title>News</title><link>https://example.org/old-news/</link><wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value>55</wp:meta_value></wp:postmeta><wp:postmeta><wp:meta_key>_yoast_wpseo_metadesc</wp:meta_key><wp:meta_value>Garden preview</wp:meta_value></wp:postmeta><wp:post_type>post</wp:post_type><dc:creator>Writer</dc:creator><category domain="category">Nature</category><category domain="post_tag">Plant</category><content:encoded><![CDATA[<p>Imported story</p><img src='/iris-320x200.png' alt='Purple iris'>]]></content:encoded></item></channel></rss>`,
     ),
   });
+  let requested = 0;
+  await page
+    .context()
+    .route("https://example.org/wp-content/uploads/iris.png", async (route) => {
+      requested++;
+      await route.fulfill({
+        status: 200,
+        headers: {
+          "access-control-allow-origin": "*",
+          "content-type": "image/png",
+        },
+        body: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      });
+    });
   await page.getByLabel("WordPress entry").selectOption("0");
   await expect(page.locator("input[name=title]")).toHaveValue("News");
+  await page.getByText(/Fetch WordPress images/).click();
+  expect(requested).toBe(0);
+  page.once("dialog", (d) => d.accept());
+  await button("Fetch image");
+  await expect(
+    page.getByRole("button", { name: "Downloaded", exact: true }),
+  ).toBeVisible();
+  expect(requested).toBe(1);
+  await expect(
+    page.getByText("Featured image · iris.png → iris.png"),
+  ).toBeVisible();
   await page.getByLabel("Match local images").setInputFiles({
     name: "iris.png",
     mimeType: "image/png",
