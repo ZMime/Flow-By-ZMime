@@ -1,5 +1,7 @@
+import { DraftImport, type Imported } from "./DraftImport";
 import { translationStatus } from "../../packages/engine/coverage";
 import { rasterSource, convertImage } from "./imageTools";
+import { readRecords } from "../../packages/core/records";
 import { Files } from "./Files";
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
@@ -21,6 +23,7 @@ import {
 import { Modal, api, useTask, Submit } from "./ui";
 const Designer = lazy(() => import("../designer/Designer"));
 export default function Content({ site }: { site: Site }) {
+  const [imported, source] = useState<Imported | null>();
   const [duplicate, setDuplicate] = useState<Summary>();
   const [tab, T] = useState("Pages"),
     [pages, P] = useState<
@@ -86,6 +89,7 @@ export default function Content({ site }: { site: Site }) {
               <button
                 className="primary"
                 onClick={() => {
+                  source(undefined);
                   setDuplicate(undefined);
                   M(true);
                 }}
@@ -112,9 +116,19 @@ export default function Content({ site }: { site: Site }) {
                   <ChevronRight />
                 </button>
                 {edit && (
+                  <a
+                    aria-label={"Export JSON " + p.title}
+                    href={"/api/v1/" + base + "pages/" + p.id + "?format=json"}
+                    download
+                  >
+                    JSON
+                  </a>
+                )}
+                {edit && (
                   <button
                     aria-label={"Duplicate " + p.title}
                     onClick={() => {
+                      source(undefined);
                       setDuplicate(p);
                       M(true);
                     }}
@@ -161,7 +175,12 @@ export default function Content({ site }: { site: Site }) {
                             schema: 1,
                             description: "",
                             noindex: false,
-                            blocks: [element("h1", title), element("rich")],
+                            article: imported?.article,
+                            blocks: [
+                              element("h1", title),
+                              ...(imported?.blocks || []),
+                              element("rich"),
+                            ],
                           },
                         });
                     await open(result.id);
@@ -169,28 +188,34 @@ export default function Content({ site }: { site: Site }) {
                   });
                 }}
               >
-                <label>
-                  Title
-                  <input
-                    name="title"
-                    required
-                    maxLength={80}
-                    defaultValue={
-                      duplicate ? duplicate.title.slice(0, 73) + " (copy)" : ""
-                    }
-                  />
-                </label>
-                <label>
-                  Address after {post ? "/blog/" : "/"}
-                  <input
-                    name="slug"
-                    required
-                    placeholder="my-story"
-                    pattern="[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*"
-                  />
-                </label>
+                {!duplicate && <DraftImport post={post} change={source} />}
+                <div key={imported?.blocks[0]?.id}>
+                  <label>
+                    Title
+                    <input
+                      name="title"
+                      required
+                      maxLength={80}
+                      defaultValue={
+                        duplicate
+                          ? duplicate.title.slice(0, 73) + " (copy)"
+                          : imported?.title || ""
+                      }
+                    />
+                  </label>
+                  <label>
+                    Address after {post ? "/blog/" : "/"}
+                    <input
+                      name="slug"
+                      required
+                      defaultValue={imported?.slug}
+                      placeholder="my-story"
+                      pattern="[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*"
+                    />
+                  </label>
+                </div>
                 {error}
-                <Submit busy={busy}>Create draft</Submit>
+                <Submit busy={busy || imported === null}>Create draft</Submit>
               </form>
             </Modal>
           )}
@@ -733,11 +758,20 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
             All collections
           </button>
           {edit && (
+            <a
+              href={"/api/v1/" + url + "/" + current.id + "?format=csv"}
+              download
+            >
+              Export collection CSV
+            </a>
+          )}
+          {edit && (
             <details className="listing">
               <summary>Import records</summary>
               <p>
-                Choose JSON containing up to 40 rows. Use an array per row with
-                values in this order.
+                Choose JSON arrays or CSV with matching column headers, up to 40
+                records. Use true or false for checkboxes. Keep fields in this
+                order.
               </p>
               <p>
                 {current.fields
@@ -748,7 +782,7 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
                 Records file
                 <input
                   type="file"
-                  accept=".json"
+                  accept=".json,.csv"
                   disabled={busy}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -758,13 +792,15 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
                     if (file)
                       void run(async () => {
                         if (file.size > 240000)
-                          throw Error("Choose JSON under 240 KB.");
+                          throw Error("Choose a file under 240 KB.");
                         const request = crypto.randomUUID();
                         const result = await api<{ rows: Item["data"][] }>(
                           url + "/" + current.id + "/import",
                           {
                             request,
-                            rows: JSON.parse(await file.text()),
+                            rows: /\.csv$/i.test(file.name)
+                              ? readRecords(await file.text(), current.fields)
+                              : JSON.parse(await file.text()),
                             dryRun: true,
                           },
                         );

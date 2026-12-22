@@ -1,3 +1,4 @@
+import { csvCell } from "./csv";
 import { resolveDocument } from "../../packages/engine/design";
 import { checkLinks, designFor } from "./design";
 import { Hono } from "hono";
@@ -87,6 +88,11 @@ content.get("/pages", async (c) => {
 });
 content.get("/pages/:page", async (c) => {
   const s = await access(c);
+  if (c.req.query("format") === "json") {
+    await access(c, "edit");
+    c.header("Content-Disposition", 'attachment; filename="flow-draft.json"');
+    c.header("Cache-Control", "private, no-store");
+  }
   return c.json(await readPage(c, s.id, c.req.param("page")));
 });
 export async function readPage(c: C, site: string, id: string) {
@@ -355,6 +361,50 @@ content.post("/collections", async (c) => {
 });
 content.get("/collections/:collection", async (c) => {
   const s = await access(c);
+  if (c.req.query("format") === "csv") {
+    await access(c, "edit");
+    const id = z.uuid().parse(c.req.param("collection"));
+    const fieldRow = await query(
+      c,
+      "SELECT fields FROM collections WHERE site=? AND id=?",
+      s.id,
+      id,
+    ).first<string>("fields");
+    if (!fieldRow) fail(404, "Collection unavailable.");
+    const columns = fields.parse(JSON.parse(fieldRow));
+    const totals = await query(
+      c,
+      "SELECT count(*) n,coalesce(sum(length(cast(data as blob))),0) bytes FROM collection_items WHERE site=? AND collection=?",
+      s.id,
+      id,
+    ).first<{ n: number; bytes: number }>();
+    if (!totals || totals.n > 5000 || totals.bytes > 4000000)
+      fail(400, "CSV export supports up to 5,000 records and 4 MB.");
+    const rows = await query(
+      c,
+      "SELECT data FROM collection_items WHERE site=? AND collection=? ORDER BY rowid LIMIT 5001",
+      s.id,
+      id,
+    ).all<{ data: string }>();
+    if (rows.results.length !== totals.n)
+      fail(409, "Collection changed. Retry the export.");
+    const csv = [
+      columns.map((f) => csvCell(f.label)).join(","),
+      ...rows.results.map((row) =>
+        parseItem(columns, JSON.parse(row.data))
+          .map((v) =>
+            typeof v === "number" ? String(v) : csvCell(String(v ?? "")),
+          )
+          .join(","),
+      ),
+    ].join("\r\n");
+    await audit(c, "collection.export." + id, s.workspace, s.id).run();
+    return c.body("\uFEFF" + csv, 200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="flow-records.csv"',
+      "Cache-Control": "private, no-store",
+    });
+  }
   const offset = z.coerce
     .number()
     .int()

@@ -95,6 +95,21 @@ test("installation, recovery and tenant boundaries", async ({
   const join = { code, name: "Guest", email: "guest@example.org", password };
   expect((await g("join", join)).ok()).toBeTruthy();
   expect((await g("join", join)).status()).toBe(403);
+  const workspaceURL = path + "workspaces/" + workspace + "/export";
+  expect((await guest.request.get(workspaceURL)).status()).toBe(404);
+  const downloads = await Promise.all([
+    p.get(workspaceURL),
+    p.get(workspaceURL),
+  ]);
+  for (const response of downloads) {
+    expect(response.status()).toBe(200);
+    const archive = unzipSync(await response.body());
+    expect(Object.keys(archive).sort()).toEqual(
+      [b + ".json", "index.json"].sort(),
+    );
+    expect(JSON.parse(strFromU8(archive[b + ".json"])).source).toBe(b);
+    expect(JSON.parse(strFromU8(archive["index.json"])).name).toBe("Other");
+  }
   expect(
     (await (await guest.request.get(path + "state")).json()).sites.map(
       (s: { id: string }) => s.id,
@@ -176,11 +191,41 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Close designer");
   await button("Blog");
   await button("New post");
-  await fill("Title", "News");
+  const upload = page.getByLabel("HTML or WordPress XML");
+  await upload.setInputFiles({
+    name: "test.html",
+    mimeType: "text/html",
+    buffer: Buffer.from(
+      '<title>Travel</title><p>Safe content</p><script>bad()</script><img src="/untrusted.png">',
+    ),
+  });
+  await expect(page.locator("input[name=title]")).toHaveValue("Travel");
+  await expect(page.locator("fieldset")).not.toContainText("bad()");
+  await upload.setInputFiles({
+    name: "bad.xml",
+    mimeType: "application/xml",
+    buffer: Buffer.from("<!DOCTYPE rss><rss/>"),
+  });
+  await expect(page.getByText(/Remove XML document types/)).toBeVisible();
+  await upload.setInputFiles({
+    name: "blog.xml",
+    mimeType: "application/xml",
+    buffer: Buffer.from(
+      `<rss xmlns:wp="urn:wp" xmlns:dc="urn:dc" xmlns:content="urn:content"><channel><item><title>News</title><wp:post_type>post</wp:post_type><dc:creator>Writer</dc:creator><category domain="category">Nature</category><category domain="post_tag">Plant</category><content:encoded><![CDATA[<p>Imported story</p>]]></content:encoded></item></channel></rss>`,
+    ),
+  });
+  await page.getByLabel("WordPress entry").selectOption("0");
+  await expect(page.locator("input[name=title]")).toHaveValue("News");
   await page.locator("input[name=slug]").fill("news");
   await button("Create draft");
   await page.getByRole("button", { name: "rich", exact: true }).click();
   await page.locator(".tiptap").fill("New article");
+  await expect(page.getByLabel("author", { exact: true })).toHaveValue(
+    "Writer",
+  );
+  await expect(page.getByLabel("category", { exact: true })).toHaveValue(
+    "Nature",
+  );
   await page.getByLabel("author", { exact: true }).fill("Robin");
   await page.getByLabel("category", { exact: true }).fill("Field & garden");
   await page.getByLabel("Old path").fill("newsroom");
@@ -671,6 +716,12 @@ test("installation, recovery and tenant boundaries", async ({
   const backup = await (await post(pub + "backups", {})).json();
   const saved = await get(pub + "backups/" + backup.id);
   expect(saved.images[0].data).toBe(png);
+  const mediaExport = path + pub + "backups/" + backup.id + "?format=media";
+  expect((await guest.request.get(mediaExport)).status()).toBe(404);
+  const mediaZip = unzipSync(await (await p.get(mediaExport)).body());
+  expect(
+    Buffer.from(mediaZip["images/" + image.id + ".png"]).toString("base64"),
+  ).toBe(png);
   expect(saved.items).toHaveLength(1);
   expect(
     (
@@ -837,15 +888,30 @@ test("installation, recovery and tenant boundaries", async ({
   await page.getByRole("button", { name: /Inventory/ }).click();
   await page.getByText("Import records").click();
   await page.getByLabel("Records file").setInputFiles({
-    name: "items.json",
-    mimeType: "application/json",
-    buffer: Buffer.from("[[25],[30]]"),
+    name: "items.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Quantity\n25\n30"),
   });
   await expect(page.getByText("Review 2 records")).toBeVisible();
   expect(await get(importPath)).toHaveLength(0);
   await button("Append records");
   await expect(page.getByText("Imported 2 records")).toBeVisible();
   expect(await get(importPath)).toHaveLength(2);
+  expect(
+    await (await p.get(path + importPath + "?format=csv")).text(),
+  ).toContain('"Quantity"\r\n25\r\n30');
+  expect(
+    (
+      await guest.request.get(
+        path + collections + "/" + collection + "?format=csv",
+      )
+    ).status(),
+  ).toBe(404);
+  expect(
+    (await p.get(path + pages + "/" + home.id + "?format=json")).headers()[
+      "content-disposition"
+    ],
+  ).toContain("attachment");
   await button("Media");
   await page.getByLabel("Image shape").selectOption("Square");
   await fill("Filter images", "Seedling");
@@ -1332,6 +1398,16 @@ test("installation, recovery and tenant boundaries", async ({
   const liveForm = await post(formSite + "publish", { versions, etag: null });
   expect(liveForm.status()).toBe(201);
   const releaseID = (await liveForm.json()).id;
+  expect((await guest.request.get(path + pub + "providers")).status()).toBe(
+    404,
+  );
+  expect(await get(formSite + "providers")).toEqual({
+    providers: [],
+    verification: false,
+  });
+  expect(
+    (await p.get(path + formSite + "providers?provider=ga4")).status(),
+  ).toBe(404);
   const stats = formSite + "analytics";
   expect((await get(stats)).enabled).toBe(false);
   expect((await guest.request.get(path + pub + "analytics")).status()).toBe(

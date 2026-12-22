@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 57 unit tests and three update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 63 unit tests and three update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -20,3 +20,5 @@ Run `pnpm verify:upgrade` from a Git clone after staging or committing all sourc
 The local integration suite publishes an English and Arabic pair and checks RTL markup, fallback links, localized sitemaps, ZIP navigation, stale edits and duplicate language rejection. The infrastructure checks exercise simultaneous owner requests, guest denial, R2 metadata reads, backup totals and a scheduled publication conflict.
 
 The local integration suite uses disposable sites for concurrent media updates, restore and crop tests, form presets, retention, cross-site denials, bulk staging and publication, MCP size reports, scoped REST keys, browser session management and password changes. SDK tests run against the local admin origin. Retention unit tests exercise a bounded expiry query against in-memory SQLite.
+
+Report fixtures exercise OAuth refresh, site isolation, missing data, GraphQL failure and tag validation without external accounts. The browser suite covers disabled providers, viewer denials, collection transfer, media and workspace ZIP contents, concurrent workspace downloads, draft attachments, inert HTML, rejected XML and WordPress post metadata. Verify real provider responses and public verification tags separately on a configured deployment.

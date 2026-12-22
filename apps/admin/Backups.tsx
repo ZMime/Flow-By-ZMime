@@ -85,6 +85,12 @@ export function Backups({
                   <a href={"/api/v1/" + path + "/" + row.id} download>
                     Download
                   </a>
+                  <a
+                    href={"/api/v1/" + path + "/" + row.id + "?format=media"}
+                    download
+                  >
+                    Media ZIP
+                  </a>
                   <button onClick={() => S(row)}>Restore copy</button>
                 </div>
               ))}

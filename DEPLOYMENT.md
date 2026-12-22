@@ -46,3 +46,35 @@ FLOW_FORM_DELIVERY is a Worker secret containing one JSON object keyed by exact 
 - email requires url, token, from and to. Use a provider or relay accepting bearer authorization and JSON with from, to as a one-element array, subject and text. The token must be 16–1024 printable non-space ASCII characters. Email contains site and submission identifiers. No submission answers are forwarded.
 
 The existing scheduled handler processes up to eight jobs per tick. HTTP 2xx means accepted. Redirects are blocked. Retries follow failures after 5, 10, 20 and 40 minutes with five attempts total under normal execution. A crash can cause redelivery. Changing destinations cancels old jobs on the next attempt. Secret rotation at the same endpoint keeps them eligible. Invalid configuration disables alerts for that site. Check the Submissions panel after setup. Inbox retention also governs delivery history. Provider billing and live delivery are operator responsibilities.
+
+## Optional external reporting
+
+Set the Worker secret `FLOW_REPORT_PROVIDERS` to one JSON object keyed by exact Flow site UUID. Omit unused providers. Keep real values out of Git, browser settings, logs and build variables. For example, the following shape uses placeholders.
+
+```json
+{
+  "<site UUID>": {
+    "google": {
+      "clientId": "<client ID>",
+      "clientSecret": "<secret>",
+      "refreshToken": "<offline refresh token>",
+      "property": "123456789",
+      "searchSite": "https://example.org/"
+    },
+    "verification": "<public Google verification token>",
+    "cloudflare": {
+      "account": "<32 lowercase hex digits>",
+      "siteTag": "<32 lowercase hex digits>",
+      "token": "<read-only API token>"
+    },
+    "crux": {"key": "<API key>", "origin": "https://example.org"}
+  }
+}
+```
+
+- Obtain [Google offline authorization](https://developers.google.com/identity/protocols/oauth2/web-server#offline) for the connected properties. Use the analytics.readonly scope for the numeric [Google Analytics Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) property. Use webmasters.readonly for the [Search Console API](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) URL prefix ending in a slash or domain property such as `sc-domain:example.org`. Either field may be omitted.
+- For HTML tag verification, enter only the public token in `verification`. Publish the whole site, check the homepage source and finish verification in Search Console. Remove the token and republish to remove the tag. Invalid JSON or invalid site settings can block publishing until corrected.
+- Match the account and site tag to an existing [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/about/) site. Restrict the [GraphQL](https://developers.cloudflare.com/analytics/graphql-api/getting-started/querying-basics/) token to reading analytics for that account.
+- Restrict the key to the [Chrome UX Report API](https://developer.chrome.com/docs/crux/api) and set an HTTPS origin without a path. Field data may be unavailable.
+
+These integrations read existing reports on demand. They add no tracking scripts and do not authorize new data collection. Check the site mapping carefully because its managers will be able to read the configured totals. Test each provider with your own account before relying on its reports.

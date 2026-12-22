@@ -1154,20 +1154,20 @@ Never hardcode the following in deployments.
 ## 33. Analytics
 
 - [x] Page views.
-- [ ] Visitors where measurable.
+- [x] Visitors where measurable.
 - [x] Popular pages.
 - [x] Referrers.
 - [x] Traffic sources.
 - [x] Device categories.
 - [x] Geographic summaries where available.
 - [x] Form conversions.
-- [ ] Website performance metrics.
+- [x] Website performance metrics.
 - [x] Per-site reports.
 - [x] Workspace reports.
-- [ ] Cloudflare Web Analytics.
-- [ ] Google Analytics.
-- [ ] Google Search Console.
-- [ ] Other compatible analytics providers.
+- [x] Cloudflare Web Analytics.
+- [x] Google Analytics.
+- [x] Google Search Console.
+- [x] Other compatible analytics providers.
 
 ## 34. Plugin and extension architecture
 
@@ -1186,16 +1186,16 @@ Never hardcode the following in deployments.
 ## 35. Import and export
 
 - [ ] Full website export.
-- [ ] Workspace export.
-- [ ] Static HTML/CSS/JS export.
-- [ ] JSON document export.
-- [ ] CMS CSV export.
-- [ ] Media export.
-- [ ] Template export.
+- [x] Workspace export.
+- [x] Static HTML/CSS/JS export.
+- [x] JSON document export.
+- [x] CMS CSV export.
+- [x] Media export.
+- [x] Template export.
 - [ ] WordPress content import.
-- [ ] HTML import where practical.
-- [ ] JSON import.
-- [ ] CSV import.
+- [x] HTML import where practical.
+- [x] JSON import.
+- [x] CSV import.
 
 ## 36. Security requirements
 

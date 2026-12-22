@@ -1,3 +1,4 @@
+import { Providers } from "./Providers";
 import { ChartNoAxesCombined } from "lucide-react";
 import { useState } from "react";
 import { api, Modal, useTask } from "./ui";
@@ -179,6 +180,7 @@ export function Analytics({
           close={() => set(undefined)}
         >
           {error}
+          {site && <Providers key={site} site={site} />}
           {!data.available ? (
             <p>
               Analytics storage is off. See the optional analytics section in

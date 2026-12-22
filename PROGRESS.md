@@ -3,7 +3,7 @@
 ## Current preview
 Apply migrations through 0024 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
 
-[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, WordPress media migration, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
@@ -178,3 +178,12 @@ Migration 0023 adds immutable file bytes and versioned library labels. Editors c
 ## Analytics connector
 Migration 0024 adds a dedicated read-only scope and distinct credential prefix to isolate reporting keys from usage and draft access, including when an older Worker is restored. The OpenAPI description and server SDK now expose aggregate reports for the previous 1–30 days including today. Specific vendor integrations remain pending.
 Full local verification passed for both migrations. Tested analytics scope and tenant denial, zero-filled reports, disabled reporting, manager-only key creation, and restored file bytes in a separate installation fixture. The suite preserves production throttling.
+
+## External reports and search verification
+Added manager-only, on-demand Google Analytics 4, Search Console, Cloudflare Web Analytics and Chrome UX Report totals. A site-specific public verification token can be included on the homepage during publication. Four simulated provider tests and local permission checks passed. Live provider credentials, data and ownership verification remain untested.
+
+## Portable content
+Added typed CSV import and spreadsheet-safe export, editor JSON attachments and media ZIP downloads from verified backups. Two CSV unit tests and local browser checks passed. HTML and WordPress XML imports create editable text drafts through the existing page API. Browser checks cover malformed XML, script omission and post metadata. WordPress media still requires manual upload. Complex themes, arbitrary redirects and SEO plugins are outside this converter.
+
+## Workspace content export
+Added bounded workspace ZIP downloads for workspace owners and administrators with independent site backups, archive flags and per-file checksums. Two concurrent downloads returned only the expected site and a guest was denied. The complete local pass covered strict checks, 63 unit tests, three update-manager tests, the production build, Worker dry run, three browser cases and the separate installation race. No migrations or required bindings changed.

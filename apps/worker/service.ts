@@ -11,6 +11,7 @@ export type Bindings = {
   ASSETS: Fetcher;
   FLOW_MCP_ISSUER?: string;
   FLOW_MCP_JWKS?: string;
+  FLOW_REPORT_PROVIDERS?: string;
   FLOW_FORM_DELIVERY?: string;
   FLOW_MFA_KEY?: string;
   FLOW_SETUP_KEY?: string;

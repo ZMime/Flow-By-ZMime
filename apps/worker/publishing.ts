@@ -1,3 +1,4 @@
+import { settings } from "./providers";
 import { checkResources, resourceHeaders } from "./resources";
 import { domainMap, siteURL, aliasTarget, domainStatus } from "./domains";
 import {
@@ -281,6 +282,12 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     overBudget: boolean;
     recommendation: string;
   }[] = [];
+  let verification: string | undefined;
+  try {
+    verification = settings(c.env.FLOW_REPORT_PROVIDERS, s.id).verification;
+  } catch {
+    fail(409, "Check site reporting settings before publishing.");
+  }
   const blog = blogIndex(pages);
   const media = new Set<string>();
   const base = siteURL(c, s.id),
@@ -352,7 +359,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
         fail(400, "Choose a valid featured image.");
       media.add(cover);
     }
-    const html = render(
+    let html = render(
       { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
       s.locale,
       base,
@@ -364,6 +371,13 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       variants,
       blog,
     );
+    if (!p.slug && verification)
+      html = html.replace(
+        "</head>",
+        '<meta name="google-site-verification" content="' +
+          verification +
+          '"></head>',
+      );
     const htmlBytes = new TextEncoder().encode(html).length;
     const fonts = resources
       .filter((x) => p.document.blocks.some((b) => b.fontFile === x.id))
@@ -437,6 +451,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       base,
       s.name,
       s.locale,
+      ...(verification ? [verification] : []),
       design.version,
       Object.entries(records).sort(([a], [b]) => a.localeCompare(b)),
       plugins.version,

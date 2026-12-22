@@ -197,6 +197,14 @@ export default function Dashboard({ state, load }: Props) {
                     <Portfolio sites={list} key={"bulk" + w} />
                   )}
                   {w && <Analytics workspace={w} key={w} />}
+                  {state.workspaces.some(
+                    (space) =>
+                      space.id === w && space.role && can(space.role, "manage"),
+                  ) && (
+                    <a download href={"/api/v1/workspaces/" + w + "/export"}>
+                      Export workspace ZIP
+                    </a>
+                  )}
                   {!!state.workspaces.length && (
                     <Transfer
                       workspace={w}

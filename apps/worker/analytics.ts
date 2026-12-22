@@ -1,3 +1,5 @@
+import { available, settings, reportFor, provider } from "./providers";
+import { throttle } from "./service";
 import { Hono } from "hono";
 import { z } from "zod";
 import { csvCell } from "./csv";
@@ -168,4 +170,42 @@ analytics.get("/workspaces/:workspace/analytics", async (c) => {
     }),
   );
   return c.json({ available: true, days, sites, more: list.length > 10 });
+});
+analytics.get("/sites/:id/providers", async (c) => {
+  const site = await access(c, "manage");
+  c.header("Cache-Control", "private, no-store");
+  let options;
+  try {
+    options = settings(c.env.FLOW_REPORT_PROVIDERS, site.id);
+  } catch {
+    fail(503, "Check provider settings for this site.");
+  }
+  const input = z
+    .strictObject({
+      provider: provider.optional(),
+      days: z.coerce.number().int().min(1).max(30).default(7),
+    })
+    .parse(c.req.query());
+  if (!input.provider)
+    return c.json({
+      providers: available(options),
+      verification: !!options.verification,
+    });
+  if (!available(options).includes(input.provider))
+    fail(404, "Provider not configured.");
+  await throttle(c, "reports:" + site.id, 30);
+  await audit(
+    c,
+    "analytics.read." + input.provider,
+    site.workspace,
+    site.id,
+  ).run();
+  try {
+    return c.json(await reportFor(options, input.provider, input.days));
+  } catch {
+    fail(
+      503,
+      "Report unavailable. Check access, date range and provider quotas.",
+    );
+  }
 });

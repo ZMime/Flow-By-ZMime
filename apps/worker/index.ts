@@ -12,7 +12,7 @@ import { notices, dailyCheck } from "./notices";
 import { expireSubmissions } from "./retention";
 import { submissions } from "./forms";
 import { designs } from "./design";
-import { backups, importSite } from "./backups";
+import { backups, importSite, exportWorkspace } from "./backups";
 import { connections, mcp, discovery } from "./mcp";
 import { publishing, publicRoute } from "./publishing";
 import { content, insertPage } from "./content";
@@ -228,7 +228,7 @@ api.get("/state", async (c) => {
       ? (
           await query(
             c,
-            "SELECT w.* FROM workspaces w JOIN workspace_members m ON w.id=m.workspace WHERE m.user=? ORDER BY w.rowid",
+            "SELECT w.*,m.role FROM workspaces w JOIN workspace_members m ON w.id=m.workspace WHERE m.user=? ORDER BY w.rowid",
             user.id,
           ).all()
         ).results
@@ -483,6 +483,7 @@ api.post("/recover", async (c) => {
   cookie(c, "");
   return c.json({ ok: true });
 });
+api.get("/workspaces/:workspace/export", exportWorkspace);
 api.post("/imports", importSite);
 api.post("/workspaces", async (c) => {
   const user = login(c),

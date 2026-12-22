@@ -3,11 +3,21 @@ import {
   library,
   resolveDocument,
 } from "../../packages/engine/design";
+import { zipSync, strToU8 } from "fflate";
 import { validateLinks } from "./design";
 import { Hono } from "hono";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { access, audit, fail, login, query, type App, type C } from "./service";
+import {
+  access,
+  audit,
+  fail,
+  login,
+  query,
+  throttle,
+  type App,
+  type C,
+} from "./service";
 import { decode, insertPage, inspectPNG, fields, parseItem } from "./content";
 import { name, siteInput, type Site } from "../../packages/core";
 import { draft } from "../../packages/engine";
@@ -131,6 +141,65 @@ function validate(json: string, site?: string) {
   if (Buffer.byteLength(JSON.stringify(design)) > 255000)
     fail(400, "Design library too large.");
   return data;
+}
+export async function exportWorkspace(c: C) {
+  const workspace = z.uuid().parse(c.req.param("workspace"));
+  async function inventory() {
+    const name = await query(
+      c,
+      "SELECT w.name FROM workspaces w JOIN workspace_members m ON m.workspace=w.id WHERE w.id=? AND m.user=? AND m.role IN ('admin','owner')",
+      workspace,
+      login(c).id,
+    ).first<string>("name");
+    if (!name) fail(404, "Workspace unavailable.");
+    const sites = (
+      await query(
+        c,
+        "SELECT id,name,archived,kind,template,locale,timezone FROM sites WHERE workspace=? ORDER BY id LIMIT 11",
+        workspace,
+      ).all<Site>()
+    ).results;
+    if (sites.length > 10)
+      fail(
+        400,
+        "Export sites individually for workspaces with more than ten sites.",
+      );
+    return { name, sites };
+  }
+  const before = await inventory();
+  await throttle(c, "workspace-export:" + workspace, 10);
+  const files: Record<string, Uint8Array> = {};
+  const index = [];
+  let size = 0;
+  for (const site of before.sites) {
+    const file = z.uuid().parse(site.id) + ".json";
+    const json = await capture(c, site);
+    size += Buffer.byteLength(json);
+    if (size > 12000000)
+      fail(400, "Export sites individually for workspaces over 12 MB.");
+    files[file] = strToU8(json);
+    index.push({
+      file,
+      name: site.name,
+      archived: !!site.archived,
+      sha256: checksum(json),
+    });
+  }
+  if (JSON.stringify(await inventory()) !== JSON.stringify(before))
+    fail(409, "Workspace changed. Retry the export.");
+  files["index.json"] = strToU8(
+    JSON.stringify(
+      { format: 1, workspace, name: before.name, sites: index },
+      null,
+      2,
+    ),
+  );
+  await audit(c, "workspace.export", workspace).run();
+  return c.body(zipSync(files, { level: 0 }), 200, {
+    "Content-Type": "application/zip",
+    "Cache-Control": "private, no-store",
+    "Content-Disposition": 'attachment; filename="flow-workspace.zip"',
+  });
 }
 async function capture(c: C, s: Site) {
   // A D1 batch reads one consistent snapshot. Media keys are content-addressed.
@@ -279,6 +348,24 @@ backups.post("/backups", async (c) => {
 backups.get("/backups/:backup", async (c) => {
   const s = await access(c, "manage");
   const data = await lookup(c, s.id);
+  if (c.req.query("format") === "media") {
+    const archive: Record<string, Uint8Array> = Object.create(null);
+    const index = [];
+    for (const item of [...data.images, ...data.resources]) {
+      const { data: encoded, ...metadata } = item;
+      const file =
+        "format" in item ? "files/" + item.id : "images/" + item.id + ".png";
+      archive[file] = new Uint8Array(Buffer.from(encoded, "base64"));
+      index.push({ ...metadata, file });
+    }
+    archive["index.json"] = strToU8(JSON.stringify(index, null, 2));
+    await audit(c, "backup.media.export", s.workspace, s.id).run();
+    return c.body(zipSync(archive, { level: 0 }), 200, {
+      "Content-Type": "application/zip",
+      "Content-Disposition": 'attachment; filename="flow-media.zip"',
+      "Cache-Control": "private, no-store",
+    });
+  }
   c.header(
     "Content-Disposition",
     'attachment; filename="flow-' + s.id + '.json"',

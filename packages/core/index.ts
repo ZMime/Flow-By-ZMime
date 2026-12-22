@@ -65,7 +65,7 @@ export type State = {
   ready: boolean;
   storage: boolean;
   user: User | null;
-  workspaces: { id: string; name: string }[];
+  workspaces: { id: string; name: string; role?: Role }[];
   sites: Site[];
 };
 export function can(role: Role, op: "manage" | "edit" | "publish" | "read") {

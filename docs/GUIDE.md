@@ -160,3 +160,20 @@ Open Media → Fonts and documents. Add up to 12 WOFF2, PDF or UTF-8 text files 
 Choose Hosted font on an element to override its family. The browser displays fallback text while the font loads. To attach a document, select a link and choose Download document. Use descriptive link text that identifies the type and purpose of the file. Select Internal page to return to page navigation.
 
 Files belong to the site. A library label can change without changing the file address. Upload a new file and update its references to replace content. Earlier files remain available for revision history. Publishing includes only referenced files. Content backups include the full file library. Template and design library transfers require removing these site-specific references first.
+
+## Move content between sites
+
+- In Pages or Blog, open New page or New post and optionally choose an HTML or WordPress XML file up to 4 MB. Select one matching WordPress entry, review text and image references, then check the title and address. Create draft opens the designer. Nothing publishes automatically.
+- This is a text migration. It keeps paragraphs and basic headings, plus the author, first category and tags for WordPress posts within Flow limits. Upload referenced images separately and recreate links, styling and embeds. Password-protected, trash and automatic drafts are skipped. Use JSON beside an existing draft to download its saved document.
+- In Collections, export CSV for spreadsheet use. Formula-like text is escaped. Exports support up to 5,000 rows and 4 MB of stored records. Import records accepts JSON or UTF-8 CSV in batches of 40. Use exact field labels in order, decimal numbers and true or false for switches. Review the preview before confirming.
+- In Backups, choose Media ZIP on a saved snapshot to download images, files and their index. Use the original backup JSON for site recovery.
+
+## Read connected reports
+
+Open Analytics and expand External reports as a site manager. Choose a configured service. Date ranges use completed days and provider reporting delays may affect totals. Chrome UX Report uses its own collection period. Missing values indicate unavailable data. Ask the deployment operator to configure connections using the [deployment guide](../DEPLOYMENT.md).
+
+## Export a workspace
+
+Select a workspace and choose Export workspace ZIP as an owner or administrator. The ZIP includes archived and active sites regardless of search filters. Each site has its own backup JSON for Import website. The index lists the site names, archive status and SHA-256 checksums. Treat the download as private because it contains drafts.
+
+This export supports ten sites and 12 MB of combined backup JSON, subject to the individual backup limits. Larger workspaces require individual backups. Each site is captured separately, so pause edits for a coordinated copy. Memberships, domains, credentials, form responses and release history stay in the original installation.
