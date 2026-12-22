@@ -44,10 +44,16 @@ export default function Rich({
     <>
       {editor && (
         <div className="row">
-          <button onClick={() => editor.chain().focus().toggleBold().run()}>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleBold().run()}
+          >
             Bold
           </button>
-          <button onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <button
+            type="button"
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+          >
             Italic
           </button>
         </div>

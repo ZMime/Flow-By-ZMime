@@ -529,18 +529,18 @@ Never hardcode the following in deployments.
 
 ### Pages
 
-- [ ] Static pages.
-- [ ] Landing pages.
-- [ ] Nested pages.
-- [ ] Drafts.
-- [ ] Scheduled publishing.
-- [ ] Published pages.
-- [ ] Archived pages.
+- [x] Static pages.
+- [x] Landing pages.
+- [x] Nested pages.
+- [x] Drafts.
+- [x] Scheduled publishing.
+- [x] Published pages.
+- [x] Archived pages.
 - [x] Page duplication.
-- [ ] Page templates.
-- [ ] Page revisions.
-- [ ] Preview links.
-- [ ] Password-protected pages.
+- [x] Page templates.
+- [x] Page revisions.
+- [x] Preview links for signed-in site members.
+- [x] Password-protected pages for text and layout content.
 
 ### Blog
 
@@ -550,7 +550,7 @@ Never hardcode the following in deployments.
 - [x] Tags.
 - [x] Featured images.
 - [x] Excerpts.
-- [ ] Rich-text content.
+- [x] Rich-text content.
 - [x] Related posts.
 - [x] Scheduled publishing.
 - [x] RSS feeds.
@@ -564,16 +564,16 @@ Never hardcode the following in deployments.
 ### Dynamic CMS collections
 
 - [x] Plain text.
-- [ ] Rich text.
+- [x] Rich text.
 - [x] Number.
 - [x] Boolean.
 - [x] Date and time.
 - [x] Email.
 - [x] URL.
 - [x] Color.
-- [ ] Image.
-- [ ] Multiple images.
-- [ ] File.
+- [x] Image.
+- [x] Multiple images.
+- [x] File.
 - [ ] Video. HTTPS links only.
 - [x] Select.
 - [x] Multi-select.
@@ -590,51 +590,53 @@ Never hardcode the following in deployments.
 
 ### Technical SEO
 
-- [ ] Editable title tags.
-- [ ] Meta descriptions.
-- [ ] Canonical URLs.
-- [ ] Robots meta directives.
-- [ ] XML sitemaps.
-- [ ] Sitemap indexes.
-- [ ] robots.txt.
-- [ ] Open Graph metadata.
-- [ ] Social sharing metadata.
-- [ ] Favicons.
-- [ ] Semantic HTML.
+- [x] Editable title tags.
+- [x] Meta descriptions.
+- [x] Canonical URLs.
+- [x] Robots meta directives.
+- [x] XML sitemaps.
+- [x] Sitemap indexes.
+- [x] robots.txt.
+- [x] Open Graph metadata.
+- [x] Social sharing metadata.
+- [x] Favicons.
+- [x] Semantic HTML.
 - [ ] Heading hierarchy.
-- [ ] Image alt text.
-- [ ] Internal links.
-- [ ] Breadcrumbs.
-- [ ] Crawlable pagination.
-- [ ] HTTP status codes.
-- [ ] Custom 404 pages.
+- [x] Image alt text.
+- [x] Internal links.
+- [x] Breadcrumbs.
+- [x] Crawlable pagination.
+- [x] HTTP status codes.
+- [x] Custom 404 pages.
 - [x] Permanent redirects.
 - [x] Temporary redirects.
-- [ ] HTTPS enforcement.
+- [x] HTTPS enforcement.
 - [ ] WWW normalization.
 - [ ] Duplicate content prevention.
-- [ ] Hreflang.
+- [x] Hreflang.
 - [x] RSS feeds.
-- [ ] Index and noindex controls.
-- [ ] Search Console verification.
-- [ ] Broken link detection.
+- [x] Index and noindex controls.
+- [x] Search Console verification.
+- [x] Broken link detection.
 - [ ] Redirect chain detection.
-- [ ] Orphan page detection.
+- [x] Orphan page detection.
 
 ### Structured data
 
-- [ ] Organization.
-- [ ] WebSite.
-- [ ] WebPage.
-- [ ] Article.
-- [ ] BlogPosting.
-- [ ] BreadcrumbList.
-- [ ] LocalBusiness.
-- [ ] Person.
-- [ ] Product.
-- [ ] Service.
-- [ ] Event.
-- [ ] FAQPage where appropriate.
+Optional type declarations include the visible name, canonical URL and description. Search feature eligibility is unverified.
+
+- [x] Organization.
+- [x] WebSite.
+- [x] WebPage.
+- [x] Article.
+- [x] BlogPosting.
+- [x] BreadcrumbList.
+- [x] LocalBusiness.
+- [x] Person.
+- [x] Product.
+- [x] Service.
+- [x] Event.
+- [x] FAQPage where appropriate.
 
 ### SEO-friendly URLs
 

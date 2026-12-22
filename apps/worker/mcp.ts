@@ -368,6 +368,7 @@ export async function mcp(c: C) {
             description: p.document.description,
             noindex: p.document.noindex,
             article: p.document.article,
+            search: p.document.search,
           });
         return output(name === "get_document" ? p : seo(p));
       },

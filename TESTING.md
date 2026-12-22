@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 109 unit tests, five update-manager tests and three recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 112 unit tests, five update-manager tests and three recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -46,3 +46,5 @@ The isolated Worker suite exercises editor authorization, preview, cross-site de
 Collection tests cover invalid dates, time zones, colors, slugs, JSON, video protocols and multi-select option constraints. Chromium checks JSON export order, download disposition and denied cross-site access. MCP coverage races record edits and repeated batch imports.
 
 The isolated collection suite runs with FLOW_CMS_TEST=1. It exercises anonymous and viewer denials, target site isolation, linked records, damaged and restored backups, a conditional numeric field, bulk edit preview and stale selections, concurrent saves, archive pagination and static ZIP links. The main browser and setup suites cover MCP filtering, bulk update races, release comparisons, permission denials and file verification.
+
+The CMS browser scenario exercises formatted text, image selection, attachment ownership, concurrent edits, missing backup dependencies and private file exclusion from the public Worker and ZIP. Page protection checks include stale writes, viewer denial, signed-in previews, anonymous denial, password rotation, copied and restored drafts, old release activation, owner transfer and live form submission. The same local installation checks custom 404 status, sitemap indexes, favicon paths, event details and new pages copied from a saved layout. Unit coverage includes rich text and gallery validation, HTML escaping, breadcrumb ancestry, FAQ extraction and structured event output.

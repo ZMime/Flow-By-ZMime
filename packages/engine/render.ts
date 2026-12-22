@@ -5,6 +5,7 @@ import { motionCSS } from "./motion";
 import { resolveDocument, stylesFor, initial, type Context } from "./design";
 import {
   defaultBreakpoints,
+  faqEntries,
   devices,
   draft,
   type Asset,
@@ -113,6 +114,29 @@ function styled(id: string, style: Style) {
         "}";
     }
   return css;
+}
+function richHTML(doc: Block["rich"]) {
+  return doc?.content
+    .map(
+      (p) =>
+        "<p>" +
+        (p.content ?? [])
+          .map((part) =>
+            (part.marks ?? []).reduce((out, m) => {
+              const t = {
+                bold: "strong",
+                italic: "em",
+                strike: "s",
+                code: "code",
+                underline: "u",
+              }[m.type];
+              return "<" + t + ">" + out + "</" + t + ">";
+            }, escape(part.text)),
+          )
+          .join("") +
+        "</p>",
+    )
+    .join("");
 }
 export function render(
   input: Draft,
@@ -353,16 +377,55 @@ export function render(
           (row) =>
             "<li>" +
             choices
-              .map((indices) =>
-                escape(
-                  String(
-                    indices
-                      .map((n) => row.data[n])
-                      .find((v) => v !== undefined && v !== null && v !== "") ??
-                      "",
-                  ),
-                ),
-              )
+              .map((indices) => {
+                const value = indices
+                  .map((n) => row.data[n])
+                  .find((v) => v != null && v !== "");
+                if (!value || typeof value !== "object" || !("kind" in value))
+                  return escape(String(value ?? ""));
+                if (value.kind === "rich" && "doc" in value)
+                  return richHTML(value.doc as Block["rich"]);
+                if (
+                  value.kind === "file" &&
+                  "id" in value &&
+                  "name" in value &&
+                  typeof value.id === "string" &&
+                  /^[a-f0-9]{64}\.(pdf|txt)$/.test(value.id)
+                ) {
+                  context.recordFiles?.add(value.id);
+                  return (
+                    '<a download href="' +
+                    escape(resourceBase + value.id) +
+                    '">' +
+                    escape(String(value.name)) +
+                    "</a>"
+                  );
+                }
+                if (
+                  value.kind === "images" &&
+                  "images" in value &&
+                  Array.isArray(value.images)
+                )
+                  return value.images
+                    .map(({ id, alt }) => {
+                      const image = assets.find((a) => a.id === id);
+                      if (!image) return "";
+                      context.recordFiles?.add(image.id);
+                      return (
+                        '<img loading="lazy" style="max-width:100%;height:auto" width="' +
+                        image.width +
+                        '" height="' +
+                        image.height +
+                        '" src="' +
+                        escape(media + image.id) +
+                        '" alt="' +
+                        escape(String(alt)) +
+                        '">'
+                      );
+                    })
+                    .join("");
+                return "";
+              })
               .join(" · ") +
             "</li>",
         )
@@ -416,27 +479,7 @@ export function render(
           ? "<div" + attrs + ">Choose an image</div>"
           : "";
     }
-    const rich = b.rich?.content
-      .map(
-        (p) =>
-          "<p>" +
-          (p.content ?? [])
-            .map((part) =>
-              (part.marks ?? []).reduce((out, m) => {
-                const t = {
-                  bold: "strong",
-                  italic: "em",
-                  strike: "s",
-                  code: "code",
-                  underline: "u",
-                }[m.type];
-                return "<" + t + ">" + out + "</" + t + ">";
-              }, escape(part.text)),
-            )
-            .join("") +
-          "</p>",
-      )
-      .join("");
+    const rich = richHTML(b.rich);
     return (
       "<" +
       tag +
@@ -513,6 +556,63 @@ export function render(
         .join(" · ") +
       "</p></header>"
     : "";
+  const search = page.document.search;
+  const title = search?.title || page.title;
+  const socialTitle = search?.socialTitle || title;
+  const socialDescription = search?.socialDescription || description;
+  const parents = (context.directory ?? [])
+    .filter((p) => !p.slug || page.slug.startsWith(p.slug + "/"))
+    .sort((a, b) => a.slug.length - b.slug.length);
+  const trail =
+    page.slug && search?.breadcrumbs && parents.length
+      ? [...parents, page]
+      : [];
+  const crumbs = trail.length
+    ? '<nav aria-label="Breadcrumbs"><ol style="display:flex;flex-wrap:wrap;gap:.5em;list-style:none;padding:0">' +
+      trail
+        .map(
+          (p, i) =>
+            "<li>" +
+            (i ? '<span aria-hidden="true">/ </span>' : "") +
+            (i === trail.length - 1
+              ? '<span aria-current="page">' + escape(p.title) + "</span>"
+              : '<a href="' +
+                escape(base + p.slug) +
+                '">' +
+                escape(p.title) +
+                "</a>") +
+            "</li>",
+        )
+        .join("") +
+      "</ol></nav>"
+    : "";
+  const jsonLD = (data: unknown) =>
+    '<script type="application/ld+json">' +
+    JSON.stringify(data).replaceAll("<", "\\u003c") +
+    "</script>";
+  const crumbList = trail.length
+    ? jsonLD({
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: trail.map((p, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: p.title,
+          item: base + p.slug,
+        })),
+      })
+    : "";
+  const event =
+    !post && search?.schema === "Event" && search.date && search.venue
+      ? {
+          startDate: search.date,
+          location: { "@type": "Place", name: search.venue },
+        }
+      : undefined;
+  const faq =
+    !post && search?.schema === "FAQPage" ? faqEntries(blocks) : undefined;
+  const icon = assets.find((a) => a.id === search?.icon);
+  if (icon) context.recordFiles?.add(icon.id);
   const metadata = post
     ? '<script type="application/ld+json">' +
       JSON.stringify({
@@ -529,7 +629,20 @@ export function render(
         keywords: article?.tags,
       }).replaceAll("<", "\\u003c") +
       "</script>"
-    : "";
+    : search?.schema &&
+        (search.schema !== "Event" || event) &&
+        (!faq || faq.length)
+      ? jsonLD({
+          "@context": "https://schema.org",
+          "@type": search.schema,
+          ...event,
+          mainEntity: faq,
+          name: page.title,
+          headline: search.schema === "Article" ? page.title : undefined,
+          url,
+          description,
+        })
+      : "";
   const tags =
     post && blog && !noindex
       ? blogNavigation(page, blog, base, escape)
@@ -543,8 +656,10 @@ export function render(
     '<!doctype html><html lang="' +
     escape(lang) +
     (rtl ? '" dir="rtl">' : '" dir="auto">') +
-    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>' +
-    escape(page.title) +
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="' +
+    (icon ? escape(media + icon.id) : "data:,") +
+    '"><title>' +
+    escape(title) +
     '</title><meta name="description" content="' +
     escape(description) +
     '"><meta name="robots" content="' +
@@ -552,9 +667,9 @@ export function render(
     ',follow"><link rel="canonical" href="' +
     escape(url) +
     '"><meta property="og:title" content="' +
-    escape(page.title) +
+    escape(socialTitle) +
     '"><meta property="og:description" content="' +
-    escape(description) +
+    escape(socialDescription) +
     '"><meta property="og:url" content="' +
     escape(url) +
     '"><meta property="og:type" content="' +
@@ -570,11 +685,29 @@ export function render(
         escape(article?.featuredAlt ?? "") +
         '">'
       : "") +
+    (search?.socialTitle || search?.socialDescription
+      ? '<meta name="twitter:title" content="' +
+        escape(socialTitle) +
+        '"><meta name="twitter:description" content="' +
+        escape(socialDescription) +
+        '">'
+      : "") +
     metadata +
+    crumbList +
     "<style>" +
     css +
     "</style></head><body><main>" +
     switcher +
+    crumbs +
+    (event
+      ? '<p><time datetime="' +
+        event.startDate +
+        '">' +
+        event.startDate +
+        "</time> · " +
+        escape(event.location.name) +
+        "</p>"
+      : "") +
     (page.kind === "post"
       ? "<article>" + details + cover + contents + content + tags + "</article>"
       : content) +

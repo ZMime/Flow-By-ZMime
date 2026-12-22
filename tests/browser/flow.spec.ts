@@ -2044,6 +2044,7 @@ test("installation, recovery and tenant boundaries", async ({
     noindex: true,
     language: "fr-CA",
     description: "New search description",
+    search: { title: "Orchard catalog", schema: "Service", breadcrumbs: true },
   };
   expect(
     untrusted(await call(author, "update_seo_metadata", seoDraft)).previous

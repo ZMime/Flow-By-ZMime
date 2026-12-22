@@ -54,6 +54,7 @@ import {
 import { can, type Site } from "../../packages/core";
 import {
   element,
+  doc,
   devices,
   defaultBreakpoints,
   breakpoints,
@@ -243,6 +244,9 @@ export default function Designer({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const [directory, setDirectory] = useState<{ slug: string; title: string }[]>(
+    [],
+  );
   const [resources, setResources] = useState<{ name: string; id: string }[]>(
     [],
   );
@@ -253,6 +257,11 @@ export default function Designer({
       const [lib, options] = await Promise.all([
         api<Design>(base + "design"),
         api<Collection[]>(base + "collections"),
+        api<
+          { slug: string; title: string; locked: number; archived: number }[]
+        >(base + "pages").then((list) =>
+          setDirectory(list.filter((p) => !p.locked && !p.archived)),
+        ),
         editable
           ? api<Registry>(base + "extensions").then(setExtensions)
           : undefined,
@@ -397,7 +406,7 @@ export default function Designer({
         location.origin + "/api/v1/" + base + "media/",
         assets,
         view ? undefined : selected,
-        { library: design.data, records },
+        { library: design.data, records, directory },
         undefined,
         [],
         undefined,
@@ -1103,6 +1112,172 @@ export default function Designer({
                   }
                 />
               </label>
+              <details>
+                <summary>Search and sharing</summary>
+                {(["title", "socialTitle", "socialDescription"] as const).map(
+                  (key) => (
+                    <label key={key}>
+                      {
+                        {
+                          title: "Search title",
+                          socialTitle: "Social title",
+                          socialDescription: "Social description",
+                        }[key]
+                      }
+                      <input
+                        key={d.document.search?.[key]}
+                        defaultValue={d.document.search?.[key]}
+                        placeholder={
+                          key === "socialDescription"
+                            ? d.document.description
+                            : d.title
+                        }
+                        maxLength={key === "socialDescription" ? 320 : 120}
+                        onBlur={(e) => {
+                          const text = e.currentTarget.value.trim();
+                          edit((v) => {
+                            v.document.search = {
+                              ...v.document.search,
+                              [key]: text || undefined,
+                            };
+                          });
+                        }}
+                      />
+                    </label>
+                  ),
+                )}
+                {d.kind === "page" && (
+                  <label>
+                    Structured data type
+                    <select
+                      value={d.document.search?.schema ?? ""}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        edit((v) => {
+                          v.document.search = {
+                            ...v.document.search,
+                            schema: value
+                              ? doc.shape.search
+                                  .unwrap()
+                                  .shape.schema.parse(value)
+                              : undefined,
+                          };
+                        });
+                      }}
+                    >
+                      <option value="">None</option>
+                      {doc.shape.search
+                        .unwrap()
+                        .shape.schema.unwrap()
+                        .options.map((option) => (
+                          <option key={option}>{option}</option>
+                        ))}
+                    </select>
+                    <small>
+                      Choose a type that describes the visible content.
+                    </small>
+                  </label>
+                )}
+                {d.kind === "page" && d.document.search?.schema === "Event" && (
+                  <>
+                    <label>
+                      Event date
+                      <input
+                        type="date"
+                        value={d.document.search?.date ?? ""}
+                        onChange={(e) =>
+                          edit((v) => {
+                            v.document.search = {
+                              ...v.document.search,
+                              date: e.target.value || undefined,
+                            };
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Venue
+                      <input
+                        key={d.document.search?.venue}
+                        defaultValue={d.document.search?.venue}
+                        maxLength={160}
+                        onBlur={(e) => {
+                          const venue = e.target.value.trim();
+                          edit((v) => {
+                            v.document.search = {
+                              ...v.document.search,
+                              venue: venue || undefined,
+                            };
+                          });
+                        }}
+                      />
+                    </label>
+                  </>
+                )}
+                {d.kind === "page" &&
+                  d.document.search?.schema === "FAQPage" && (
+                    <small>
+                      Use FAQ sections with a question in each disclosure
+                      summary and a paragraph answer.
+                    </small>
+                  )}
+                <label>
+                  Favicon
+                  <select
+                    value={d.document.search?.icon ?? ""}
+                    onChange={(e) =>
+                      edit((v) => {
+                        v.document.search = {
+                          ...v.document.search,
+                          icon: e.target.value || undefined,
+                        };
+                      })
+                    }
+                  >
+                    <option value="">None</option>
+                    {assets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {d.slug && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!d.document.search?.breadcrumbs}
+                      onChange={(e) =>
+                        edit((v) => {
+                          v.document.search = {
+                            ...v.document.search,
+                            breadcrumbs: e.target.checked,
+                          };
+                        })
+                      }
+                    />{" "}
+                    Show breadcrumbs
+                  </label>
+                )}
+                {d.slug && d.kind === "page" && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!d.document.notFound}
+                      onChange={(e) =>
+                        edit((v) => {
+                          v.document.notFound = e.target.checked;
+                        })
+                      }
+                    />{" "}
+                    Use as the site’s 404 page
+                    <small>
+                      Choose one public page without forms. It will be excluded
+                      from the sitemap.
+                    </small>
+                  </label>
+                )}
+              </details>
               <label>
                 Hide from search
                 <input

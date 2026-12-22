@@ -95,7 +95,7 @@ Decode each base64 chunk and append it at the returned byte offset. Repeat with 
 
 ## Flow authorization server
 
-For the built-in option, apply migrations through 0034 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
+For the built-in option, apply migrations through 0035 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
 
 ```json
 [
@@ -143,3 +143,9 @@ For list_collection_items use `search` (up to 100 characters), `exact`, `column`
 
 - Use `bulk_update_collection_items` with the collections grant, site, collection, items (an array of 1–25 distinct objects with id and version), zero-based column and replacement value. The default dry run returns each original and proposed row. Review the changes before setting dryRun to false. Stale versions reject the whole batch. Large previews may require smaller selections to fit the MCP response limit.
 - Use `compare_releases` with read access, site, from and to. Both release IDs must have manifests in that site. Read changes in batches of 25 and pass next as offset until null. This compares recorded manifests. The publisher can check the original bytes in the dashboard.
+
+## Formatted fields and search metadata
+
+Collection field types include `image` (site PNG ID), `images` (a string encoding 1–12 distinct PNG IDs as a JSON array), `file` (site PDF or text file ID) and `rich` (a string encoding a nonempty Flow rich text document up to 20,000 characters). Use import previews before saving. Media references are site-scoped. Asset usage counts include collection records.
+
+get_seo_metadata returns the optional search object. update_seo_metadata can replace it with title, socialTitle, socialDescription, breadcrumbs and schema. Preserve any existing keys you wish to keep. Pass null to clear the override. validate_structured_data checks generated JSON-LD locally. Page password management is restricted to the dashboard management API.

@@ -49,8 +49,14 @@ export const references = (blocks: Block[]) =>
       ...(b.download ? [b.download] : []),
     ]),
   );
-export async function checkResources(c: C, site: string, blocks: Block[]) {
+export async function checkResources(
+  c: C,
+  site: string,
+  blocks: Block[],
+  additional: Iterable<string> = [],
+) {
   const ids = references(blocks);
+  for (const id of additional) ids.add(id);
   if (!ids.size) return [];
   const rows = await query(
     c,

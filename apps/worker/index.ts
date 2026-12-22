@@ -1,3 +1,4 @@
+import { pageAccess, limitUnlock } from "./pageAccess";
 import { domainMap } from "./domains";
 import { mediaOrigin } from "../../packages/core/importMedia";
 import { ownership } from "./ownership";
@@ -145,6 +146,11 @@ app.onError((e, c) => {
     503,
   );
 });
+app.use("*", (c, next) =>
+  c.req.method === "POST" && c.req.path.includes("/_unlock/")
+    ? limitUnlock(c, next)
+    : next(),
+);
 app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
   c.header("X-Content-Type-Options", "nosniff");
@@ -710,6 +716,7 @@ api.route("/sites/:id", approvals);
 api.route("/sites/:id", proposals);
 api.route("/sites/:id", resources);
 api.route("/sites/:id", layouts);
+api.route("/sites/:id", pageAccess);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.post(

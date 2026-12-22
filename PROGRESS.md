@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0034 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0035 for MCP authorization, workspace site proposals, shared design libraries, ownership transfers and page protection. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -276,3 +276,17 @@ The first combined run reached the per-address write limit. Moved the CMS scenar
 ## Verification of af492e9
 
 GitHub Verify passed. Local signed installation, preservation of owner configuration and exact rollback passed. The production dependency audit reported no known vulnerabilities. All 13 static byte checks passed. The separate 39-load Lighthouse run missed the zero median blocking time target for five templates. See PERFORMANCE_BUDGETS.md for measured values and limitations.
+
+## CMS media and templates
+
+Added rich text, PNG, gallery and PDF or text fields. The dashboard, MCP, imports and backups share validation. Media usage includes collection rows. The compiler includes selected attachments in the verified release and skips unselected fields. New drafts can start from built-in layouts and workspace revisions. The local CMS scenario verified ownership denials, racing edits, damaged backups, typed input, media exports and independent draft blocks after narrowing ambiguous browser selectors.
+
+## Private previews and page passwords
+
+Migration 0035 adds manager-only page access settings, hashed passwords, version checks and transfer invalidation. Authenticated previews use private media URLs. Protected releases separate public prompts from private page objects. Backups and duplicates carry a lock without a reusable password. Tested credential changes, cross-site denial, stale publication, restoration, duplication and transfer. Password protection targets text and layout pages. Existing public releases stay live until replaced.
+
+## Search and navigation
+
+Added optional search and social overrides, breadcrumb navigation, structured data, PNG favicons, sitemap indexes and custom 404 responses. MCP can read, update and validate the new metadata. The first browser run passed custom 404 and sitemap checks. The extended run includes favicon and event markup in static exports.
+
+Final local verification passed strict TypeScript, 112 unit tests, five installer tests, three recovery tests, production build, Worker dry run, four standard browser scenarios, the isolated concurrency scenario and the isolated CMS scenario. All 13 static starter checks passed. The production dependency audit found no known vulnerabilities. The prior Lighthouse blocking time finding remains open.

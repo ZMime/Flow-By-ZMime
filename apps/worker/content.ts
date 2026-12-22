@@ -1,3 +1,4 @@
+import { copyPageAccess } from "./pageAccess";
 import {
   fields,
   parseItem,
@@ -54,6 +55,7 @@ export async function checkAssets(c: C, site: string, d: Doc) {
   await checkLinks(c, site, d.blocks);
   const ids = [
     ...new Set([
+      ...(d.search?.icon ? [d.search.icon] : []),
       ...(d.article?.featured ? [d.article.featured] : []),
       ...d.blocks.flatMap((b) =>
         b.image ? [b.image, ...(b.smallImage ? [b.smallImage] : [])] : [],
@@ -90,7 +92,7 @@ content.get("/pages", async (c) => {
     (
       await query(
         c,
-        "SELECT id,title,slug,kind,version,archived,updated,json_extract(document,'$.language') AS language,json_extract(document,'$.translationKey') AS translationKey FROM pages WHERE site=? ORDER BY slug",
+        "SELECT id,title,slug,kind,version,archived,updated,coalesce((SELECT version FROM page_access WHERE page=pages.id AND site=pages.site),0) accessVersion,coalesce((SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site),0) locked,json_extract(document,'$.language') AS language,json_extract(document,'$.translationKey') AS translationKey FROM pages WHERE site=? ORDER BY slug",
         s.id,
       ).all()
     ).results,
@@ -142,7 +144,10 @@ content.post("/pages/:page/duplicate", async (c) => {
     slug: input.slug,
     document: { ...source.document, translationKey: undefined, redirects: [] },
   });
-  await insertPage(c, s.id, copy, c.get("user")!.id, id).run();
+  await c.env.DB.batch([
+    insertPage(c, s.id, copy, c.get("user")!.id, id),
+    copyPageAccess(c, s.id, source.id, id),
+  ]);
   return c.json({ id }, 201);
 });
 content.post("/pages/:page", async (c) => {
@@ -246,8 +251,9 @@ export async function listAssets(c: C, site: string) {
     await query(
       c,
       `SELECT a.id,name,width,height,bytes,created,coalesce(folder,'') folder,coalesce(alt,'') alt,coalesce(version,0) version,
- (SELECT count(DISTINCT p.id) FROM pages p LEFT JOIN json_each(p.document,'$.blocks') b ON 1=1 WHERE p.site=a.site AND p.archived=0 AND (json_extract(b.value,'$.image')=a.id OR json_extract(b.value,'$.smallImage')=a.id OR json_extract(p.document,'$.article.featured')=a.id)) drafts,
- (SELECT count(DISTINCT json_extract(t.value,'$.id')) FROM site_design d,json_each(d.data,'$.components') t,json_each(t.value,'$.blocks') b WHERE d.site=a.site AND (json_extract(b.value,'$.image')=a.id OR json_extract(b.value,'$.smallImage')=a.id)) components
+ (SELECT count(DISTINCT p.id) FROM pages p LEFT JOIN json_each(p.document,'$.blocks') b ON 1=1 WHERE p.site=a.site AND p.archived=0 AND (json_extract(b.value,'$.image')=a.id OR json_extract(b.value,'$.smallImage')=a.id OR json_extract(p.document,'$.search.icon')=a.id OR json_extract(p.document,'$.article.featured')=a.id)) drafts,
+ (SELECT count(DISTINCT json_extract(t.value,'$.id')) FROM site_design d,json_each(d.data,'$.components') t,json_each(t.value,'$.blocks') b WHERE d.site=a.site AND (json_extract(b.value,'$.image')=a.id OR json_extract(b.value,'$.smallImage')=a.id)) components,
+ (SELECT count(DISTINCT r.rowid) FROM collection_items r JOIN collections c ON c.site=r.site AND c.id=r.collection,json_each(c.fields) f WHERE r.site=a.site AND json_extract(f.value,'$.type') IN ('image','images') AND instr(json_extract(r.data,'$['||f.key||']'),a.id)>0) records
  FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? ORDER BY created DESC`,
       site,
     ).all()
@@ -438,7 +444,7 @@ content.get("/collections/:collection", async (c) => {
     }),
   );
   if (format === "editor") {
-    const display = await displayRows(c, s.id, id, rows);
+    const display = await displayRows(c, s.id, id, rows, true);
     return c.json(rows.map((r, i) => ({ ...r, display: display[i].data })));
   }
   return c.json(

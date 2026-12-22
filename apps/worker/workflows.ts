@@ -382,6 +382,7 @@ export function workflows(
         page,
         version: z.number().int().positive(),
         title: name.optional(),
+        search: doc.shape.search.nullable(),
         language: doc.shape.language.nullable(),
         translationKey: doc.shape.translationKey.nullable(),
         description: doc.shape.description.optional(),
@@ -397,6 +398,7 @@ export function workflows(
       title,
       description,
       noindex,
+      search,
       language,
       translationKey,
       dryRun,
@@ -406,6 +408,7 @@ export function workflows(
       if (current.archived || version !== current.version)
         throw Error("Reload the active draft.");
       if (
+        search === undefined &&
         language === undefined &&
         translationKey === undefined &&
         title === undefined &&
@@ -414,6 +417,7 @@ export function workflows(
       )
         throw Error("Supply a change.");
       const previous = {
+        search: current.document.search,
         language: current.document.language,
         translationKey: current.document.translationKey,
         title: current.title,
@@ -421,6 +425,7 @@ export function workflows(
         noindex: current.document.noindex,
       };
       const next = {
+        search: search === undefined ? previous.search : (search ?? undefined),
         language:
           language === undefined ? previous.language : (language ?? undefined),
         translationKey:
@@ -439,6 +444,7 @@ export function workflows(
           title: next.title,
           document: {
             ...current.document,
+            search: next.search,
             language: next.language,
             translationKey: next.translationKey,
             description: next.description,

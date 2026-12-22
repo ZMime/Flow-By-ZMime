@@ -1,3 +1,4 @@
+import { protectedPages } from "./pageAccess";
 import { createHash } from "node:crypto";
 import { zipSync, strToU8 } from "fflate";
 import { z } from "zod";
@@ -8,6 +9,7 @@ export const prefix = (site: string, id: string) =>
   "sites/" + site + "/releases/" + id + "/";
 export const pointer = (site: string) => "sites/" + site + "/active.json";
 export type Manifest = {
+  locked?: string[];
   shared?: string;
   routes: Redirect[];
   files: { key: string; hash: string }[];
@@ -24,6 +26,22 @@ export async function setLive(
   routes: Redirect[],
   activation: string = crypto.randomUUID(),
 ) {
+  if (id) {
+    const manifest = await manifestFor(env, site, id);
+    const protectedIds = await protectedPages(env, site);
+    if (!manifest && protectedIds.size)
+      fail(409, "Legacy releases cannot verify page protection.");
+    if (manifest) {
+      if (
+        manifest.pages.some(
+          (p) =>
+            protectedIds.has(p.id) !== (manifest.locked ?? []).includes(p.id) ||
+            protectedIds.get(p.id)?.ready === 0,
+        )
+      )
+        fail(409, "Page protection changed. Review a new release.");
+    }
+  }
   return env.BUCKET.put(
     pointer(site),
     JSON.stringify({ id, origin, routes, activation }),
@@ -131,7 +149,19 @@ export async function exportRelease(c: C) {
   for (const [key, bytes] of files) {
     if (key.startsWith("pages/")) {
       const slug = key.slice(6, -5);
-      const root = slug === "_home" ? "" : "../".repeat(slug.split("/").length);
+      const root =
+        slug === "_home" || slug === "_missing"
+          ? ""
+          : "../".repeat(slug.split("/").length);
+      const protectedPage = manifest.pages.some(
+        (p) => (p.slug || "_home") === slug && manifest.locked?.includes(p.id),
+      );
+      if (protectedPage) {
+        archive[(slug === "_home" ? "" : slug + "/") + "index.html"] = strToU8(
+          '<!doctype html><meta name="robots" content="noindex"><p>Protected page. Visit the live site to sign in.</p>',
+        );
+        continue;
+      }
       const html = new TextDecoder().decode(bytes);
 
       // Keep canonical and social references pointing at the public website.
@@ -140,6 +170,7 @@ export async function exportRelease(c: C) {
         .replace(/<(a|img|link)\b[^>]*>/g, (tag) => {
           if (
             tag.startsWith("<link") &&
+            !tag.includes('rel="icon"') &&
             !tag.includes('type="application/rss+xml"')
           )
             return tag;
@@ -182,7 +213,11 @@ export async function exportRelease(c: C) {
               },
             );
         });
-      archive[(slug === "_home" ? "" : slug + "/") + "index.html"] = strToU8(
+      archive[
+        slug === "_missing"
+          ? "404.html"
+          : (slug === "_home" ? "" : slug + "/") + "index.html"
+      ] = strToU8(
         relative.replace(
           /<form id="(b[a-f0-9-]+)"[^>]*>[\s\S]*?<\/form>/g,
           (_, id: string) =>
@@ -198,7 +233,9 @@ export async function exportRelease(c: C) {
     else if (key.startsWith("_media/")) archive[key + ".png"] = bytes;
     else if (
       /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(key) ||
-      ["robots.txt", "sitemap.xml", "feed.xml"].includes(key)
+      ["robots.txt", "sitemap.xml", "sitemap-index.xml", "feed.xml"].includes(
+        key,
+      )
     )
       archive[key] = bytes;
   }
@@ -266,6 +303,14 @@ function comparePages(manifest: Manifest, current: Manifest["pages"]) {
 }
 export function compareManifests(before: Manifest, after: Manifest) {
   const changes = comparePages(before, after.pages);
+  for (const p of after.pages) {
+    const locked = after.locked?.includes(p.id) ?? false;
+    if (locked !== (before.locked?.includes(p.id) ?? false))
+      changes.push({
+        title: p.title,
+        change: locked ? "Password required" : "Password removed",
+      });
+  }
   if (before.shared !== after.shared)
     changes.push({
       title: "Shared inputs",

@@ -1,4 +1,4 @@
-import { checkTargets, links } from "./records";
+import { checkTargets, links, attachments } from "./records";
 import {
   initial,
   library,
@@ -46,7 +46,12 @@ const snapshot = z.object({
   site: siteInput,
   source: z.uuid(),
   pages: z
-    .array(draft.extend({ archived: z.number().int().min(0).max(1) }))
+    .array(
+      draft.extend({
+        locked: z.literal(1).optional(),
+        archived: z.number().int().min(0).max(1),
+      }),
+    )
     .max(25),
   images: z.array(image).max(12),
   resources: z.array(resourceBackup).max(12).default([]),
@@ -82,6 +87,7 @@ function validate(json: string, site?: string) {
   }
   for (const p of data.pages)
     if (
+      (p.document.search?.icon && !included.has(p.document.search.icon)) ||
       (p.document.article?.featured &&
         !included.has(p.document.article.featured)) ||
       p.document.blocks.some(
@@ -119,6 +125,10 @@ function validate(json: string, site?: string) {
     const schema = schemas.get(row.collection);
     if (!schema) fail(400, "Unknown collection in this file.");
     const parsed = parseItem(schema, JSON.parse(row.data));
+    for (const key of attachments(schema, parsed)) {
+      if (!included.has(key) && !data.resources.some((file) => file.id === key))
+        fail(400, "Missing image or document in a collection.");
+    }
     for (const ref of links(schema, parsed))
       if (!keys.has(ref.collection + "/" + ref.id))
         fail(400, "The backup is missing a linked record.");
@@ -230,7 +240,7 @@ async function capture(c: Pick<C, "env">, s: Site) {
   >([
     query(
       c,
-      "SELECT kind,title,slug,document,archived FROM pages WHERE site=? LIMIT 26",
+      "SELECT kind,title,slug,document,archived,(SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site) locked FROM pages WHERE site=? LIMIT 26",
       s.id,
     ),
     query(
@@ -300,7 +310,10 @@ async function capture(c: Pick<C, "env">, s: Site) {
     source: s.id,
     site: { name, kind, template, locale, timezone },
     pages: pages.results.map((row) =>
-      decode(row as Parameters<typeof decode>[0]),
+      decode({
+        ...row,
+        locked: row.locked || undefined,
+      } as unknown as Parameters<typeof decode>[0]),
     ),
     images,
     collections: collections.results,
@@ -546,6 +559,15 @@ async function restore(
   for (const p of data.pages) {
     const pageId = crypto.randomUUID();
     q.push(insertPage(c, id, p, user, pageId));
+    if (p.locked)
+      q.push(
+        query(
+          c,
+          "INSERT INTO page_access(site,page,version,enabled,password) VALUES(?,?,1,1,NULL)",
+          id,
+          pageId,
+        ),
+      );
     if (p.archived)
       q.push(
         query(

@@ -76,7 +76,7 @@ const path = z
   .string()
   .max(160)
   .regex(/^([a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*)?$/);
-const rich = z.strictObject({
+export const rich = z.strictObject({
   type: z.literal("doc"),
   content: z
     .array(
@@ -230,6 +230,25 @@ export const block = z.strictObject({
   mobile: style,
 });
 export type Block = z.infer<typeof block>;
+export function faqEntries(blocks: Block[]) {
+  return blocks.flatMap((b) => {
+    if (b.tag !== "details" || !b.text.trim()) return [];
+    const answer = blocks
+      .filter((c) => c.parent === b.id && c.tag === "p")
+      .map((c) => c.text.trim())
+      .filter(Boolean)
+      .join(" ");
+    return answer
+      ? [
+          {
+            "@type": "Question",
+            name: b.text.trim(),
+            acceptedAnswer: { "@type": "Answer", text: answer },
+          },
+        ]
+      : [];
+  });
+}
 export const doc = z
   .strictObject({
     schema: z.literal(1),
@@ -243,6 +262,35 @@ export const doc = z
       .regex(/^[a-z0-9-]{1,64}$/)
       .optional(),
     description: z.string().max(320),
+    search: z
+      .strictObject({
+        title: z.string().trim().min(1).max(120).optional(),
+        socialTitle: z.string().trim().min(1).max(120).optional(),
+        socialDescription: z.string().trim().min(1).max(320).optional(),
+        breadcrumbs: z.boolean().optional(),
+        icon: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        date: z.iso.date().optional(),
+        venue: z.string().trim().min(1).max(160).optional(),
+        schema: z
+          .enum([
+            "WebSite",
+            "WebPage",
+            "Organization",
+            "LocalBusiness",
+            "Person",
+            "Product",
+            "Service",
+            "Article",
+            "Event",
+            "FAQPage",
+          ])
+          .optional(),
+      })
+      .optional(),
+    notFound: z.boolean().optional(),
     redirects: z
       .array(
         z.strictObject({

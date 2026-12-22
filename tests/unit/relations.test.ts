@@ -67,3 +67,35 @@ it("validates typed defaults and keeps hidden data out of stored rows", () => {
   expect(() => fields.parse([price, flag])).toThrow();
   expect(() => fields.parse([{ ...flag, whenChecked: 0 }])).toThrow();
 });
+it("accepts typed CMS media and rejects repeated images, fonts and raw HTML", () => {
+  const schema = fields.parse(
+    ["rich", "image", "images", "file"].map((type) => ({
+      type,
+      label: type,
+      required: true,
+    })),
+  );
+  const png = "a".repeat(64);
+  const row = [
+    JSON.stringify({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Example" }] },
+      ],
+    }),
+    png,
+    JSON.stringify([png]),
+    png + ".pdf",
+  ];
+  expect(parseItem(schema, row)).toEqual(row);
+  for (const [i, v] of [
+    "<em>raw</em>",
+    "https://test.example",
+    JSON.stringify([png, png]),
+    png + ".woff2",
+  ].entries()) {
+    const bad = row.slice();
+    bad[i] = v;
+    expect(() => parseItem(schema, bad)).toThrow();
+  }
+});

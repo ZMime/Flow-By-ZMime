@@ -178,7 +178,12 @@ export type Collection = {
   fields: { label: string }[];
 };
 export type RecordsByCollection = Record<string, { data: unknown[] }[]>;
-export type Context = { library: Library; records: RecordsByCollection };
+export type Context = {
+  library: Library;
+  records: RecordsByCollection;
+  recordFiles?: Set<string>;
+  directory?: { slug: string; title: string }[];
+};
 export function stylesFor(
   b: Block,
   mode: (typeof devices)[number],

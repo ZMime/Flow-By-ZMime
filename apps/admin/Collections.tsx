@@ -1,8 +1,43 @@
 import type { Registry } from "../../packages/sdk/extensions";
 import { readRecords } from "../../packages/core/records";
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { Plus } from "lucide-react";
 import { Modal, api, useTask, Submit } from "./ui";
+import { element, type Block } from "../../packages/engine";
+const Rich = lazy(() => import("../designer/Rich"));
+function RichCell({
+  label,
+  name,
+  value,
+}: {
+  label: string;
+  name: string;
+  value: unknown;
+}) {
+  const [doc, setDoc] = useState<Block["rich"]>(() =>
+    typeof value === "string" ? JSON.parse(value) : undefined,
+  );
+  const filled = doc?.content.some((p) =>
+    p.content?.some((t) => t.text.trim()),
+  );
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <input
+        type="hidden"
+        name={name}
+        value={filled ? JSON.stringify(doc) : ""}
+      />
+      <Suspense fallback={<p>Loading editor…</p>}>
+        <Rich
+          block={{ ...element("rich"), rich: doc }}
+          update={(change) => setDoc(change.rich)}
+        />
+      </Suspense>
+    </fieldset>
+  );
+}
+type LibraryItem = { id: string; name: string; alt?: string };
 type Field = {
   initial?: string | boolean | number;
   whenChecked?: number;
@@ -139,6 +174,8 @@ export default function Collections({
   base: string;
   edit: boolean;
 }) {
+  const [images, setImages] = useState<LibraryItem[]>([]);
+  const [files, setFiles] = useState<LibraryItem[]>([]);
   const [registry, setRegistry] = useState<Registry>();
   const [preview, P] = useState<{ request: string; rows: Item["data"][] }>();
   const [notice, N] = useState("");
@@ -159,6 +196,16 @@ export default function Collections({
   const [marked, mark] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
   async function read(c: Collection, n = 0, query = filter) {
+    if (current?.id !== c.id) {
+      if (c.fields.some((f) => f.type === "image" || f.type === "images"))
+        setImages(await api(base + "media"));
+      if (c.fields.some((f) => f.type === "file"))
+        setFiles(
+          (await api<LibraryItem[]>(base + "files")).filter((x) =>
+            /\.(pdf|txt)$/.test(x.id),
+          ),
+        );
+    }
     I(await api(url + "/" + c.id + "?format=editor&offset=" + n + query));
     mark([]);
     setFilter(query);
@@ -476,7 +523,11 @@ export default function Collections({
                         !f.has(String(whenChecked))
                       )
                         return null;
-                      if (type === "multiple" || type === "references") {
+                      if (
+                        type === "multiple" ||
+                        type === "references" ||
+                        type === "images"
+                      ) {
                         const values = f.getAll(String(i));
                         return values.length ? JSON.stringify(values) : null;
                       }
@@ -518,7 +569,45 @@ export default function Collections({
                     checked[whenChecked] ??
                     item?.data[whenChecked] ??
                     current.fields[whenChecked].initial
-                  ) ? null : target ? (
+                  ) ? null : type === "rich" ? (
+                    <RichCell
+                      key={i}
+                      label={label}
+                      name={String(i)}
+                      value={item?.data[i]}
+                    />
+                  ) : ["image", "images", "file"].includes(type) ? (
+                    <label key={i}>
+                      {label}
+                      <select
+                        name={String(i)}
+                        required={required}
+                        multiple={type === "images"}
+                        defaultValue={
+                          type === "images"
+                            ? JSON.parse(String(item?.data[i] ?? "[]"))
+                            : String(item?.data[i] ?? "")
+                        }
+                      >
+                        {type !== "images" && (
+                          <option value="">
+                            Choose {type === "file" ? "a document" : "an image"}
+                          </option>
+                        )}
+                        {(type === "file" ? files : images).map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name} · {x.id.slice(0, 8)}
+                          </option>
+                        ))}
+                      </select>
+                      <small>
+                        {type === "file"
+                          ? "Upload PDF or text documents in Media."
+                          : "Set image descriptions in Media."}
+                        {type === "images" ? " Select up to 12 images." : ""}
+                      </small>
+                    </label>
+                  ) : target ? (
                     <RecordPicker
                       key={i}
                       url={url}
@@ -656,6 +745,10 @@ export default function Collections({
                             })
                           }
                         >
+                          <option value="rich">Rich text</option>
+                          <option value="image">Image</option>
+                          <option value="images">Image gallery</option>
+                          <option value="file">Document</option>
                           <option value="reference">Reference</option>
                           <option value="references">Multi-reference</option>
                           <option value="choice">Select</option>
@@ -701,7 +794,14 @@ export default function Collections({
                               c.fields.map(
                                 (col, k) =>
                                   !col.target &&
-                                  !["json", "multiple"].includes(col.type) && (
+                                  ![
+                                    "json",
+                                    "multiple",
+                                    "file",
+                                    "image",
+                                    "images",
+                                    "rich",
+                                  ].includes(col.type) && (
                                     <option
                                       key={c.id + k}
                                       value={c.id + "/" + k}
@@ -785,9 +885,15 @@ export default function Collections({
                           </select>
                         </label>
                       ) : (
-                        !["multiple", "reference", "references"].includes(
-                          f.type,
-                        ) && (
+                        ![
+                          "multiple",
+                          "reference",
+                          "references",
+                          "file",
+                          "image",
+                          "images",
+                          "rich",
+                        ].includes(f.type) && (
                           <label>
                             Default value
                             <input
@@ -983,6 +1089,18 @@ function BulkRecords({
               />
             )}
           </label>
+          {field.type === "rich" && (
+            <p>
+              Enter a Flow rich text JSON document. Use Edit on an individual
+              record for the visual editor.
+            </p>
+          )}
+          {["image", "file"].includes(field.type) && (
+            <p>Enter the library ID from the record export.</p>
+          )}
+          {field.type === "images" && (
+            <p>Enter a JSON array of image IDs from the record export.</p>
+          )}
           {field.type === "reference" && <p>Enter a record UUID.</p>}
           {["multiple", "references"].includes(field.type) && (
             <p>

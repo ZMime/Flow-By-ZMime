@@ -1109,6 +1109,17 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       expect((await (await reader.get(path + endpoint)).json()).offer.id).toBe(
         final,
       );
+      const pageKey = (await get(base + "pages"))[0].id;
+      const lockUrl = base + "pages/" + pageKey + "/access";
+      expect(
+        (
+          await post(lockUrl, {
+            enabled: true,
+            password: "example-previous-owner",
+            version: 0,
+          })
+        ).ok(),
+      ).toBeTruthy();
       const take = () => send(endpoint, { action: "accept", id: final });
       const attempts = await Promise.all([take(), take()]);
       expect(attempts.map((r) => r.status()).sort()).toEqual([200, 409]);
@@ -1121,6 +1132,21 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         ),
       ).toMatchObject({ workspace: destination, role: "owner" });
       expect((await p.get(path + base + "members")).status()).toBe(404);
+      expect(
+        (
+          await post(lockUrl, { enabled: false, confirm: true, version: 2 })
+        ).status(),
+      ).toBe(404);
+      expect((await reader.get(path + base + "report")).status()).toBe(409);
+      expect(
+        (
+          await send(lockUrl, {
+            enabled: true,
+            password: "example-next-owner",
+            version: 2,
+          })
+        ).status(),
+      ).toBe(200);
       expect(
         (
           await post("invitation", { code: pendingCode, accept: true })

@@ -1,3 +1,5 @@
+import { simplePNG } from "../png";
+import { element } from "../../packages/engine";
 import { unzipSync, strFromU8 } from "fflate";
 import { test, expect } from "@playwright/test";
 test("CMS relationships, display fields and isolated recovery", async ({
@@ -172,12 +174,191 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).status(),
   ).toBe(409);
   expect((await get(importPath))[1].data).toEqual([25]);
+  const asset = (
+    await (
+      await post(base + "media", {
+        name: "Garden",
+        base64: simplePNG().toString("base64"),
+      })
+    ).json()
+  ).id;
+  expect(
+    (
+      await post(base + "media/" + asset + "/details", {
+        alt: "Blue iris",
+        folder: "",
+        version: 0,
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const upload = async (name: string) =>
+    (
+      await (
+        await post(base + "files", {
+          name,
+          format: "txt",
+          data: Buffer.from(name).toString("base64"),
+        })
+      ).json()
+    ).id;
+  const visible = await upload("Opening hours"),
+    hidden = await upload("Private notes");
+  const catalog = {
+    name: "Guides",
+    fields: ["image", "images", "rich", "file", "file"].map((type, i) => ({
+      type,
+      label: ["Cover", "Photos", "Description", "Guide", "Notes"][i],
+      required: true,
+    })),
+  };
+  const guideId = (await (await post(base + "collections", catalog)).json()).id;
+  const guides = base + "collections/" + guideId;
+  const foreign =
+    collections + "/" + (await (await post(collections, catalog)).json()).id;
+  const formatted = JSON.stringify({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", marks: [{ type: "bold" }], text: "<Garden>" },
+        ],
+      },
+    ],
+  });
+  const data = [asset, JSON.stringify([asset]), formatted, visible, hidden];
+  expect((await post(foreign, { data })).status()).toBe(400);
+  expect((await g(guides, { data })).status()).toBe(404);
+  const item = (await (await post(guides, { data })).json()).id;
+  const replace = () => post(guides, { data, item, version: 1 });
+  expect(
+    (await Promise.all([replace(), replace()])).map((r) => r.status()).sort(),
+  ).toEqual([200, 409]);
+  expect((await get(base + "media"))[0].records).toBe(1);
+  const snapshot = await get(
+    base + "backups/" + (await (await post(base + "backups", {})).json()).id,
+  );
+  expect((await post("imports", { workspace, data: snapshot })).ok()).toBe(
+    true,
+  );
+  for (const missing of ["images", "resources"])
+    expect(
+      (
+        await post("imports", {
+          workspace,
+          data: { ...snapshot, [missing]: [] },
+        })
+      ).status(),
+    ).toBe(400);
+  const [homepage] = await get(base + "pages");
+  const original = await get(base + "pages/" + homepage.id);
+  const article = {
+    kind: "post",
+    slug: "blog/members",
+    title: "For members",
+    document: {
+      ...original.document,
+      blocks: [element("h1", "Private orchid guide")],
+      article: { excerpt: "Secret excerpt", tags: ["Confidential"] },
+    },
+  };
+  const pageId = (await (await post(base + "pages", article)).json()).id;
+  const accessPath = base + "pages/" + pageId + "/access";
+  const protection = {
+    enabled: true,
+    password: "private-page-example",
+    version: 0,
+  };
+  expect((await g(accessPath, protection)).status()).toBe(404);
+  expect(
+    (
+      await post(
+        "sites/" + other.id + "/pages/" + pageId + "/access",
+        protection,
+      )
+    ).status(),
+  ).toBe(409);
+  const oldReport = await get(base + "report");
+  const staged = (
+    await (
+      await post(base + "publish", {
+        mode: "stage",
+        versions: oldReport.versions,
+        etag: null,
+      })
+    ).json()
+  ).id;
+  const protect = () => post(accessPath, protection);
+  expect(
+    (await Promise.all([protect(), protect()])).map((r) => r.status()).sort(),
+  ).toEqual([200, 409]);
+  expect(
+    (
+      await post(base + "publish", { versions: oldReport.versions, etag: null })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (await post(base + "activate", { id: staged, etag: null })).status(),
+  ).toBe(409);
+  const draftPreview = path + base + "preview/" + article.slug;
+  expect(await (await guest.request.get(draftPreview)).text()).toContain(
+    "Private orchid guide",
+  );
+  expect(
+    (
+      await guest.request.get(path + "sites/" + other.id + "/preview/")
+    ).status(),
+  ).toBe(404);
+  const lockedBackup = (await (await post(base + "backups", {})).json()).id;
+  const exported = await get(base + "backups/" + lockedBackup);
+  expect(JSON.stringify(exported)).not.toContain("s1$");
+  expect(JSON.stringify(exported)).not.toContain(protection.password);
+  const restored = (
+    await (
+      await post(base + "backups/" + lockedBackup + "/restore", {
+        name: "Protected copy",
+      })
+    ).json()
+  ).id;
+  expect((await p.get(path + "sites/" + restored + "/report")).status()).toBe(
+    409,
+  );
+  const sourceCopy = (await get("sites/" + restored + "/pages")).find(
+    (p: { slug: string }) => p.slug === article.slug,
+  );
+  const duplicate = await post(
+    "sites/" + restored + "/pages/" + sourceCopy.id + "/duplicate",
+    { title: "Second copy", slug: "blog/second", version: sourceCopy.version },
+  );
+  expect(duplicate.status()).toBe(201);
+  const duplicateId = (await duplicate.json()).id;
+  expect(
+    (await get("sites/" + restored + "/pages")).find(
+      (p: { id: string }) => p.id === duplicateId,
+    ).locked,
+  ).toBe(1);
   await guest.close();
   await page.goto("/");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.getByRole("button", { name: /Catalog/ }).click();
+  await button("Blog");
+  await button("Page access For members");
+  await expect(page.getByLabel("New page password")).toHaveValue("");
+  await button("Close");
   await button("Collections");
+  await page.getByRole("button", { name: /Guides/ }).click();
+  await button("New item");
+  await page.getByRole("dialog").getByLabel("Cover").selectOption(asset);
+  await page.getByRole("dialog").getByLabel("Photos").selectOption([asset]);
+  await page.getByRole("combobox", { name: /Guide/ }).selectOption(visible);
+  await page.getByRole("combobox", { name: /^Notes/ }).selectOption(hidden);
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.type("New entry");
+  await button("Save");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Description · New entry")).toBeVisible();
+  await button("All collections");
   await page.getByRole("button", { name: /Linked stock/ }).click();
   await button("New item");
   await page
@@ -255,6 +436,40 @@ test("CMS relationships, display fields and isolated recovery", async ({
       });
       expect(created.ok()).toBeTruthy();
     }
+    const card = {
+      ...element("collection"),
+      binding: { collection: guideId, fields: [0, 1, 2, 3], limit: 2 },
+    };
+    expect(
+      (
+        await post(base + "pages", {
+          kind: "page",
+          slug: "guides",
+          title: "Guides",
+          document: {
+            ...document,
+            search: {
+              icon: asset,
+              schema: "Event",
+              date: "2029-01-31",
+              venue: "Orchid Hall",
+            },
+            blocks: [...document.blocks, card],
+          },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    const missing = await post(base + "pages", {
+      kind: "page",
+      slug: "missing",
+      title: "Page unavailable",
+      document: {
+        ...document,
+        notFound: true,
+        blocks: [element("h1", "Try another address")],
+      },
+    });
+    expect(missing.status()).toBe(201);
     const { versions } = await get(base + "report");
     const release = await post(base + "publish", {
       versions,
@@ -263,6 +478,57 @@ test("CMS relationships, display fields and isolated recovery", async ({
     });
     expect(release.status()).toBe(201);
     const { id } = await release.json();
+    const publicRoot = "/s/" + source.id + "/";
+    const visitor = await browser.newContext({ baseURL });
+    expect((await visitor.request.get(draftPreview)).status()).toBe(401);
+    const absent = await visitor.request.get(publicRoot + "no/such/page");
+    expect(absent.status()).toBe(404);
+    expect(await absent.text()).toContain("Try another address");
+    expect(
+      await (
+        await visitor.request.get(publicRoot + "sitemap-index.xml")
+      ).text(),
+    ).toContain("sitemap.xml");
+    expect(
+      await (await visitor.request.get(publicRoot + "sitemap.xml")).text(),
+    ).not.toContain("/missing");
+    const lockedUrl = publicRoot + article.slug;
+    const gate = await visitor.request.get(lockedUrl);
+    expect(await gate.text()).not.toContain("Private orchid guide");
+    expect(await gate.text()).toContain("Page password");
+    expect(
+      await (await visitor.request.get(publicRoot + "feed.xml")).text(),
+    ).not.toContain("Secret excerpt");
+    expect(
+      await (await visitor.request.get(publicRoot + "sitemap.xml")).text(),
+    ).not.toContain(article.slug);
+    const unlock = (password: string) =>
+      visitor.request.post(publicRoot + "_unlock/" + id + "/" + pageId, {
+        form: { password },
+      });
+    expect((await unlock("bad")).status()).toBe(403);
+    const unlocked = await unlock(protection.password);
+    expect(unlocked.headers()["cache-control"]).toContain("no-store");
+    expect(await unlocked.text()).toContain("Private orchid guide");
+    const livePage = await visitor.newPage();
+    await livePage.goto(lockedUrl);
+    await livePage.getByLabel("Page password").fill(protection.password);
+    await livePage.getByRole("button", { name: "Open page" }).click();
+    await expect(
+      livePage.getByRole("heading", { name: "Private orchid guide" }),
+    ).toBeVisible();
+    expect(
+      (
+        await post(accessPath, {
+          ...protection,
+          version: 1,
+          password: "replacement-example",
+        })
+      ).ok(),
+    ).toBeTruthy();
+    expect((await unlock(protection.password)).status()).toBe(403);
+    expect((await unlock("replacement-example")).status()).toBe(200);
+    await visitor.close();
     const archive = "/s/" + source.id + "/_archive";
     expect(await (await p.get(archive)).text()).toContain(archive + "/2");
     expect(await (await p.get(archive + "/2")).text()).toContain("Entry 0");
@@ -270,8 +536,61 @@ test("CMS relationships, display fields and isolated recovery", async ({
     const zip = unzipSync(
       await (await p.get(path + base + "releases/" + id + "/export")).body(),
     );
+    expect(
+      Object.values(zip).every(
+        (bytes) => !Buffer.from(bytes).includes("Private orchid guide"),
+      ),
+    ).toBe(true);
+    expect(strFromU8(zip["404.html"])).toContain("Try another address");
+    expect(zip["sitemap-index.xml"]).toBeDefined();
+    const html = strFromU8(zip["guides/index.html"]);
+    expect(html).toContain(
+      '<link rel="icon" href="../_media/' + asset + '.png">',
+    );
+    expect(html).toContain('datetime="2029-01-31"');
+    expect(html).toContain('"@type":"Event"');
+    expect(html).toContain("<strong>&lt;Garden&gt;</strong>");
+    expect(html).toContain('alt="Blue iris"');
+    expect(html).toContain("../_media/" + asset + ".png");
+    expect(html).toContain("../_files/" + visible);
+    expect(zip["_media/" + asset + ".png"]).toBeDefined();
+    expect(zip["_files/" + visible]).toBeDefined();
+    expect(zip["_files/" + hidden]).toBeUndefined();
+    expect(
+      (await p.get("/s/" + source.id + "/_files/" + hidden)).status(),
+    ).toBe(404);
     expect(strFromU8(zip["_archive/2/index.html"])).toContain(
       "../../blog/entry-0/index.html",
+    );
+  });
+  await test.step("Create independent draft from a workspace layout", async () => {
+    const text = element("h1", "Reusable header");
+    const layout = (
+      await (
+        await post(base + "layouts", {
+          format: "flow-layout",
+          schema: 1,
+          title: "Editorial header",
+          revision: 1,
+          blocks: [text],
+        })
+      ).json()
+    ).id;
+    await button("Pages");
+    await button("New page");
+    await page.getByLabel("Page template").selectOption(layout);
+    await page.locator('input[name="title"]').fill("Another article");
+    await page.locator('input[name="slug"]').fill("team/design");
+    await button("Create draft");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const entry = (await get(base + "pages")).find(
+      (r: { slug: string }) => r.slug === "team/design",
+    );
+    const block = (await get(base + "pages/" + entry.id)).document.blocks[0];
+    expect(block.text).toBe(text.text);
+    expect(block.id).not.toBe(text.id);
+    expect((await p.get("/s/" + source.id + "/team/design")).status()).toBe(
+      404,
     );
   });
 });

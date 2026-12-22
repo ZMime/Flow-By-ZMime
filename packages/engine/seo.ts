@@ -88,7 +88,7 @@ export function siteIssues(pages: Draft[]) {
   const titles = new Set<string>(),
     descriptions = new Set<string>();
   for (const p of pages) {
-    const title = p.title.toLowerCase(),
+    const title = (p.document.search?.title ?? p.title).toLowerCase(),
       desc = p.document.description.trim().toLowerCase();
     if (titles.has(title)) issues.push("/" + p.slug + " · Duplicate title.");
     if (desc && descriptions.has(desc))

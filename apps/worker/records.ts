@@ -2,6 +2,28 @@ import { z } from "zod";
 import { choices } from "../../packages/sdk/extensions";
 import { name } from "../../packages/core";
 import { query, fail, access, login, type C } from "./service";
+import { rich } from "../../packages/engine";
+const imageId = z.string().regex(/^[a-f0-9]{64}$/);
+const fileId = z.string().regex(/^[a-f0-9]{64}\.(?:pdf|txt)$/);
+const gallery = z
+  .array(imageId)
+  .min(1)
+  .max(12)
+  .refine((v) => new Set(v).size === v.length);
+const mediaTypes = ["image", "images", "file"];
+const structured = ["rich", "multiple", ...mediaTypes];
+function encoded(schema: z.ZodType, max: number) {
+  return z
+    .string()
+    .max(max)
+    .refine((text) => {
+      try {
+        return schema.safeParse(JSON.parse(text)).success;
+      } catch {
+        return false;
+      }
+    });
+}
 const definition = z
   .array(
     z
@@ -9,6 +31,10 @@ const definition = z
         label: name,
         type: z.enum([
           "text",
+          "rich",
+          "image",
+          "images",
+          "file",
           "number",
           "email",
           "url",
@@ -65,7 +91,7 @@ export const fields = definition.refine(
       )
         return false;
       if (field.initial === undefined) return true;
-      if (field.target || field.type === "multiple") return false;
+      if (field.target || structured.includes(field.type)) return false;
       try {
         cell(field, field.initial);
         return true;
@@ -91,6 +117,18 @@ export function parseItem(schema: Shape, values: unknown) {
 }
 function cell(f: Shape[number], value: unknown) {
   return {
+    image: imageId,
+    images: encoded(gallery, 1000),
+    file: fileId,
+    rich: encoded(rich, 20000).refine((text) => {
+      try {
+        return rich
+          .parse(JSON.parse(text))
+          .content.some((p) => p.content?.some((t) => t.text.trim()));
+      } catch {
+        return false;
+      }
+    }),
     "datetime-local": z.iso
       .datetime({ local: true, precision: -1 })
       .refine((v) => !v.endsWith("Z")),
@@ -157,7 +195,7 @@ export function checkTargets(shape: Shape, schemas: Map<string, Shape>) {
       !label ||
       label.target ||
       label.type === "json" ||
-      label.type === "multiple"
+      structured.includes(label.type)
     )
       fail(400, "Choose a simple display field in a collection on this site.");
   }
@@ -190,12 +228,46 @@ async function labels(c: C, site: string, shape: Shape, rows: unknown[][]) {
     values.set(JSON.stringify(refs[n]), label);
   return values;
 }
+export function attachments(shape: Shape, row: unknown[]): string[] {
+  return shape.flatMap(({ type }, i) => {
+    if (row[i] == null || !mediaTypes.includes(type)) return [];
+    return type === "images"
+      ? gallery.parse(JSON.parse(String(row[i])))
+      : [String(row[i])];
+  });
+}
+type Attachment = { id: string; name: string; alt: string };
+async function loadAttachments(
+  c: C,
+  site: string,
+  shape: Shape,
+  rows: unknown[][],
+) {
+  const ids = new Set(rows.flatMap((row) => attachments(shape, row)));
+  const result = new Map<string, Attachment>();
+  if (!ids.size) return result;
+  const keys = JSON.stringify([...ids]);
+  const found = await query(
+    c,
+    `SELECT a.id,a.name,coalesce(m.alt,'') alt FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? AND a.id IN (SELECT value FROM json_each(?))
+ UNION ALL SELECT id,name,'' alt FROM site_resources WHERE site=? AND id IN (SELECT value FROM json_each(?))`,
+    site,
+    keys,
+    site,
+    keys,
+  ).all<Attachment>();
+  for (const item of found.results) result.set(item.id, item);
+  if (result.size !== ids.size)
+    fail(400, "Choose images and documents from this website.");
+  return result;
+}
 export async function checkReferences(
   c: C,
   site: string,
   shape: Shape,
   rows: unknown[][],
 ) {
+  await loadAttachments(c, site, shape, rows);
   const targets = shape.flatMap((f) => (f.target ? [f.target.collection] : []));
   if (!targets.length) return;
   const cols = await query(
@@ -217,6 +289,7 @@ export async function displayRows(
   site: string,
   collection: string,
   rows: { data: unknown[] }[],
+  summary = false,
 ) {
   if (!rows.length) return rows;
   const raw = await query(
@@ -227,6 +300,12 @@ export async function displayRows(
   ).first<string>("fields");
   if (!raw) fail(404, "Collection unavailable.");
   const shape = fields.parse(JSON.parse(raw));
+  const media = await loadAttachments(
+    c,
+    site,
+    shape,
+    rows.map((r) => r.data),
+  );
   const values = await labels(
     c,
     site,
@@ -237,6 +316,26 @@ export async function displayRows(
     data: data.map((v, i) => {
       const { type, target } = shape[i];
       if (v == null) return v;
+      if (type === "rich") {
+        const doc = rich.parse(JSON.parse(String(v)));
+        return summary
+          ? doc.content
+              .map((p) => p.content?.map((t) => t.text).join(""))
+              .join(" ")
+          : { kind: "rich", doc };
+      }
+      if (mediaTypes.includes(type)) {
+        const entries = attachments([shape[i]], [v]).map((id) =>
+          media.get(id)!,
+        );
+        if (summary) return entries.map((x) => x.name).join(", ");
+        return type === "file"
+          ? { kind: "file", id: entries[0].id, name: entries[0].name }
+          : {
+              kind: "images",
+              images: entries.map(({ id, alt }) => ({ id, alt })),
+            };
+      }
       if (type === "multiple") return JSON.parse(String(v)).join(", ");
       if (!target) return v;
       return idsOf(type, v)

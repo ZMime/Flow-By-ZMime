@@ -1,3 +1,4 @@
+import { copyLayout } from "../../packages/engine/template";
 import { materialize, DraftImport, type Imported } from "./DraftImport";
 import { translationStatus } from "../../packages/engine/coverage";
 import { uploadImage, convertImage } from "./imageTools";
@@ -12,9 +13,10 @@ import {
   Plus,
   ChevronRight,
 } from "lucide-react";
-import { can, type Site } from "../../packages/core";
+import { can, templates, type Site } from "../../packages/core";
 import {
   element,
+  starter,
   type Summary,
   type Page,
   type Asset,
@@ -23,12 +25,45 @@ import { Modal, api, useTask, Submit } from "./ui";
 const Collections = lazy(() => import("./Collections"));
 const Designer = lazy(() => import("../designer/Designer"));
 export default function Content({ site }: { site: Site }) {
+  const [policy, setPolicy] = useState<{
+    id: string;
+    title: string;
+    accessVersion: number;
+    locked: number;
+  }>();
+  const [layouts, setLayouts] = useState<
+    { id: string; title: string; revision: number }[]
+  >([]);
+  async function draftDocument(form: FormData, title: string) {
+    const pick = form.get("template");
+    if (!imported && typeof pick === "string" && pick) {
+      const template = templates.find((t) => t === pick);
+      if (template) return starter({ ...site, name: title, template }).document;
+      const blocks = copyLayout(await api(base + "layouts/" + pick));
+      return { schema: 1, blocks, description: "", noindex: false };
+    }
+    return {
+      schema: 1,
+      noindex: false,
+      ...(await materialize(
+        base,
+        title,
+        (post ? "blog/" : "") + form.get("slug"),
+        imported,
+      )),
+    };
+  }
   const [downloading, download] = useState(false);
   const [imported, source] = useState<Imported | null>();
   const [duplicate, setDuplicate] = useState<Summary>();
   const [tab, T] = useState("Pages"),
     [pages, P] = useState<
-      (Summary & { language: string | null; translationKey: string | null })[]
+      (Summary & {
+        accessVersion: number;
+        locked: number;
+        language: string | null;
+        translationKey: string | null;
+      })[]
     >([]),
     [modal, M] = useState(false),
     [editing, E] = useState<Page>();
@@ -94,6 +129,10 @@ export default function Content({ site }: { site: Site }) {
                 onClick={() => {
                   source(undefined);
                   setDuplicate(undefined);
+                  if (can(site.role, "manage"))
+                    void run(async () =>
+                      setLayouts(await api(base + "layouts")),
+                    );
                   M(true);
                 }}
               >
@@ -118,6 +157,24 @@ export default function Content({ site }: { site: Site }) {
                   </small>
                   <ChevronRight />
                 </button>
+                {!p.archived && (
+                  <a
+                    href={"/api/v1/" + base + "preview/" + p.slug}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={"Team preview " + p.title}
+                  >
+                    Preview
+                  </a>
+                )}
+                {!p.archived && can(site.role, "manage") && (
+                  <button
+                    aria-label={"Page access " + p.title}
+                    onClick={() => setPolicy(p)}
+                  >
+                    {p.locked ? "Protected" : "Access"}
+                  </button>
+                )}
                 {edit && (
                   <a
                     aria-label={"Export JSON " + p.title}
@@ -143,6 +200,80 @@ export default function Content({ site }: { site: Site }) {
             ))}
           {!pages.some((p) => p.kind === (post ? "post" : "page")) && (
             <p>No {post ? "posts" : "pages"} yet.</p>
+          )}
+          {policy && (
+            <Modal
+              title={"Access · " + policy.title}
+              close={() => setPolicy(undefined)}
+            >
+              <p>
+                Protect this page or post with a separate password. It applies
+                to the next full release. Previously public copies stay public
+                until replaced. Rotating the password also changes access to an
+                existing protected release.
+              </p>
+              <p>
+                Use text and layout only. Remove images, fonts, downloads and
+                forms before publishing. Signed-in site members can still read
+                drafts and previews.
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const password = new FormData(e.currentTarget).get(
+                    "password",
+                  );
+                  void run(async () => {
+                    await api(base + "pages/" + policy.id + "/access", {
+                      version: policy.accessVersion,
+                      enabled: true,
+                      password,
+                    });
+                    await refresh();
+                    setPolicy(undefined);
+                  });
+                }}
+              >
+                <label>
+                  New page password
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={12}
+                    maxLength={256}
+                  />
+                </label>
+                <Submit busy={busy}>
+                  {policy.locked ? "Change page password" : "Require password"}
+                </Submit>
+              </form>
+              {!!policy.locked && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Remove the password requirement for the next full release? The current password stops working immediately.",
+                      )
+                    )
+                      void run(async () => {
+                        await api(base + "pages/" + policy.id + "/access", {
+                          version: policy.accessVersion,
+                          enabled: false,
+                          confirm: true,
+                        });
+                        await refresh();
+                        setPolicy(undefined);
+                      });
+                  }}
+                >
+                  Remove protection
+                </button>
+              )}
+              {error}
+            </Modal>
           )}
           {modal && (
             <Modal
@@ -174,16 +305,7 @@ export default function Content({ site }: { site: Site }) {
                           title,
                           slug: (post ? "blog/" : "") + f.get("slug"),
                           kind: post ? "post" : "page",
-                          document: {
-                            schema: 1,
-                            noindex: false,
-                            ...(await materialize(
-                              base,
-                              title,
-                              (post ? "blog/" : "") + f.get("slug"),
-                              imported,
-                            )),
-                          },
+                          document: await draftDocument(f, title),
                         });
                     await open(result.id);
                     M(false);
@@ -196,6 +318,30 @@ export default function Content({ site }: { site: Site }) {
                     post={post}
                     change={source}
                   />
+                )}
+                {!duplicate && imported === undefined && (
+                  <label>
+                    Page template
+                    <select name="template">
+                      <option value="">Heading and rich text</option>
+                      <optgroup label="Starter layouts">
+                        {templates.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {layouts.length > 0 && (
+                        <optgroup label="Workspace layouts">
+                          {layouts.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.title} · revision {l.revision}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                  </label>
                 )}
                 <div key={imported?.blocks[0]?.id}>
                   <label>
@@ -249,6 +395,7 @@ export function Media({
     folder: string;
     drafts: number;
     components: number;
+    records: number;
     created: number;
   };
   const [selected, select] = useState<Photo[]>([]),
@@ -522,7 +669,8 @@ export function Media({
               <small>
                 {i.bytes.toLocaleString()} bytes ·{" "}
                 {new Date(i.created).toLocaleDateString()} · Direct references
-                in {i.drafts} drafts and {i.components} components
+                in {i.drafts} drafts, {i.components} components and {i.records}{" "}
+                records
               </small>
               {edit && (
                 <details>

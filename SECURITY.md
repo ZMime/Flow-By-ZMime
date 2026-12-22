@@ -35,3 +35,11 @@ OTPAuth handles six-digit time-based codes. The Worker stores a JWE-encrypted se
 Design references include [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238.html) and the [OWASP MFA guidance](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html).
 
 Managed MCP is optional. Limit the public client registry to independently verified callback addresses and minimum permission sets. A public client ID is not a secret. Check the callback and selected website before approving. Revoke a managed connection from its website before decommissioning or changing the client. Keep authorization codes, verifiers and token responses out of logs. The provider-specific setup above still applies to independent issuers.
+
+## Protected page boundary
+
+Site managers set page passwords. The database stores a salted verifier separately from draft documents. Use a unique password for each audience. Team members with site read permission can still view the draft. People with draft export or backup access can obtain its contents. Restrict access to backups and original release archives.
+
+A protected release contains a public password prompt and a separate private HTML object. A password submission must match the active release and current page verifier. Successful responses are sandboxed and marked private and no-store. No unlock cookie is issued. Requests are throttled by address, site and page. Public prompts and site links may reveal the path or title. The feature does not retract copies of older public pages.
+
+Only text and layout content can be protected. Media and form delivery operate under separate permission rules. Copies and restored sites retain the protection requirement without copying a password. Workspace transfers invalidate page passwords. Set replacements before publishing again. Team preview URLs require a signed-in session for the site and do not grant access by themselves.

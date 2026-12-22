@@ -137,3 +137,63 @@ it("groups only indexed posts, links related posts and renders a cover with acce
   expect(html).toContain('href="/next"');
   expect(html).not.toContain("private");
 });
+it("escapes separate search and social titles and links only configured ancestors", () => {
+  const p = home();
+  p.slug = "team/design";
+  p.title = "Design </script>";
+  p.document.search = {
+    title: "Search & find",
+    socialTitle: "People <design>",
+    socialDescription: 'Hello "you"',
+    breadcrumbs: true,
+    schema: "Service",
+  };
+  const html = render(p, "en", "https://example.org/", "", [], undefined, {
+    library: initial.data,
+    records: {},
+    directory: [
+      { slug: "team", title: "The team" },
+      { slug: "", title: "Home" },
+      { slug: "teamwork", title: "Other" },
+    ],
+  });
+  expect(html).toContain("<title>Search &amp; find</title>");
+  expect(html).toContain('property="og:title" content="People &lt;design&gt;"');
+  expect(html).toContain(
+    'name="twitter:description" content="Hello &quot;you&quot;"',
+  );
+  expect(html).not.toContain("Design </script>");
+  const entries = Array.from(
+    html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
+    (m) => JSON.parse(m[1]),
+  );
+  expect(entries[0]["@type"]).toBe("Service");
+  expect(
+    entries[1].itemListElement.map((x: { name: string }) => x.name),
+  ).toEqual(["Home", "The team", p.title]);
+});
+
+it("uses disclosure paragraphs for FAQ markup and displays event facts", () => {
+  const p = home();
+  const question = element("details", "Where?");
+  p.document.blocks.push(
+    question,
+    element("p", "At <the hall>", {}, question.id),
+  );
+  p.document.search = { schema: "FAQPage" };
+  const compile = () => render(p, "en", "https://example.org/", "", []);
+  const json = compile().match(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+  )![1];
+  expect(JSON.parse(json).mainEntity[0].acceptedAnswer.text).toBe(
+    "At <the hall>",
+  );
+  expect(json).not.toContain("<the hall>");
+  p.document.search = {
+    schema: "Event",
+    date: "2028-02-29",
+    venue: "Hall & Garden",
+  };
+  expect(compile()).toContain('datetime="2028-02-29"');
+  expect(compile()).toContain("Hall &amp; Garden");
+});

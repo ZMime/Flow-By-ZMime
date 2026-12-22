@@ -86,3 +86,11 @@ Migration 0034 preserves read grants and adds an explicit editor flag for draft 
 References are scoped by site, collection and record ID. Immutable column definitions select one scalar display field. The dashboard, imports and MCP use the same field validation and check linked IDs against D1. No record deletion endpoint exists. Rendering resolves one level of references and uses the same escaped text renderer as other fields. The shared release fingerprint includes resolved labels. Site snapshots preserve composite keys and reject dangling references. Earlier snapshots without row IDs still restore with newly assigned IDs.
 
 Release comparisons read two site-scoped manifests without loading draft values or modifying the live pointer. Publisher verification reads the stored file bytes separately and checks every listed hash. This does not verify external domain configuration or live delivery.
+
+## Media, previews and page access
+
+Collection records retain scalar cells. The Worker validates rich document JSON using the designer schema. Image IDs and file IDs resolve against the owning site's library. Display rows carry typed metadata for the renderer. The renderer records selected files after applying row limits and language fallback. Publication copies only referenced bytes and verifies their digests. Signed-in draft previews compile in memory, use the installation's authenticated media endpoints and disable forms.
+
+Migration 0035 stores page access separately from editable documents. Versioned changes require the current workspace manager. Restores, duplicates and workspace transfers retain a locked state with no usable verifier. The new manager must set a password. The release fingerprint includes protection versions. Activation checks the site's current protected page IDs against the release manifest before replacing the R2 pointer. D1 changes and R2 pointer replacement remain separate operations.
+
+Protected HTML is a private release object. Only the generic prompt is served through the public page cache. The unlock endpoint checks the active release and current verifier before returning uncached content. Original recovery archives are private. Ordinary static ZIPs omit protected bodies. Custom 404 responses use a separate release object and missing media requests never receive the HTML fallback.

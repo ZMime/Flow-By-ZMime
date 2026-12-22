@@ -1,3 +1,4 @@
+import { passwordForm, protectedPages, unlock } from "./pageAccess";
 import { settings } from "./providers";
 import { checkResources, resourceHeaders } from "./resources";
 import { domainMap, siteURL, aliasTarget, domainStatus } from "./domains";
@@ -44,6 +45,7 @@ import { measure } from "./analytics";
 import { receive } from "./forms";
 import {
   formReady,
+  faqEntries,
   audit as inspect,
   type Asset,
   type Page,
@@ -97,6 +99,13 @@ export async function publicRoute(c: C) {
   if (c.req.method === "POST") {
     const parts = path.split("/");
     if (
+      parts[0] === "_unlock" &&
+      parts.length === 3 &&
+      parts[1] === value.id &&
+      uuid.safeParse(parts[2]).success
+    )
+      return unlock(c, id, value.id, parts[2]);
+    if (
       parts.length !== 4 ||
       parts[0] !== "_submit" ||
       !parts.slice(1).every((id) => uuid.safeParse(id).success)
@@ -123,6 +132,7 @@ export async function publicRoute(c: C) {
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
   const xml =
       /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(path) ||
+      path === "sitemap-index.xml" ||
       path === "sitemap.xml" ||
       path === "feed.xml",
     txt = path === "robots.txt";
@@ -145,7 +155,24 @@ export async function publicRoute(c: C) {
   let response = hit;
   if (!response) {
     const obj = await c.env.BUCKET.get(dir + file);
-    if (!obj) return c.notFound();
+    if (!obj) {
+      if (resource || png || xml || txt || path.startsWith("_"))
+        return c.notFound();
+      const fallback = await c.env.BUCKET.get(dir + "pages/_missing.html");
+      if (!fallback) return c.notFound();
+      return new Response(c.req.method === "HEAD" ? null : fallback.body, {
+        status: 404,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "X-Content-Type-Options": "nosniff",
+          "X-Robots-Tag": "noindex",
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy":
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; font-src https: http:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        },
+      });
+    }
     response = new Response(obj.body, {
       headers: {
         "Content-Type": png
@@ -181,6 +208,7 @@ export async function snapshot(
   s: Site,
   release: string = crypto.randomUUID(),
   selected?: string,
+  previewBase?: string,
 ) {
   let baseline: { id: string; manifest: Manifest } | undefined;
   if (selected) {
@@ -237,6 +265,32 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   if (pageRows.length > 25)
     fail(400, "Publish up to 25 pages per site in this preview.");
   const pages = pageRows.map(decode);
+  const protectedIds = await protectedPages(c.env, s.id);
+  const locked = pages
+    .filter((p) => protectedIds.has(p.id))
+    .map((p) => p.id)
+    .sort();
+  for (const p of pages)
+    if (protectedIds.has(p.id)) {
+      p.document.noindex = true;
+      if (!protectedIds.get(p.id)?.ready && !previewBase)
+        fail(
+          409,
+          "Set a new page password for " + p.title + " before publishing.",
+        );
+    }
+  const errorPages = pages.filter((p) => p.document.notFound);
+  if (errorPages.length > 1)
+    fail(409, "Choose just one custom 404 page for this site.");
+  const missing = errorPages[0];
+  if (missing) {
+    if (missing.kind !== "page" || !missing.slug || locked.includes(missing.id))
+      fail(400, "Choose a public page other than Home for the 404 response.");
+    missing.document.noindex = true;
+  }
+  const directory = pages
+    .filter((p) => !locked.includes(p.id) && !p.document.notFound)
+    .map(({ slug, title }) => ({ slug, title }));
   const language = (p: Page) => p.document.language ?? s.locale;
   const languages = new Set(pages.map(language));
   const group = (p: Page) =>
@@ -285,6 +339,8 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     }
   }
   const blocks = pages.flatMap((p) => p.document.blocks);
+  if (missing?.document.blocks.some((b) => b.form))
+    fail(400, "Remove forms from the custom 404 page.");
   const forms = blocks.filter((b) => b.form);
   for (const b of forms)
     if (
@@ -300,6 +356,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     );
   await checkLinks(c, s.id, blocks, design.data);
   const resources = await checkResources(c, s.id, blocks);
+  const downloads = new Set<string>();
   const records = await getRecords(c, s.id, blocks);
   const weights: {
     page: string;
@@ -319,10 +376,13 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   }
   const blog = blogIndex(pages);
   const media = new Set<string>();
-  const base = siteURL(c, s.id),
+  const base = previewBase ?? siteURL(c, s.id),
     checks = pages.flatMap((p) => publicationIssues(plugins, p)),
     warnings: string[] = [
       ...siteIssues(pages),
+      ...pages
+        .filter((p) => locked.includes(p.id))
+        .map((p) => p.title + " · Password required"),
       ...checks.map(
         (check) => (check.blocking ? "Release blocked · " : "") + check.message,
       ),
@@ -388,12 +448,42 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
           p.title + " · Missing translations · " + missing.join(", "),
         );
     }
+    const search = p.document.search;
+    if (search?.icon && !assets.some((a) => a.id === search.icon))
+      fail(400, "Choose a site image for the favicon.");
+    if (
+      p.kind === "page" &&
+      search?.schema === "Event" &&
+      (!search.date || !search.venue)
+    )
+      fail(400, "Add an event date and venue for " + p.title + ".");
+    if (
+      p.kind === "page" &&
+      search?.schema === "FAQPage" &&
+      !faqEntries(p.document.blocks).length
+    )
+      fail(400, "Add FAQ questions with paragraph answers to " + p.title + ".");
     const cover = p.kind === "post" ? p.document.article?.featured : undefined;
     if (cover) {
       if (!assets.some((a) => a.id === cover))
         fail(400, "Choose a valid featured image.");
       media.add(cover);
     }
+    if (
+      locked.includes(p.id) &&
+      !previewBase &&
+      (cover ||
+        p.document.blocks.some(
+          (b) => b.image || b.smallImage || b.fontFile || b.download || b.form,
+        ))
+    )
+      fail(
+        400,
+        "Protected pages support text and layout only. Remove media, fonts, downloads and forms from " +
+          p.title +
+          ".",
+      );
+    const recordFiles = new Set<string>();
     let html = render(
       { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
       s.locale,
@@ -401,11 +491,16 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       base + "_media/",
       assets,
       undefined,
-      { library: design.data, records },
+      { library: design.data, records, recordFiles, directory },
       base + "_submit/" + release + "/" + p.id + "/",
       variants,
       blog,
     );
+    if (locked.includes(p.id) && !previewBase && recordFiles.size)
+      fail(400, "Remove linked collection media from protected pages.");
+    for (const key of recordFiles)
+      if (key.includes(".")) downloads.add(key);
+      else media.add(key);
     if (!p.slug && verification)
       html = html.replace(
         "</head>",
@@ -423,6 +518,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       assets
         .filter(
           (a) =>
+            recordFiles.has(a.id) ||
             a.id === cover ||
             p.document.blocks.some(
               (b) => b.image === a.id || b.smallImage === a.id,
@@ -449,6 +545,11 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       warnings.push(
         p.title + " · Initial HTML, fonts and images exceed 200 KB.",
       );
+    if (locked.includes(p.id) && !previewBase) {
+      add("private/" + p.id + ".html", html);
+      html = passwordForm(base + "_unlock/" + release + "/" + p.id);
+    }
+    if (p === missing) add("pages/_missing.html", html);
     add("pages/" + (p.slug || "_home") + ".html", html);
   }
   for (let n = 1; n <= archiveCount(blog); n++)
@@ -475,10 +576,28 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       );
       if (entries.length) add("sitemap-" + code + ".xml", sitemap(entries));
     }
+  const maps = Array.from(files.keys()).filter((key) =>
+    /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(key),
+  );
+  if (!maps.length) maps.push("sitemap.xml");
+  add(
+    "sitemap-index.xml",
+    '<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+      maps
+        .map(
+          (path) => "<sitemap><loc>" + escape(base + path) + "</loc></sitemap>",
+        )
+        .join("") +
+      "</sitemapindex>",
+  );
   add(
     "robots.txt",
-    "User-agent: *\nAllow: /\nSitemap: " + base + "sitemap.xml\n",
+    "User-agent: *\nAllow: /\nSitemap: " +
+      base +
+      (languages.size > 1 ? "sitemap-index.xml\n" : "sitemap.xml\n"),
   );
+  for (const file of await checkResources(c, s.id, [], downloads))
+    if (!resources.some((r) => r.id === file.id)) resources.push(file);
   bytes += resources.reduce((n, x) => n + x.bytes, 0);
   if (bytes > 7500000) fail(400, "Release exceeds 7.5 MB.");
   const shared = digest(
@@ -490,6 +609,9 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       design.version,
       Object.entries(records).sort(([a], [b]) => a.localeCompare(b)),
       plugins.version,
+      ...(locked.length
+        ? [locked.map((id) => [id, protectedIds.get(id)!.version])]
+        : []),
     ]),
   );
   if (baseline && baseline.manifest.shared !== shared)
@@ -498,6 +620,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       "Shared content, design or site settings changed. Review a full release.",
     );
   return {
+    locked,
     shared,
     plugins,
     resources,
@@ -567,6 +690,42 @@ publishing.get("/releases", async (c) => {
     releases,
   });
 });
+publishing.get("/preview/*", async (c) => {
+  const site = await access(c);
+  const root = "/api/v1/sites/" + site.id + "/preview/";
+  const url = new URL(c.req.url);
+  const slug = url.pathname.slice(root.length);
+  if (
+    !url.pathname.startsWith(root) ||
+    (!archivePattern.test(slug) && !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(slug))
+  )
+    return c.notFound();
+  const base = url.origin + root;
+  const { files } = await snapshot(c, site, undefined, undefined, base);
+  const page = files.get("pages/" + (slug || "_home") + ".html");
+  if (!page) return c.notFound();
+  c.header(
+    "Content-Security-Policy",
+    "sandbox allow-same-origin; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  );
+  c.header("X-Robots-Tag", "noindex, nofollow");
+  c.header("Cache-Control", "private,no-store");
+  return c.html(
+    page
+      .replaceAll(
+        base + "_media/",
+        url.origin + "/api/v1/sites/" + site.id + "/media/",
+      )
+      .replaceAll(
+        base + "_files/",
+        url.origin + "/api/v1/sites/" + site.id + "/files/",
+      )
+      .replace(
+        /<form [^>]*>[\s\S]*?<\/form>/g,
+        "<p>Forms are off in this preview.</p>",
+      ),
+  );
+});
 publishing.get("/report", async (c) => {
   const s = await access(c);
   const selected = uuid.optional().parse(c.req.query("page"));
@@ -598,8 +757,17 @@ export async function publishRelease(
   )
     fail(400, "Choose a future time within one year.");
   const id = crypto.randomUUID();
-  const { media, files, report, routes, pages, shared, resources, plugins } =
-    await snapshot(c, s, id, input.page);
+  const {
+    locked,
+    media,
+    files,
+    report,
+    routes,
+    pages,
+    shared,
+    resources,
+    plugins,
+  } = await snapshot(c, s, id, input.page);
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
     fail(409, "A draft changed. Review the current pages before publishing.");
   if (report.blocked)
@@ -609,6 +777,7 @@ export async function publishRelease(
     );
   const dir = prefix(s.id, id);
   const manifest: Manifest = {
+    locked,
     shared,
     routes,
     files: Array.from(files, ([key, value]) => ({

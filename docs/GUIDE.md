@@ -286,3 +286,19 @@ In Collections, select individual rows or Select this page. Click Edit selected,
 ## Browsing a published blog
 
 Follow All posts on a published post to open the archive. Each archive page lists up to eight indexable posts in order of most recent edit. The first page also holds author, category and tag sections. Numbered pages appear automatically on the next release. They are included in the static ZIP.
+
+## Starting and previewing pages
+
+Choose New page or New blog post. Page template offers the 13 starter layouts and, for workspace managers, saved layout revisions. A saved layout copies its editable blocks into the draft. Imported content and duplicate drafts keep their own layout. Use a path such as team/design to nest a page.
+
+Preview opens the latest saved draft in a new tab. Share this link with signed-in site members. It follows the current draft path and never activates a release. Forms are disabled. The preview compiles the site, so invalid drafts elsewhere may need attention first.
+
+## Protecting a page or post
+
+Choose Access next to an active draft. Enter a separate password of 12–256 characters. Review the website and publish a full release. The current public version stays available until you replace it. Password rotation takes effect immediately for an already protected page. Removing protection invalidates the old password. Publish a new release to make the page public.
+
+Use text and layout blocks. Remove images, custom fonts, downloads, forms and media fields from protected pages. The regular static ZIP contains a notice in place of private content. Restored or duplicated protected pages need a fresh password. Use Protected next to the page to set one.
+
+## Collection media and formatted text
+
+Upload PNG images and PDF or text documents under Media. Add a Rich text, Image, Image gallery or Document field to a collection. Galleries support up to 12 distinct images per record. Set the default alt text in Media before publishing. Rich text supports paragraphs and inline formatting. Publishing a collection element includes the attachments in its selected fields and rendered rows. Keep private files out of public fields.

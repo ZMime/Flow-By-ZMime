@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Migration 0035 adds versioned page passwords. Team preview links open current drafts. New drafts can start from built-in templates or saved workspace layouts.
+- Collection fields now support rich text, PNG images, galleries and document downloads. Only rendered attachments enter public releases.
+- Added independent search and social titles, social descriptions, breadcrumbs, structured data options, sitemap indexes and a configurable 404 response.
+
 - Link records across collections, set scalar defaults, show conditional fields and preview bulk edits. The collection editor loads on demand. Backups retain linked record IDs.
 - Compare stored releases, verify release objects and browse paginated archives. MCP adds bulk_update_collection_items and compare_releases.
 

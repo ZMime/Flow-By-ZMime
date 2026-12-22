@@ -1,3 +1,4 @@
+import { copyPageAccess } from "./pageAccess";
 import { optimizePNG } from "./optimize";
 import { listAssets, editAsset, storeImage } from "./content";
 import { hashBytes } from "./releases";
@@ -160,20 +161,23 @@ export function editorialTools(
       ).first();
       if (conflict) throw Error("Choose an unused path and ID.");
       if (!input.dryRun) {
-        const saved = await query(
-          c,
-          `INSERT INTO pages(site,id,title,slug,kind,document,author,updated)
+        const [saved] = await c.env.DB.batch([
+          query(
+            c,
+            `INSERT INTO pages(site,id,title,slug,kind,document,author,updated)
  SELECT site,?,?,?,kind,?,?,? FROM pages WHERE site=? AND id=? AND version=? AND archived=0`,
-          input.copy,
-          input.title,
-          input.slug,
-          JSON.stringify(document),
-          login(c).id,
-          Date.now(),
-          input.site,
-          input.page,
-          input.version,
-        ).run();
+            input.copy,
+            input.title,
+            input.slug,
+            JSON.stringify(document),
+            login(c).id,
+            Date.now(),
+            input.site,
+            input.page,
+            input.version,
+          ),
+          copyPageAccess(c, input.site, input.page, input.copy),
+        ]);
         if (!saved.meta.changes) throw Error("Reload the source.");
       }
       return output({
@@ -356,7 +360,7 @@ export function editorialTools(
       tool,
       {
         description:
-          "List image metadata and counts in active drafts and components. Other releases and revisions may still reference these images.",
+          "List image metadata and counts in active drafts, components and collection records. Other releases and revisions may still reference these images.",
         inputSchema: {
           site: id,
           offset: z.number().int().nonnegative().default(0),
@@ -365,7 +369,9 @@ export function editorialTools(
       async (input) => {
         await permit(input.site, tool, "read");
         const rows = (await listAssets(c, input.site)).filter(
-          (r) => tool === "list_assets" || (!r.drafts && !r.components),
+          (r) =>
+            tool === "list_assets" ||
+            (!r.drafts && !r.components && !r.records),
         );
         return output({
           total: rows.length,
@@ -532,7 +538,7 @@ export function editorialTools(
     "validate_structured_data",
     {
       description:
-        "Compile the site and check Flow BlogPosting JSON-LD fields. No external search engine validation.",
+        "Compile the site and check generated JSON-LD fields. No external search engine validation.",
       inputSchema: { site: id, page: id },
     },
     async (input) => {
@@ -541,27 +547,85 @@ export function editorialTools(
       const page = pages.find((p) => p.id === input.page);
       if (!page) throw Error("Page unavailable.");
       const html = files.get("pages/" + (page.slug || "_home") + ".html");
-      const json = html?.match(
-        /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
-      )?.[1];
-      if (!json)
-        return output({ present: false, expected: page.kind === "post" });
-      const parsed = z
-        .object({
-          "@context": z.literal("https://schema.org"),
-          "@type": z.literal("BlogPosting"),
-          headline: z.literal(page.title),
-          url: z.url(),
-          description: z.string(),
-          author: z
-            .object({ "@type": z.literal("Person"), name: z.string() })
-            .optional(),
-        })
-        .safeParse(JSON.parse(json));
+      const entries = Array.from(
+        (html ?? "").matchAll(
+          /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
+        ),
+        (m) => JSON.parse(m[1]),
+      );
+      const expected =
+        page.kind === "post" ? "BlogPosting" : page.document.search?.schema;
+      if (!entries.length)
+        return output({ present: false, expected: !!expected });
+      const common = z.object({
+        "@context": z.literal("https://schema.org"),
+        url: z.url(),
+        description: z.string(),
+      });
+      const primary =
+        page.kind === "post"
+          ? common.extend({
+              "@type": z.literal("BlogPosting"),
+              headline: z.literal(page.title),
+              author: z
+                .object({ "@type": z.literal("Person"), name: z.string() })
+                .optional(),
+            })
+          : common.extend({
+              "@type": z.literal(expected ?? "none"),
+              ...(expected === "Event"
+                ? {
+                    startDate: z.iso.date(),
+                    location: z.object({
+                      "@type": z.literal("Place"),
+                      name: z.string().min(1),
+                    }),
+                  }
+                : {}),
+              ...(expected === "FAQPage"
+                ? {
+                    mainEntity: z
+                      .array(
+                        z.object({
+                          "@type": z.literal("Question"),
+                          name: z.string().min(1),
+                          acceptedAnswer: z.object({
+                            "@type": z.literal("Answer"),
+                            text: z.string().min(1),
+                          }),
+                        }),
+                      )
+                      .min(1),
+                  }
+                : {}),
+              name: z.literal(page.title),
+            });
+      const trail = z.object({
+        "@context": z.literal("https://schema.org"),
+        "@type": z.literal("BreadcrumbList"),
+        itemListElement: z
+          .array(
+            z.object({
+              "@type": z.literal("ListItem"),
+              position: z.number().int().positive(),
+              item: z.url(),
+              name: z.string(),
+            }),
+          )
+          .min(2),
+      });
+      const issues = entries.flatMap(
+        (item) =>
+          (item["@type"] === "BreadcrumbList" ? trail : primary).safeParse(item)
+            .error?.issues ?? [],
+      );
       return output({
         present: true,
-        valid: parsed.success,
-        issues: parsed.error?.issues ?? [],
+        valid:
+          !issues.length &&
+          (!expected || entries.some((item) => item["@type"] === expected)),
+        issues,
+        types: entries.map((item) => item["@type"]),
       });
     },
   );
