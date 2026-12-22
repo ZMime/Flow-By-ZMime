@@ -254,3 +254,9 @@ Strict checks, 101 unit tests, five installer tests, three offline recovery test
 ## REST draft editor
 
 Migration 0034 adds explicit editor grants, preview by default, versioned draft saves, request receipts and audit events. Existing keys retain their original permissions. Updated the dashboard, OpenAPI and SDK. Local strict checks, 102 unit tests, five installer tests, three recovery tests, build, Worker dry run, four Chromium scenarios and the isolated race suite passed.
+
+## Collection fields and JSON transfer
+
+Added date and time, color, slug, video URL, JSON text and multi-select validation plus built-in option editing and a private JSON download. The existing scalar record format carries JSON and multi-select values as strings across the dashboard, MCP and backups. Video fields store links only. No schema migration is required for these fields.
+
+Local checks passed after renaming a duplicate test variable. Results include 104 unit tests, eight updater and recovery tests, strict TypeScript, build, Worker dry run, four browser scenarios, the isolated concurrency suite and 13 static performance tests. The production audit reported no known vulnerabilities.

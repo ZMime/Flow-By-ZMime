@@ -563,24 +563,24 @@ Never hardcode the following in deployments.
 
 ### Dynamic CMS collections
 
-- [ ] Plain text.
+- [x] Plain text.
 - [ ] Rich text.
-- [ ] Number.
-- [ ] Boolean.
-- [ ] Date and time.
-- [ ] Email.
-- [ ] URL.
-- [ ] Color.
+- [x] Number.
+- [x] Boolean.
+- [x] Date and time.
+- [x] Email.
+- [x] URL.
+- [x] Color.
 - [ ] Image.
 - [ ] Multiple images.
 - [ ] File.
-- [ ] Video.
-- [ ] Select.
-- [ ] Multi-select.
+- [ ] Video. HTTPS links only.
+- [x] Select.
+- [x] Multi-select.
 - [ ] Reference.
 - [ ] Multi-reference.
-- [ ] JSON.
-- [ ] Slug.
+- [x] JSON.
+- [x] Slug.
 
 ## 17. SEO engine
 

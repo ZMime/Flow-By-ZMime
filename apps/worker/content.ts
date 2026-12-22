@@ -325,11 +325,26 @@ export const fields = z
     z
       .strictObject({
         label: name,
-        type: z.enum(["text", "number", "email", "url", "boolean", "choice"]),
+        type: z.enum([
+          "text",
+          "number",
+          "email",
+          "url",
+          "boolean",
+          "choice",
+          "multiple",
+          "datetime-local",
+          "slug",
+          "json",
+          "color",
+          "video",
+        ]),
         options: choices.optional(),
         required: z.boolean(),
       })
-      .refine((f) => (f.type === "choice") === !!f.options),
+      .refine(
+        (f) => (f.type === "choice" || f.type === "multiple") === !!f.options,
+      ),
   )
   .min(1)
   .max(20)
@@ -365,7 +380,8 @@ content.post("/collections", async (c) => {
 });
 content.get("/collections/:collection", async (c) => {
   const s = await access(c);
-  if (c.req.query("format") === "csv") {
+  const format = c.req.query("format");
+  if (format === "csv" || format === "json") {
     await access(c, "edit");
     const id = z.uuid().parse(c.req.param("collection"));
     const fieldRow = await query(
@@ -383,7 +399,7 @@ content.get("/collections/:collection", async (c) => {
       id,
     ).first<{ n: number; bytes: number }>();
     if (!totals || totals.n > 5000 || totals.bytes > 4000000)
-      fail(400, "CSV export supports up to 5,000 records and 4 MB.");
+      fail(400, "Collection export supports up to 5,000 records and 4 MB.");
     const rows = await query(
       c,
       "SELECT data FROM collection_items WHERE site=? AND collection=? ORDER BY rowid LIMIT 5001",
@@ -392,17 +408,28 @@ content.get("/collections/:collection", async (c) => {
     ).all<{ data: string }>();
     if (rows.results.length !== totals.n)
       fail(409, "Collection changed. Retry the export.");
+    const data = rows.results.map((row) =>
+      parseItem(columns, JSON.parse(row.data)),
+    );
+    await audit(c, "collection.export." + id, s.workspace, s.id).run();
+    if (format === "json") {
+      c.header(
+        "Content-Disposition",
+        'attachment; filename="flow-records.json"',
+      );
+      c.header("Cache-Control", "private, no-store");
+      return c.json(data);
+    }
     const csv = [
       columns.map((f) => csvCell(f.label)).join(","),
-      ...rows.results.map((row) =>
-        parseItem(columns, JSON.parse(row.data))
+      ...data.map((row) =>
+        row
           .map((v) =>
             typeof v === "number" ? String(v) : csvCell(String(v ?? "")),
           )
           .join(","),
       ),
     ].join("\r\n");
-    await audit(c, "collection.export." + id, s.workspace, s.id).run();
     return c.body("\uFEFF" + csv, 200, {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="flow-records.csv"',
@@ -509,6 +536,44 @@ export function parseItem(schema: z.infer<typeof fields>, values: unknown) {
     const value = data[i];
     if (!f.required && value === null) return null;
     return {
+      "datetime-local": z.iso
+        .datetime({ local: true, precision: -1 })
+        .refine((v) => !v.endsWith("Z")),
+      color: z.string().regex(/^#[a-f0-9]{6}$/i),
+      slug: z
+        .string()
+        .max(120)
+        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+      video: z.url({ protocol: /^https$/ }).max(3000),
+      json: z
+        .string()
+        .trim()
+        .max(3000)
+        .refine((v) => {
+          try {
+            JSON.parse(v);
+            return true;
+          } catch {
+            return false;
+          }
+        }),
+      multiple: z
+        .string()
+        .max(20000)
+        .refine((v) => {
+          try {
+            const list: unknown = JSON.parse(v);
+            return (
+              Array.isArray(list) &&
+              list.length > 0 &&
+              list.length <= 20 &&
+              new Set(list).size === list.length &&
+              list.every((x) => typeof x === "string" && f.options?.includes(x))
+            );
+          } catch {
+            return false;
+          }
+        }),
       choice: z.string().refine((v) => f.options?.includes(v)),
       text: z.string().trim().min(1).max(3000),
       email: z.email().max(254),

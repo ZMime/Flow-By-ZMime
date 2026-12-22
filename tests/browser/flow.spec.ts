@@ -1067,6 +1067,18 @@ test("installation, recovery and tenant boundaries", async ({
   expect(await get(importPath)).toHaveLength(0);
   await button("Append records");
   await expect(page.getByText("Imported 2 records")).toBeVisible();
+  const exportedRecords = await p.get(path + importPath + "?format=json");
+  expect(exportedRecords.headers()["content-disposition"]).toContain(
+    "flow-records.json",
+  );
+  expect(await exportedRecords.json()).toEqual([[25], [30]]);
+  expect(
+    (
+      await guest.request.get(
+        path + collections + "/" + collection + "?format=json",
+      )
+    ).ok(),
+  ).toBe(false);
   expect(await get(importPath)).toHaveLength(2);
   expect(
     await (await p.get(path + importPath + "?format=csv")).text(),

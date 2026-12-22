@@ -742,6 +742,14 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
             </a>
           )}
           {edit && (
+            <a
+              href={"/api/v1/" + url + "/" + current.id + "?format=json"}
+              download
+            >
+              Export collection JSON
+            </a>
+          )}
+          {edit && (
             <details className="listing">
               <summary>Import records</summary>
               <p>
@@ -836,7 +844,10 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
             <div className="listing" key={i.id}>
               {current.fields.map((f, k) => (
                 <span key={k}>
-                  {f.label} · {String(i.data[k] ?? "")}
+                  {f.label} ·{" "}
+                  {f.type === "multiple"
+                    ? JSON.parse(String(i.data[k] ?? "[]")).join(", ")
+                    : String(i.data[k] ?? "")}
                 </span>
               ))}
               {edit && (
@@ -877,6 +888,10 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
                     item: item?.id,
                     version: item?.version,
                     data: current.fields.map(({ type }, i) => {
+                      if (type === "multiple") {
+                        const values = f.getAll(String(i));
+                        return values.length ? JSON.stringify(values) : null;
+                      }
                       const v = f.get(String(i));
                       return type === "boolean"
                         ? !!v
@@ -898,15 +913,32 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
           >
             {current ? (
               current.fields.map(({ label, type, required, options }, i) =>
-                type === "choice" ? (
+                type === "json" ? (
+                  <label key={i}>
+                    {label}
+                    <textarea
+                      name={String(i)}
+                      required={required}
+                      maxLength={3000}
+                      defaultValue={String(item?.data[i] ?? "")}
+                    />
+                  </label>
+                ) : type === "choice" || type === "multiple" ? (
                   <label key={i}>
                     {label}
                     <select
                       name={String(i)}
                       required={required}
-                      defaultValue={String(item?.data[i] ?? "")}
+                      multiple={type === "multiple"}
+                      defaultValue={
+                        type === "multiple"
+                          ? JSON.parse(String(item?.data[i] ?? "[]"))
+                          : String(item?.data[i] ?? "")
+                      }
                     >
-                      <option value="">Choose a value</option>
+                      {type === "choice" && (
+                        <option value="">Choose a value</option>
+                      )}
                       {options?.map((v) => (
                         <option key={v}>{v}</option>
                       ))}
@@ -917,7 +949,33 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
                     {label}
                     <input
                       name={String(i)}
-                      type={type === "boolean" ? "checkbox" : type}
+                      type={
+                        type === "boolean"
+                          ? "checkbox"
+                          : type === "video"
+                            ? "url"
+                            : type === "color" || type === "slug"
+                              ? "text"
+                              : type
+                      }
+                      pattern={
+                        type === "color"
+                          ? "#[a-fA-F0-9]{6}"
+                          : type === "slug"
+                            ? "[a-z0-9]+(-[a-z0-9]+)*"
+                            : type === "video"
+                              ? "https://.*"
+                              : undefined
+                      }
+                      placeholder={
+                        type === "color"
+                          ? "#336699"
+                          : type === "slug"
+                            ? "example-slug"
+                            : type === "video"
+                              ? "https://"
+                              : undefined
+                      }
                       defaultChecked={type === "boolean" && !!item?.data[i]}
                       defaultValue={
                         type !== "boolean"
@@ -956,18 +1014,37 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
                             patch({ type: e.target.value, options: undefined })
                           }
                         >
-                          {f.options && (
-                            <option value="choice">
-                              Choice · {f.options.join(", ")}
-                            </option>
-                          )}
-                          {["text", "number", "boolean", "email", "url"].map(
-                            (t) => (
-                              <option key={t}>{t}</option>
-                            ),
-                          )}
+                          <option value="choice">Select</option>
+                          <option value="multiple">Multi-select</option>
+                          <option value="datetime-local">Date and time</option>
+                          {[
+                            "text",
+                            "number",
+                            "boolean",
+                            "email",
+                            "url",
+                            "color",
+                            "video",
+                            "json",
+                            "slug",
+                          ].map((t) => (
+                            <option key={t}>{t}</option>
+                          ))}
                         </select>
                       </label>
+                      {(f.type === "choice" || f.type === "multiple") && (
+                        <label>
+                          Options, one per line
+                          <textarea
+                            required
+                            value={f.options?.join("\n") ?? ""}
+                            onChange={(e) =>
+                              patch({ options: e.target.value.split("\n") })
+                            }
+                          />
+                          <small>Enter 2 to 20 distinct options.</small>
+                        </label>
+                      )}
                       <label>
                         Required
                         <input

@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Collections gained local dates and times, colors, slugs, HTTPS video links, JSON text, native select and multi-select controls, and JSON export.
+
 - Migration 0034 adds optional editor API keys, draft previews and retry-safe saves in the REST API and TypeScript SDK.
 
 - Added 17 editable section patterns, responsive dimensions, interaction states, container stacking and reversible shared style cleanup.

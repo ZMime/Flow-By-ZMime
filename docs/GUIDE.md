@@ -97,6 +97,17 @@ Select your name in the sidebar and open Active sessions. Flow marks your curren
 ## Site extensions
 See the [extension example](API.md#declarative-site-extensions) for a designer preset and SEO rules. A manager must enable each installed version. Reopen the designer after changing the extension list.
 
+## Collection fields and exports
+
+In New collection, select a type for each field. Enter one option per line for Select or Multi-select. Use 2–20 distinct names. The options stay with the saved collection.
+
+- Date and time stores a local minute such as `2028-02-29T17:30`. It has no time zone conversion.
+- Color accepts a six-digit hex value such as `#336699`. A slug accepts lowercase letters, digits and single separating hyphens. It does not create a route.
+- Video stores an HTTPS address. Published collection lists show the address as text.
+- JSON accepts up to 3,000 characters of valid JSON. The editor treats it as text. Multi-select stores a JSON array of option names as text. A blank optional selection stores null.
+
+Editors can download up to 5,000 records and 4 MB of stored row data as CSV or JSON. JSON preserves the order of columns and exports arrays of values, oldest record first. Keep a copy of the schema separately. To move data, use a matching destination schema and split larger files into batches of at most 40 rows and 240 KB. For JSON and multi-select cells, preserve the encoded strings in the export.
+
 ## Import collection records
 In Collections open a collection and choose Import records. Upload a JSON array of up to 40 arrays in schema order, such as [[5],[4]] for one numeric field. Review the parsed values before choosing Append records. Invalid rows stop the entire import. Separate uploads append separate batches. Records are displayed newest first. Stay within the backup limit of 40 records per site when using content snapshots.
 

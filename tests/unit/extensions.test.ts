@@ -102,3 +102,50 @@ it("pins choice options in the collection schema across item writes and imports"
   ).toBe(false);
   expect(fields.safeParse([{ ...field, type: "number" }]).success).toBe(false);
 });
+
+it("validates calendar minutes, colors, video links, structured text and slugs", () => {
+  const schema = fields.parse(
+    ["datetime-local", "color", "video", "json", "slug"].map((type) => ({
+      type,
+      label: type,
+      required: true,
+    })),
+  );
+  const valid = [
+    "2028-02-29T22:30",
+    "#ABCdef",
+    "https://example.org/demo.mp4",
+    '{"value":1}',
+    "my-story",
+  ];
+  expect(parseItem(schema, valid)).toEqual(valid);
+  for (const [i, bad] of [
+    "2027-02-29T22:30",
+    "#ccc",
+    "javascript:void(0)",
+    "{",
+    "../page",
+  ].entries()) {
+    const row = [...valid];
+    row[i] = bad;
+    expect(() => parseItem(schema, row)).toThrow();
+  }
+  expect(() =>
+    parseItem(schema, ["2028-02-29T22:30Z", ...valid.slice(1)]),
+  ).toThrow();
+});
+it("keeps optional multi-select cells distinct from missing or invalid choices", () => {
+  const schema = fields.parse([
+    {
+      label: "Teams",
+      type: "multiple",
+      options: ["Red", "Blue"],
+      required: false,
+    },
+  ]);
+  expect(parseItem(schema, [null])).toEqual([null]);
+  const [row] = readRecords('Teams\n"[""Red"",""Blue""]"', schema);
+  expect(parseItem(schema, row)).toEqual(['["Red","Blue"]']);
+  for (const bad of ["[]", '["Red","Red"]', '["Green"]', "bad", "1"])
+    expect(() => parseItem(schema, [bad])).toThrow();
+});
