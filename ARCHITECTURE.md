@@ -58,3 +58,7 @@ Shared classes reference typed variables by ID. Class values resolve before loca
 An owner offers one active website to a current collaborator. Acceptance rechecks both memberships, expiry, originating workspace and scheduling state. A D1 trigger creates the destination workspace and moves the site and composite audit references together. The same batch revokes credentials and memberships conditional on the unique destination. Removing a recipient or archiving cancels open offers. Custom domains and form delivery must be disconnected before acceptance.
 
 A dedicated browser worker retrieves individually approved WordPress media. Its connection policy allows the selected HTTPS origin only. Requests omit credentials and reject redirects. The browser enforces CORS and the importer checks the size during streaming. The server never acts as a URL proxy.
+
+## Declarative review and delivery
+
+The SDK validates exact capability declarations and bounds manifests to 16 KB. Component insertions and collection options become ordinary site data. Release review and MCP resolve linked content before evaluating checks. Each build checks the extension version and workspace again when writing the release. D1 records a pending event in the release transaction only when the installation and site have both opted in. A conditional lease limits concurrent sends. The scheduled handler signs metadata with the site-specific key and suppresses redirects. Pending events are cancelled on transfer.

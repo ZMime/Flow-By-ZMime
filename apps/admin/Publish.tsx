@@ -8,6 +8,7 @@ type Releases = {
   etag: string | null;
   releases: {
     verified: number;
+    delivery: string | null;
     state: string | null;
     due: number | null;
     created: number;
@@ -30,6 +31,7 @@ type Report = {
   warnings: string[];
   bytes: number;
   count: number;
+  blocked: boolean;
   versions: string[];
   base: string;
 };
@@ -223,7 +225,7 @@ export default function Publish({ site }: { site: Site }) {
           {allowed && (
             <button
               className="primary"
-              disabled={busy}
+              disabled={busy || report.blocked}
               onClick={() =>
                 run(async () => {
                   if (
@@ -269,6 +271,7 @@ export default function Publish({ site }: { site: Site }) {
             <div className="listing" key={r.id}>
               {new Date(r.created).toLocaleString()} · {r.files} files ·{" "}
               {Math.ceil(r.bytes / 1024)} KB <small>{r.id.slice(0, 8)}</small>
+              {r.delivery && <p>Release webhook · {r.delivery}</p>}
               {r.state && (
                 <p>
                   {r.state} · {new Date(r.due!).toLocaleString()}

@@ -13,8 +13,12 @@ import {
   type Manifest,
 } from "./releases";
 import { checkLinks, designFor, getRecords } from "./design";
+import { queueRelease } from "./releaseEvents";
 import { extensionsFor } from "./extensions";
-import { extensionIssues } from "../../packages/sdk/extensions";
+import {
+  extensionIssues,
+  publicationIssues,
+} from "../../packages/sdk/extensions";
 import { blogIndex, archiveHTML } from "../../packages/engine/blog";
 import { digest } from "../../packages/auth";
 import {
@@ -291,7 +295,13 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   const blog = blogIndex(pages);
   const media = new Set<string>();
   const base = siteURL(c, s.id),
-    warnings: string[] = siteIssues(pages),
+    checks = pages.flatMap((p) => publicationIssues(plugins, p)),
+    warnings: string[] = [
+      ...siteIssues(pages),
+      ...checks.map(
+        (check) => (check.blocking ? "Release blocked · " : "") + check.message,
+      ),
+    ],
     files = new Map<string, string>();
   let bytes = 0;
   const add = (name: string, value: string) => {
@@ -464,12 +474,14 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     );
   return {
     shared,
+    plugins,
     resources,
     pages,
     media,
     files,
     routes,
     report: {
+      blocked: checks.some((check) => check.blocking),
       weights,
       base,
       bytes,
@@ -518,7 +530,7 @@ publishing.get("/releases", async (c) => {
   const releases = (
     await query(
       c,
-      "SELECT r.id,r.created,r.files,r.bytes,r.base,j.state,j.due, m.release IS NOT NULL AS verified FROM releases r LEFT JOIN scheduled_publications j ON j.site=r.site AND j.release=r.id LEFT JOIN release_contents m ON m.site=r.site AND m.release=r.id WHERE r.site=? ORDER BY r.created DESC LIMIT 50",
+      "SELECT r.id,r.created,r.files,r.bytes,r.base,e.state AS delivery,j.state,j.due, m.release IS NOT NULL AS verified FROM releases r LEFT JOIN release_events e ON e.site=r.site AND e.release=r.id LEFT JOIN scheduled_publications j ON j.site=r.site AND j.release=r.id LEFT JOIN release_contents m ON m.site=r.site AND m.release=r.id WHERE r.site=? ORDER BY r.created DESC LIMIT 50",
       s.id,
     ).all()
   ).results;
@@ -560,10 +572,15 @@ export async function publishRelease(
   )
     fail(400, "Choose a future time within one year.");
   const id = crypto.randomUUID();
-  const { media, files, report, routes, pages, shared, resources } =
+  const { media, files, report, routes, pages, shared, resources, plugins } =
     await snapshot(c, s, id, input.page);
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
     fail(409, "A draft changed. Review the current pages before publishing.");
+  if (report.blocked)
+    fail(
+      409,
+      "Resolve blocking extension checks in release review before building a release.",
+    );
   const dir = prefix(s.id, id);
   const manifest: Manifest = {
     shared,
@@ -618,7 +635,7 @@ export async function publishRelease(
   await c.env.DB.batch([
     query(
       c,
-      "INSERT INTO releases VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO releases SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sites WHERE id=? AND workspace=? AND archived=0) AND coalesce((SELECT version FROM site_extensions WHERE site=?),0)=?",
       s.id,
       id,
       Date.now(),
@@ -626,7 +643,12 @@ export async function publishRelease(
       files.size + media.size + resources.length,
       report.bytes,
       report.base,
+      s.id,
+      s.workspace,
+      s.id,
+      plugins.version,
     ),
+    ...queueRelease(c.env, plugins, s.id, id, Date.now()),
     query(
       c,
       "INSERT INTO release_contents VALUES(?,?,?)",

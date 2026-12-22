@@ -1064,6 +1064,80 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         { id: b },
       ]);
       expect((await get("state")).sites).toHaveLength(before + 2);
+      await test.step("Run enabled release rules through site-scoped MCP and block invalid staging", async () => {
+        const registry = pub + "extensions";
+        const manifest = {
+          api: 1,
+          id: "policy",
+          version: 1,
+          name: "Review",
+          permissions: ["publish.check", "mcp.review"],
+          publish: { rule: "description", mode: "block", minLength: 320 },
+          mcp: "review",
+        };
+        const args = {
+          site: b,
+          page: postDraft.id,
+          id: manifest.id,
+          version: 1,
+        };
+        expect(
+          (
+            await post(registry, {
+              version: 0,
+              change: { action: "install", manifest },
+            })
+          ).ok(),
+        ).toBe(true);
+        expect(
+          untrusted(await call(reader, "list_extension_tools", { site: b })),
+        ).toEqual([]);
+        const review = () => call(reader, "run_extension_review", args);
+        expect((await review()).isError).toBe(true);
+        expect(
+          (
+            await post(registry, {
+              version: 1,
+              change: { action: "enable", id: manifest.id },
+            })
+          ).ok(),
+        ).toBe(true);
+        expect(
+          untrusted(await call(reader, "list_extension_tools", { site: b }))[0]
+            .id,
+        ).toBe("policy");
+        expect(untrusted(await review()).checks[0].blocking).toBe(true);
+        expect(
+          (await call(reader, "run_extension_review", { ...args, site: a }))
+            .isError,
+        ).toBe(true);
+        expect(
+          (await call(reader, "run_extension_review", { ...args, version: 2 }))
+            .isError,
+        ).toBe(true);
+        const report = await get(pub + "report");
+        expect(report.blocked).toBe(true);
+        const releases = await get(pub + "releases");
+        const blocked = await post(pub + "publish", {
+          mode: "stage",
+          etag: releases.etag,
+          versions: report.versions,
+        });
+        expect(blocked.status()).toBe(409);
+        expect((await blocked.json()).error).toContain("blocking extension");
+        expect((await get(pub + "releases")).releases).toEqual(
+          releases.releases,
+        );
+        expect(
+          (
+            await post(registry, {
+              version: 2,
+              change: { action: "disable", id: manifest.id },
+            })
+          ).ok(),
+        ).toBe(true);
+        expect((await review()).isError).toBe(true);
+      });
       const pending = await copy();
       await removeGrant(grant);
       expect((await approve(pending)).status()).toBe(409);

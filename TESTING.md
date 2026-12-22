@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 76 unit tests and four update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 80 unit tests and four update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -32,3 +32,5 @@ The isolated owner fixture registers a public OAuth client with a fixed intercep
 The design unit suite checks typed variable resolution, overrides, portable data and dark colors. The isolated setup suite exercises migration 0030 with concurrent library publication, denied reads, revision ordering and inspection from a second site. The destination design remains unchanged after reading a snapshot.
 
 The isolated browser suite checks competing ownership offers and acceptance, cancellation, decline, permissions and retained history. The main browser suite intercepts a WordPress image request locally and checks that no request occurs before confirmation.
+
+Extension coverage includes independent component trees, pinned choice validation, CSV handling, dashboard display, 74 MCP tools, denied or stale reviews and blocked private staging with unchanged history. Delivery tests use SQLite, ephemeral secrets and a simulated HTTP receiver for concurrent attempts, retries, cancellation and signature verification.

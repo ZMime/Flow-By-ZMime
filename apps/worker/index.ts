@@ -676,6 +676,7 @@ api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.route("/api/v1", api);
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+import { sendReleases } from "./releaseEvents";
 import { deliver } from "./delivery";
 import { runScheduled } from "./releases";
 import type { Bindings } from "./service";
@@ -684,6 +685,7 @@ export default {
   scheduled: async (event: ScheduledController, env: Bindings) => {
     await Promise.all([
       runScheduled(env),
+      sendReleases(env, Date.now()),
       ...(env.FLOW_MCP_CLIENTS
         ? [
             env.DB.prepare(

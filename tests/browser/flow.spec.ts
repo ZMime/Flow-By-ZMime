@@ -364,7 +364,20 @@ test("installation, recovery and tenant boundaries", async ({
     version: 1,
     id: "studio",
     name: "Studio card",
-    permissions: ["designer.preset", "seo.review"],
+    permissions: [
+      "designer.preset",
+      "seo.review",
+      "dashboard.card",
+      "designer.component",
+      "cms.choice",
+    ],
+    dashboard: { title: "Checklist", text: "Check the opening hours." },
+    choice: { label: "Status", options: ["Open", "Closed"] },
+    component: {
+      container: "article",
+      style: { padding: 16 },
+      children: [{ tag: "h2", text: "Opening hours" }],
+    },
     preset: {
       heading: "Studio news",
       text: "Open Fridays",
@@ -401,6 +414,7 @@ test("installation, recovery and tenant boundaries", async ({
     page.getByRole("button", { name: "Disable Studio card" }),
   ).toBeVisible();
   await button("Close");
+  await expect(page.getByText("Check the opening hours.")).toBeVisible();
   expect((await get(pub + "report")).warnings.join(" ")).toContain(
     "Studio card",
   );
@@ -592,7 +606,10 @@ test("installation, recovery and tenant boundaries", async ({
       ),
     ),
   );
-  expect(new Set(tools).size).toBe(72);
+  expect(new Set(tools).size).toBe(74);
+  expect(tools).toEqual(
+    expect.arrayContaining(["list_extension_tools", "run_extension_review"]),
+  );
   const documentResult = await client.callTool({
     name: "get_document",
     arguments: { site: a, page: home.id },
@@ -1042,6 +1059,9 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Replace draft blocks");
   await button("Undo");
   await page.getByText("Page templates", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Insert Studio card component" }),
+  ).toBeVisible();
   await button("Insert Studio card preset");
   await expect(
     page.frameLocator("iframe").getByText("Open Fridays"),

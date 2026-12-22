@@ -81,9 +81,9 @@ export function Ownership({
             and MCP grants end immediately.
           </p>
           <p>
-            Review private data and extensions first. Disconnect custom domains
-            and form delivery and cancel scheduled releases. Cloudflare account
-            ownership stays unchanged.
+            Review private data and extensions first. Disconnect release
+            webhooks, custom domains and form delivery and cancel scheduled
+            releases. Cloudflare account ownership stays unchanged.
           </p>
           {offer ? (
             <>

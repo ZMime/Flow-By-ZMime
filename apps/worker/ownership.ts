@@ -13,11 +13,12 @@ const input = z.discriminatedUnion("action", [
 function checkBindings(c: C, site: string) {
   if (
     Object.values(domainMap(c)).includes(site) ||
+    Object.hasOwn(JSON.parse(c.env.FLOW_RELEASE_WEBHOOKS || "{}"), site) ||
     Object.hasOwn(JSON.parse(c.env.FLOW_FORM_DELIVERY || "{}"), site)
   )
     fail(
       409,
-      "Disconnect custom domains and form delivery before transferring this site.",
+      "Disconnect custom domains, release webhooks and form delivery before transferring this site.",
     );
 }
 const ready = `NOT EXISTS(SELECT 1 FROM scheduled_publications WHERE site=? AND state IN ('pending','running'))`;

@@ -63,7 +63,11 @@ import {
 } from "../../packages/engine";
 import { render } from "../../packages/engine/render";
 import { Modal, api, useTask } from "../admin/ui";
-import { presetBlocks, type Registry } from "../../packages/sdk/extensions";
+import {
+  componentBlocks,
+  presetBlocks,
+  type Registry,
+} from "../../packages/sdk/extensions";
 import { Media } from "../admin/Content";
 import { change, history, move } from "./store";
 import "./designer.css";
@@ -542,6 +546,24 @@ export default function Designer({
               Drag siblings to reorder. Select text and double-click to edit on
               the canvas.
             </p>
+            {extensions?.items.map(
+              ({ manifest: m, enabled }) =>
+                enabled &&
+                m.component && (
+                  <button
+                    key={"component-" + m.id}
+                    onClick={() => {
+                      const added = componentBlocks(m.component!);
+                      edit((v) => {
+                        v.document.blocks.push(...added);
+                      });
+                      S(added[0].id);
+                    }}
+                  >
+                    Insert {m.name} component
+                  </button>
+                ),
+            )}
             {extensions?.items.map(
               ({ manifest: m, enabled }) =>
                 enabled &&

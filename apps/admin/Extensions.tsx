@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Blocks } from "lucide-react";
 import { api, Modal, useTask } from "./ui";
 import {
@@ -12,7 +12,15 @@ export function Extensions({ site }: { site: string }) {
     [candidate, C] = useState<Extension>();
   const { run, busy, error } = useTask();
   const path = "sites/" + site + "/extensions";
-  const refresh = () => run(async () => D(await api(path)));
+  const [shown, show] = useState(false);
+  useEffect(() => {
+    void run(async () => D(await api(path)));
+  }, [path]);
+  const refresh = () =>
+    run(async () => {
+      D(await api(path));
+      show(true);
+    });
   const change = (change: Operation) =>
     run(async () => {
       D(await api(path, { version: data!.version, change }));
@@ -20,17 +28,28 @@ export function Extensions({ site }: { site: string }) {
     });
   return (
     <>
-      <button onClick={refresh}>
+      <button disabled={busy} onClick={refresh}>
         <Blocks />
         Extensions
       </button>
-      {!data && error}
-      {data && (
+      {!shown && error}
+      {data?.items.map(
+        ({ manifest: m, enabled }) =>
+          enabled &&
+          m.dashboard && (
+            <section className="listing" key={m.id}>
+              <small>{m.name} · Extension</small>
+              <strong>{m.dashboard.title}</strong>
+              <p>{m.dashboard.text}</p>
+            </section>
+          ),
+      )}
+      {shown && data && (
         <Modal
           title="Site extensions"
           close={() => {
             if (!busy) {
-              D(undefined);
+              show(false);
               C(undefined);
             }
           }}
@@ -101,6 +120,39 @@ export function Extensions({ site }: { site: string }) {
                 {candidate.name} · v{candidate.version}
               </h3>
               <p>{candidate.id}</p>
+              <p>{candidate.permissions.join(", ")}</p>
+              {candidate.dashboard && (
+                <p>
+                  {candidate.dashboard.title} · {candidate.dashboard.text}
+                </p>
+              )}
+              {candidate.choice && (
+                <p>
+                  {candidate.choice.label} ·{" "}
+                  {candidate.choice.options.join(", ")}
+                </p>
+              )}
+              {candidate.component && (
+                <p>
+                  Insert {candidate.component.container} with{" "}
+                  {candidate.component.children.length} editable elements
+                </p>
+              )}
+              {candidate.publish && (
+                <p>
+                  Release rule · {candidate.publish.rule} ·{" "}
+                  {candidate.publish.mode}
+                </p>
+              )}
+              {candidate.webhook && (
+                <p>
+                  Send release build identifiers to the operator-configured
+                  webhook, including private releases.
+                </p>
+              )}
+              {candidate.mcp && (
+                <p>Allow authorized MCP readers to run this review</p>
+              )}
               {candidate.preset && (
                 <p>Adds a designer preset · {candidate.preset.heading}</p>
               )}

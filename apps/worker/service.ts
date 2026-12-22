@@ -14,6 +14,7 @@ export type Bindings = {
   FLOW_MCP_JWKS?: string;
   FLOW_REPORT_PROVIDERS?: string;
   FLOW_FORM_DELIVERY?: string;
+  FLOW_RELEASE_WEBHOOKS?: string;
   FLOW_TURNSTILE_KEY?: string;
   FLOW_TURNSTILE_SECRET?: string;
   FLOW_ACCOUNT_EMAIL?: string;

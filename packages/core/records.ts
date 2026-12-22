@@ -1,4 +1,9 @@
-type Field = { type: string; label: string; required: boolean };
+type Field = {
+  options?: string[];
+  type: string;
+  label: string;
+  required: boolean;
+};
 export function readRecords(text: string, fields: Field[]) {
   const rows: string[][] = [];
   let row: string[] = [],
@@ -60,7 +65,7 @@ export function readRecords(text: string, fields: Field[]) {
           return Number(v);
       } else if (f.type === "boolean") {
         if (/^(true|false)$/i.test(v)) return v.toLowerCase() === "true";
-      } else return v;
+      } else if (f.type !== "choice" || f.options?.includes(v)) return v;
       throw Error("Check " + f.label + " in CSV row " + (index + 2) + ".");
     }),
   );

@@ -43,3 +43,62 @@ it("installs disabled, rejects downgrades and keeps inserted content on removal"
       .text,
   ).toBe("Feature");
 });
+
+import {
+  componentBlocks,
+  publicationIssues,
+} from "../../packages/sdk/extensions";
+import { fields, parseItem } from "../../apps/worker/content";
+import { readRecords } from "../../packages/core/records";
+it("creates independent component trees and enforces opt-in release checks", () => {
+  const m = manifest.parse({
+    api: 1,
+    id: "cards",
+    version: 1,
+    name: "Cards",
+    permissions: ["designer.component", "publish.check", "mcp.review"],
+    component: {
+      container: "aside",
+      style: { padding: 8 },
+      children: [{ tag: "p", text: "Hello" }],
+    },
+    publish: { rule: "heading", mode: "block" },
+    mcp: "review",
+  });
+  const blocks = componentBlocks(m.component!);
+  expect(blocks[1].parent).toBe(blocks[0].id);
+  expect(componentBlocks(m.component!)[0].id).not.toBe(blocks[0].id);
+  const page = {
+    title: "Home",
+    slug: "",
+    kind: "page" as const,
+    document: doc.parse({ schema: 1, blocks, description: "", noindex: false }),
+  };
+  const registry = { version: 2, items: [{ enabled: true, manifest: m }] };
+  expect(publicationIssues(registry, page)[0].blocking).toBe(true);
+  registry.items[0].enabled = false;
+  expect(publicationIssues(registry, page)).toEqual([]);
+  expect(manifest.safeParse({ ...m, publish: undefined }).success).toBe(false);
+  expect(
+    manifest.safeParse({
+      ...m,
+      component: {
+        ...m.component,
+        children: [{ tag: "script", text: "alert()" }],
+      },
+    }).success,
+  ).toBe(false);
+});
+it("pins choice options in the collection schema across item writes and imports", () => {
+  const options = ["Gold", "Silver"];
+  const field = { label: "Plan", type: "choice", required: true, options };
+  const schema = fields.parse([field]);
+  expect(parseItem(schema, ["Gold"])).toEqual(["Gold"]);
+  expect(() => parseItem(schema, ["Other"])).toThrow();
+  expect(readRecords("Plan\nSilver", schema)).toEqual([["Silver"]]);
+  expect(() => readRecords("Plan\nCopper", schema)).toThrow();
+  expect(
+    fields.safeParse([{ ...field, options: ["Gold", "Gold"] }]).success,
+  ).toBe(false);
+  expect(fields.safeParse([{ ...field, type: "number" }]).success).toBe(false);
+});

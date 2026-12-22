@@ -122,3 +122,87 @@ it("stops after five unsuccessful delivery attempts", async () => {
     });
   expect(rows()).toEqual(Array(2).fill({ state: "failed", attempts: 5 }));
 });
+
+import { queueRelease, sendReleases } from "../../apps/worker/releaseEvents";
+import { manifest } from "../../packages/sdk/extensions";
+function releaseFixture() {
+  const { db, env } = fixture();
+  db.exec(`ALTER TABLE sites ADD COLUMN workspace TEXT;
+ UPDATE sites SET workspace='before';
+ CREATE TABLE releases(site TEXT,id TEXT,created INTEGER,PRIMARY KEY(site,id));
+ INSERT INTO releases VALUES('one','release',20);
+ CREATE TABLE site_extensions(site TEXT PRIMARY KEY,version INTEGER);
+ INSERT INTO site_extensions VALUES('one',2);`);
+  db.exec(readFileSync("migrations/0032_release_events.sql", "utf8"));
+  const extension = manifest.parse({
+    api: 1,
+    id: "events",
+    name: "Events",
+    version: 1,
+    permissions: ["webhook.release"],
+    webhook: "release.built",
+  });
+  const queue = (enabled = true) =>
+    queueRelease(
+      env,
+      { version: 2, items: [{ manifest: extension, enabled }] },
+      "one",
+      "release",
+      20,
+    );
+  env.FLOW_RELEASE_WEBHOOKS = JSON.stringify({ one: { webhook } });
+  const status = () =>
+    db.prepare("SELECT attempts,state FROM release_events").get();
+  return { db, env, queue, status };
+}
+it("sends a signed release event once across concurrent ticks and retries with a stable key", async () => {
+  const { env, queue, status } = releaseFixture();
+  expect(queue(false)).toEqual([]);
+  await queue()[0].run();
+  let count = 0;
+  const send: typeof fetch = async (url, init) => {
+    count++;
+    const headers = new Headers(init?.headers),
+      body = String(init?.body);
+    expect(url).toBe(webhook.url);
+    expect(init?.redirect).toBe("error");
+    expect(headers.get("Idempotency-Key")).toBe("one-release");
+    expect(JSON.parse(body)).toEqual({
+      type: "release.built",
+      site: "one",
+      release: "release",
+      created: 20,
+    });
+    expect(headers.get("X-Flow-Signature")).toBe(
+      "sha256=" +
+        createHmac("sha256", Buffer.from(webhook.secret, "hex"))
+          .update(headers.get("X-Flow-Timestamp") + "." + body)
+          .digest("hex"),
+    );
+    return new Response(null, { status: count === 1 ? 503 : 204 });
+  };
+  await Promise.all([sendReleases(env, 20, send), sendReleases(env, 20, send)]);
+  expect(count).toBe(1);
+  expect(status()).toEqual({ attempts: 1, state: "pending" });
+  await sendReleases(env, 300020, send);
+  expect(status()).toEqual({ attempts: 2, state: "sent" });
+});
+it("cancels pending events on destination changes, registry revisions and ownership transfer", async () => {
+  for (const change of ["target", "extension", "ownership"]) {
+    const { db, env, queue, status } = releaseFixture();
+    await queue()[0].run();
+    if (change === "target")
+      env.FLOW_RELEASE_WEBHOOKS = JSON.stringify({
+        one: { webhook: { ...webhook, url: "https://other.example.org" } },
+      });
+    if (change === "extension") db.exec("UPDATE site_extensions SET version=3");
+    if (change === "ownership") db.exec("UPDATE sites SET workspace='after'");
+    let attempts = 0;
+    await sendReleases(env, 20, async () => {
+      attempts++;
+      return new Response();
+    });
+    expect(attempts).toBe(0);
+    expect(status()?.state).toBe("cancelled");
+  }
+});

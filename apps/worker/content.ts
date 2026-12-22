@@ -1,3 +1,4 @@
+import { choices } from "../../packages/sdk/extensions";
 import { csvCell } from "./csv";
 import { resolveDocument } from "../../packages/engine/design";
 import { checkLinks, designFor } from "./design";
@@ -321,11 +322,14 @@ content.get("/media/:asset", async (c) => {
 });
 export const fields = z
   .array(
-    z.strictObject({
-      label: name,
-      type: z.enum(["text", "number", "email", "url", "boolean"]),
-      required: z.boolean(),
-    }),
+    z
+      .strictObject({
+        label: name,
+        type: z.enum(["text", "number", "email", "url", "boolean", "choice"]),
+        options: choices.optional(),
+        required: z.boolean(),
+      })
+      .refine((f) => (f.type === "choice") === !!f.options),
   )
   .min(1)
   .max(20)
@@ -505,6 +509,7 @@ export function parseItem(schema: z.infer<typeof fields>, values: unknown) {
     const value = data[i];
     if (!f.required && value === null) return null;
     return {
+      choice: z.string().refine((v) => f.options?.includes(v)),
       text: z.string().trim().min(1).max(3000),
       email: z.email().max(254),
       number: z.number(),

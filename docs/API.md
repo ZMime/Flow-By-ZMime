@@ -51,6 +51,37 @@ Save the following as a JSON file. Open a site as a manager, choose Extensions, 
 }
 ```
 
-Each manifest must declare exactly the capabilities it supplies. Either part is optional. Remove its matching permission too. The schema and lifecycle functions are in `packages/sdk/extensions.ts`. A site accepts up to 12 manifests. The manager file picker limits files to 16 KB. Updates require the same ID and a higher positive integer version. A new or updated manifest is disabled until explicitly enabled. Review checks read draft metadata locally. Presets insert ordinary editable blocks and never execute scripts. The manifest cannot add network calls, arbitrary HTML or handlers.
+Each manifest must declare exactly the capabilities it supplies. Each capability is optional. Remove its matching permission too. The schema and lifecycle functions are in `packages/sdk/extensions.ts`. A site accepts up to 12 manifests. The manager file picker limits files to 16 KB. Updates require the same ID and a higher positive integer version. A new or updated manifest is disabled until explicitly enabled. Review checks read draft metadata locally. Presets insert ordinary editable blocks and never execute scripts. The manifest cannot add network calls, arbitrary HTML or handlers.
 
 Disable or remove the extension to stop offering the preset and stop producing its SEO notes after refresh. Existing blocks and published files remain. Site content snapshots preserve the inserted blocks. Extension settings are separate from content backups and clones, so retain each manifest and reinstall it on a new site.
+
+### Editorial extension example
+
+This manifest inserts an editable component, offers a reusable collection field, adds a site manager card and exposes its release rule to granted MCP readers. Review the rule before enabling it. A blocking rule affects new staging, scheduled builds and direct publications, including bulk and MCP-approved builds. Existing releases and scheduled jobs keep their original snapshots.
+
+```json
+{
+  "api": 1,
+  "id": "editorial-review",
+  "name": "Editorial review",
+  "version": 1,
+  "permissions": ["designer.component", "cms.choice", "dashboard.card", "publish.check", "mcp.review"],
+  "component": {
+    "container": "aside",
+    "style": { "padding": 20 },
+    "children": [
+      { "tag": "h2", "text": "Editor's note" },
+      { "tag": "p", "text": "Add context for readers." }
+    ]
+  },
+  "choice": { "label": "Audience", "options": ["Public", "Members"] },
+  "dashboard": { "title": "Before release", "text": "Check descriptions and links." },
+  "publish": { "rule": "description", "minLength": 40, "mode": "block" },
+  "mcp": "review"
+}
+```
+
+- A component has one section, article, aside or div and up to ten h2, h3 or paragraph (p) children. Each insertion creates independent editable blocks.
+- A choice field stores two to twenty distinct options on its collection. In New collection, select the extension field button. API clients send a field with type `choice`, label, required flag and options array. Imports and item writes use the saved choices even if the extension changes. Choices are metadata and do not control access.
+- Release rules support `heading`, `image-alt`, `indexable` and `description`. Only the last accepts minLength (1–320). Use mode `warn` for advisory checks or `block` to prevent release creation.
+- Add permission `webhook.release` and property `"webhook": "release.built"` to request signed build events. The operator must also [configure a destination](../DEPLOYMENT.md#release-build-events). Extensions cannot supply URLs or secrets.

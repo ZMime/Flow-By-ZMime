@@ -1175,13 +1175,13 @@ Never hardcode the following in deployments.
 - [x] Declared permissions.
 - [x] Plugin compatibility checks.
 - [x] Extension lifecycle.
-- [ ] Custom designer components.
-- [ ] Custom CMS field types.
-- [ ] Dashboard extensions.
-- [ ] Publishing hooks.
+- [x] Custom designer components. Editable container and text trees.
+- [x] Custom CMS field types. Named fixed-choice fields.
+- [x] Dashboard extensions. Site manager cards.
+- [x] Publishing hooks. Warn or block during release creation.
 - [x] SEO extensions.
-- [ ] MCP tool extensions.
-- [ ] Webhook integrations.
+- [x] MCP tool extensions. Discoverable, read-only page review operations.
+- [x] Webhook integrations. Signed release build events to operator-configured endpoints.
 
 ## 35. Import and export
 

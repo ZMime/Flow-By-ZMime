@@ -212,7 +212,7 @@ In the destination site, load the list and review a revision. Choose **Add to si
 
 ## Transfer one website
 
-The workspace owner can open **Ownership** on an active website, choose an existing site collaborator and confirm an offer. Review private drafts, backups, submissions, extension settings and activity history before offering the site. Remove custom domain and form delivery mappings and cancel scheduled releases first. Save any work and ask collaborators to close active editors.
+The workspace owner can open **Ownership** on an active website, choose an existing site collaborator and confirm an offer. Review private drafts, backups, submissions, extension settings and activity history before offering the site. Remove custom domain, release webhook and form delivery mappings and cancel scheduled releases first. Save any work and ask collaborators to close active editors.
 
 The recipient opens **Ownership** on the same site within 24 hours and accepts or declines. The sender can cancel until acceptance. Removing the collaborator or archiving the site cancels the offer. Acceptance creates a new workspace named after the site on the same installation. The recipient becomes its owner. The same site ID, live release, files, history and private records remain. Existing collaborators, invitations, integration keys and MCP connections lose access. Reconnect integrations as needed. Cloudflare account ownership and workspace library snapshots stay with their existing owners.
 

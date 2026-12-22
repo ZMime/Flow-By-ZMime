@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Expanded the declarative extension SDK with editable components, choice fields, dashboard cards, release checks and MCP reviews. Migration 0032 adds signed release event deliveries.
+
 - Migration 0031 adds owner offers and recipient acceptance for individual websites. WordPress import now supports opt-in browser downloads from compatible media hosts.
 
 - Migration 0030 adds workspace library snapshots. Shared styles now support named design variables and dark color variants.

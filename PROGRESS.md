@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0031 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 72 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0032 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 74 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -226,3 +226,9 @@ Local formatting, type checks, 73 unit tests, four installer tests, production b
 Migration 0031 adds expiring offers and atomic handoff to a new workspace on the installation. Verified denial, cancellation, decline, competing offers, competing acceptances, old invitation invalidation, lost source access and preserved design and audit history. WordPress downloads require explicit confirmation per eligible image. Chromium exercised a simulated CORS host and local file fallback. Unit tests cover URL restrictions, request options, disallowed types and oversized streams.
 
 Formatting, strict checks, 76 unit tests, four installer tests, production build, dry run, three browser scenarios and the isolated setup suite passed. The migration check initially rejected delete statements in a trigger. Credential and collaborator cleanup now runs in the acceptance batch.
+
+## Declarative SDK and release events
+
+Expanded the SDK with editable container components, collection choice fields, site dashboard cards, release rules and two MCP review tools. The local suite passed with 78 unit tests, including disabled and stale extension checks, cross-site denial and rejection of a blocked stage without a release history change.
+
+Migration 0032 adds signed release build events with per-site operator configuration, extension opt-in and delivery status. Final local formatting, strict checks, 80 unit tests, four installer tests, production build, dry run, three browser scenarios and isolated setup passed. SQLite delivery tests covered concurrent claims, signatures, retries and cancellation on destination, extension or workspace changes. Hosted webhook receivers and production delivery remain untested.

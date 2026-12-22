@@ -1,3 +1,10 @@
+import { resolveDocument } from "../../packages/engine/design";
+import { designFor } from "./design";
+import { extensionsFor } from "./extensions";
+import {
+  extensionIssues,
+  publicationIssues,
+} from "../../packages/sdk/extensions";
 import { grantStatements } from "./grants";
 import { localIdentity, clients, scopesSupported } from "./oauth";
 import { backupChunk } from "./backups";
@@ -196,6 +203,62 @@ export async function mcp(c: C) {
   workflows(c, server, permitted, output);
   const site = z.uuid(),
     page = z.uuid();
+  server.registerTool(
+    "list_extension_tools",
+    {
+      description:
+        "List enabled declarative page review tools for one granted site.",
+      inputSchema: z.strictObject({ site }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ site }) => {
+      await permitted(site, "list_extension_tools");
+      const data = await extensionsFor(c, site);
+      return output(
+        data.items.flatMap(({ enabled, manifest: m }) =>
+          enabled && m.mcp
+            ? [{ id: m.id, version: m.version, name: m.name, operation: m.mcp }]
+            : [],
+        ),
+      );
+    },
+  );
+  server.registerTool(
+    "run_extension_review",
+    {
+      description:
+        "Run an enabled extension's read-only SEO and publication checks on one draft. Use the ID and version from list_extension_tools.",
+      inputSchema: z.strictObject({
+        site,
+        page,
+        id: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
+        version: z.number().int().positive(),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ site, page, id, version }) => {
+      await permitted(site, "run_extension_review." + id);
+      const data = await extensionsFor(c, site);
+      const entry = data.items.find(
+        ({ enabled, manifest: m }) =>
+          enabled && m.id === id && m.version === version && m.mcp,
+      );
+      if (!entry) throw Error("Review extension unavailable or changed.");
+      const selected = { version: data.version, items: [entry] };
+      const draft = await readPage(c, site, page);
+      draft.document = resolveDocument(
+        draft.document,
+        (await designFor(c, site)).data,
+      ).document;
+      return output({
+        id,
+        version,
+        page,
+        seo: extensionIssues(selected, draft),
+        checks: publicationIssues(selected, draft),
+      });
+    },
+  );
   server.registerTool(
     "list_sites",
     {

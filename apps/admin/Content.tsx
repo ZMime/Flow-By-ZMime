@@ -1,3 +1,4 @@
+import type { Registry } from "../../packages/sdk/extensions";
 import { materialize, DraftImport, type Imported } from "./DraftImport";
 import { translationStatus } from "../../packages/engine/coverage";
 import { uploadImage, convertImage } from "./imageTools";
@@ -645,7 +646,12 @@ export function Media({
     </>
   );
 }
-type Field = { label: string; type: string; required: boolean };
+type Field = {
+  options?: string[];
+  label: string;
+  type: string;
+  required: boolean;
+};
 type Collection = { name: string; id: string; fields: Field[] };
 type Item = {
   id: string;
@@ -653,6 +659,7 @@ type Item = {
   version: number;
 };
 function Collections({ base, edit }: { base: string; edit: boolean }) {
+  const [registry, setRegistry] = useState<Registry>();
   const [preview, P] = useState<{ request: string; rows: Item["data"][] }>();
   const [notice, N] = useState("");
   const [list, L] = useState<Collection[]>([]),
@@ -686,6 +693,10 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
             onClick={() => {
               F([]);
               field();
+              if (!current)
+                void run(async () =>
+                  setRegistry(await api(base + "extensions")),
+                );
               A(undefined);
               M(current ? "New item" : "New collection");
             }}
@@ -886,22 +897,38 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
             }}
           >
             {current ? (
-              current.fields.map(({ label, type, required }, i) => (
-                <label key={i}>
-                  {label}
-                  <input
-                    name={String(i)}
-                    type={type === "boolean" ? "checkbox" : type}
-                    defaultChecked={type === "boolean" && !!item?.data[i]}
-                    defaultValue={
-                      type !== "boolean"
-                        ? String(item?.data[i] ?? "")
-                        : undefined
-                    }
-                    required={required && type !== "boolean"}
-                  />
-                </label>
-              ))
+              current.fields.map(({ label, type, required, options }, i) =>
+                type === "choice" ? (
+                  <label key={i}>
+                    {label}
+                    <select
+                      name={String(i)}
+                      required={required}
+                      defaultValue={String(item?.data[i] ?? "")}
+                    >
+                      <option value="">Choose a value</option>
+                      {options?.map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <label key={i}>
+                    {label}
+                    <input
+                      name={String(i)}
+                      type={type === "boolean" ? "checkbox" : type}
+                      defaultChecked={type === "boolean" && !!item?.data[i]}
+                      defaultValue={
+                        type !== "boolean"
+                          ? String(item?.data[i] ?? "")
+                          : undefined
+                      }
+                      required={required && type !== "boolean"}
+                    />
+                  </label>
+                ),
+              )
             ) : (
               <>
                 <label>
@@ -925,8 +952,15 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
                         Type
                         <select
                           value={f.type}
-                          onChange={(e) => patch({ type: e.target.value })}
+                          onChange={(e) =>
+                            patch({ type: e.target.value, options: undefined })
+                          }
                         >
+                          {f.options && (
+                            <option value="choice">
+                              Choice · {f.options.join(", ")}
+                            </option>
+                          )}
                           {["text", "number", "boolean", "email", "url"].map(
                             (t) => (
                               <option key={t}>{t}</option>
@@ -947,6 +981,30 @@ function Collections({ base, edit }: { base: string; edit: boolean }) {
                     </div>
                   );
                 })}
+                {fields.length < 20 &&
+                  registry?.items.map(
+                    ({ manifest: m, enabled }) =>
+                      enabled &&
+                      m.choice && (
+                        <button
+                          type="button"
+                          key={m.id}
+                          onClick={() =>
+                            F((list) => [
+                              ...list,
+                              {
+                                type: "choice",
+                                label: m.choice!.label,
+                                options: m.choice!.options,
+                                required: true,
+                              },
+                            ])
+                          }
+                        >
+                          Add {m.choice.label} · {m.name}
+                        </button>
+                      ),
+                  )}
                 {fields.length < 20 && (
                   <button type="button" onClick={field}>
                     Add field

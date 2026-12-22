@@ -10,6 +10,7 @@ type Usage = {
   pages: number;
 };
 type Review = {
+  blocked: boolean;
   versions: string[];
   warnings: string[];
   bytes: number;
@@ -64,7 +65,12 @@ export function Portfolio({ sites }: { sites: Site[] }) {
     void run(async () => {
       const list = [...rows];
       for (const row of list) {
-        if (!row.report || row.etag === undefined || !ids.includes(row.site.id))
+        if (
+          !row.report ||
+          row.report.blocked ||
+          row.etag === undefined ||
+          !ids.includes(row.site.id)
+        )
           continue;
         try {
           await api("sites/" + row.site.id + "/publish", {
@@ -136,7 +142,10 @@ export function Portfolio({ sites }: { sites: Site[] }) {
                 .filter((r) => step === "review" || ids.includes(r.site.id))
                 .map(({ site, usage, report, etag, error, result }) => (
                   <section className="listing" key={site.id}>
-                    {step === "review" && report && etag !== undefined ? (
+                    {step === "review" &&
+                    report &&
+                    !report.blocked &&
+                    etag !== undefined ? (
                       toggle(site)
                     ) : (
                       <strong>{site.name}</strong>
