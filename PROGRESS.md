@@ -244,3 +244,9 @@ Formatting, strict checks, 81 unit tests, four installer tests, build, dry run, 
 Migration 0033 adds opt-in daily site backups, retention and retryable object cleanup. Added selected-page restore, pre-update copies and original release downloads. The offline recovery tool verifies supplied SQLite and bucket copies and can block source installation on failed verification. It never fetches provider data.
 
 Strict checks, 81 unit tests, five update tests, three recovery tests, production build, dry run, three browser scenarios and isolated concurrency tests passed locally. Provider recovery, analytics storage and live scheduled capacity are unverified.
+
+## Responsive styling and interactive sections
+
+Extended the validated style engine with bounded lengths, layout, effects, container queries and pseudo-class controls. Added style duplication, usage inspection and reversible hiding. Added 17 editable section patterns using native controls, radio panels, scroll snapping and dialog commands. No scripts are generated for these patterns.
+
+Strict checks, 101 unit tests, five installer tests, three offline recovery tests, build, dry run, four Chromium scenarios and isolated concurrency passed locally. Corrected a browser selector after the first hover test missed its label. Live browser compatibility outside Chromium remains open.

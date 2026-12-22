@@ -235,3 +235,21 @@ Only older daily copies are retired after a replacement passes verification. Dis
 Choose **Review and restore** to recheck the stored bytes and see the page list. Keep the home page and select any other pages or posts. All design, collection, file and image dependencies are copied to a new private site. Check links and language groups after excluding pages. No site is overwritten or automatically published.
 
 In release history, managers can choose **Back up original release** to download the original immutable files, hashes, routes, page versions, form definitions and storage metadata. This ZIP preserves original addresses and has no submission answers. It is separate from the static website ZIP and the editable content JSON.
+
+## Responsive layout and interaction styles
+
+Select an element and a device. Under **Style**, expand **Size and positioning**. Enter a length with px, em, rem, ch, vw, vh, dvh or %. For example, try `calc(100% - 2rem)` or `clamp(12rem, 50vw, 42rem)`. Use spaces around the arithmetic operator. Grid column presets use fractional tracks. Set an ancestor's container type to inline-size and a nested grid's compact threshold to 480 to stack the columns when the ancestor is 480 px wide or narrower.
+
+Use **Borders, type and effects** for line height, spacing, opacity, blur, rotation, scaling, transition timing and two-color linear gradients. Set a border style as well as its width and color. Check fixed or absolute positions on small screens. Test focus outlines, contrast, and content overflow on each device.
+
+Under **Interaction states**, choose a state and set its colors or text decoration. Before and after create decorative rules. Visited colors apply to links. Disabled styles apply to disabled controls. Use a preview to check keyboard behavior. Transitions respect the visitor's reduced-motion preference.
+
+Under **Shared styles**, apply up to five classes. Use **Class order** to move a class earlier. Later rules override earlier ones. Local overrides take precedence. Duplicate a style to change it independently. **Check style usage** counts saved drafts, archived pages and component definitions. Hiding an unused class keeps its definition available for older drafts. Use **Hidden styles** to bring it back.
+
+## Insert a section
+
+In Navigator expand **Section patterns**, choose a pattern and select **Insert pattern**. It appends editable blocks. Use Undo to remove the whole insertion. Replace sample copy, page paths, image descriptions and pricing before publishing. A hero includes a level-one heading. Check for duplicates if the page already has one.
+
+Preview shows the visitor controls. The editable canvas exposes nested blocks. **Section behavior** turns a section or div into a group of disclosures, tabbed panels, slides or a dialog. Each direct child becomes a panel or slide. Tabs use native radio controls with arrow-key navigation. Set panel labels on child articles or edit their headings. The carousel scrolls horizontally and offers numbered links. Accordion items are details blocks. A mobile menu uses a native summary and links.
+
+For a lightbox choose an image inside the group. Dialogs and lightboxes use native HTML invoker commands. Test target browsers for support before using them for essential information. Breadcrumbs and pagination are editable navigation links that need the correct destinations for your site.

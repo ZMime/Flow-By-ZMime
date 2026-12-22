@@ -169,6 +169,22 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(404);
   await page.getByRole("button", { name: /Orchid/ }).click();
   await page.locator("button.listing").first().click();
+  await page.getByText("Section patterns", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Pattern", exact: true })
+    .selectOption("Tabs");
+  await button("Insert pattern");
+  await button("Preview");
+  const panelChoice = page
+    .frameLocator("iframe")
+    .getByRole("radio", { name: "Details" });
+  await panelChoice.click();
+  await expect(panelChoice).toBeChecked();
+  await button("Preview");
+  await button("Undo");
+  await expect(
+    page.frameLocator("iframe").getByText("Visitor information"),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: /h1 Orchid/ }).click();
   await page
     .getByRole("textbox", { name: "Text", exact: true })
@@ -200,6 +216,22 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(
     page.frameLocator("iframe").getByRole("heading", { name: "Hello world" }),
   ).toHaveCSS("font-size", "29px");
+  await page.getByText("Size and positioning", { exact: true }).click();
+  const dim = page.getByLabel("width", { exact: true });
+  await dim.fill("calc(100% - 2rem)");
+  await dim.blur();
+  await page.getByText("Interaction states", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Style state", exact: true })
+    .selectOption("hover");
+  await page
+    .getByRole("combobox", { name: "State decoration", exact: true })
+    .selectOption("underline");
+  const styledHeading = page
+    .frameLocator("iframe")
+    .getByRole("heading", { name: "Hello world" });
+  await styledHeading.hover();
+  await expect(styledHeading).toHaveCSS("text-decoration-line", "underline");
   await button("Desktop");
   await button("Save draft");
   await expect(page.getByText("v3", { exact: true })).toBeVisible();
@@ -1132,6 +1164,14 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(
     page.getByRole("button", { name: "Cover", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await button("Check style usage");
+  await expect(page.getByText("0 saved uses")).toBeVisible();
+  expect(
+    (await guest.request.get(path + base + "design/style-usage")).status(),
+  ).toBe(404);
+  await button("Duplicate Cover");
+  await expect(page.getByLabel("Copy name")).toHaveValue("Cover copy");
+  await button("Close");
   await button("+ Save selection");
   await fill("Library name", "Hero");
   await button("Save to library");

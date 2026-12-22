@@ -317,3 +317,105 @@ it("preserves typed variables, local precedence and dark theme contrast through 
   lib.classes[0].variables!.padding = shadow;
   expect(library.safeParse(lib).success).toBe(false);
 });
+
+it("renders typed dimensions, container queries and responsive state rules without executable CSS", () => {
+  const d = page(),
+    b = d.document.blocks[0];
+  b.style = {
+    width: "calc(100% - 2rem)",
+    maxHeight: "80dvh",
+    minWidth: "clamp(10ch, 35vw, 40em)",
+    position: "relative",
+    top: -20,
+    rotation: 15,
+    scalePercent: 125,
+    blur: 1,
+    lineHeight: 1.4,
+    opacity: 0.8,
+    zIndex: 3,
+    transitionMs: 200,
+    gradient: "linear-gradient(45deg, #000000, #dddddd)",
+    containerType: "inline-size",
+    compactAt: 480,
+    states: {
+      "focus-visible": { color: "#006633" },
+      after: { backgroundColor: "#ffffff" },
+    },
+  };
+  b.mobile = { states: { hover: { textDecoration: "underline" } } };
+  const html = render(d, "en", "/", "/", []);
+  for (const rule of [
+    "width:calc(100% - 2rem)",
+    "max-height:80dvh",
+    "min-width:clamp(10ch, 35vw, 40em)",
+    "top:-20px",
+    "rotate:15deg",
+    "scale:1.25 1.25",
+    "filter:blur(1px)",
+    "z-index:3",
+    "opacity:0.8",
+    "line-height:1.4",
+    "prefers-reduced-motion:no-preference",
+    "transition-duration:200ms",
+    "background-image:linear-gradient",
+    "container-type:inline-size",
+    "@container(max-width:480px)",
+    ":focus-visible{color:#006633}",
+    "::after{content:",
+    "@media(max-width:",
+    ":hover{text-decoration:underline}",
+  ])
+    expect(html).toContain(rule);
+  expect(html).not.toMatch(/(?:z-index|opacity|line-height):[\d.]+px/);
+  for (const patch of [
+    { width: "calc(url(bad))" },
+    { width: "1px;display:none" },
+    { gradient: "linear-gradient(0deg, #fff, url(bad))" },
+    { states: { "hover,body": { color: "#ffffff" } } },
+    { states: { hover: { content: "</style>" } } },
+    { transitionMs: -1 },
+    { blur: 99 },
+  ]) {
+    Object.assign(b, { style: patch });
+    expect(() => render(d, "en", "/", "/", [])).toThrow();
+  }
+});
+it("merges class interaction rules without changing the source or breaking hidden references", () => {
+  const a = crypto.randomUUID(),
+    b = crypto.randomUUID();
+  const data = library.parse({
+    tokens: [],
+    components: [],
+    classes: [
+      {
+        id: a,
+        name: "One",
+        retired: true,
+        style: {
+          states: { hover: { color: "#123456", backgroundColor: "#abcdef" } },
+        },
+        mobile: {},
+        tablet: {},
+      },
+      {
+        id: b,
+        name: "Two",
+        style: { states: { hover: { color: "#000000" } } },
+        mobile: {},
+        tablet: {},
+      },
+    ],
+  });
+  const block = {
+    ...element("a", "Link", {
+      states: { hover: { textDecoration: "underline" } },
+    }),
+    classes: [a, b],
+  };
+  expect(stylesFor(block, "style", data).states?.hover).toEqual({
+    color: "#000000",
+    backgroundColor: "#abcdef",
+    textDecoration: "underline",
+  });
+  expect(data.classes[0].style.states?.hover?.color).toBe("#123456");
+});

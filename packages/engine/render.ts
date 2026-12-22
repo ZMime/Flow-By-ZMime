@@ -1,3 +1,5 @@
+import { widgetCSS, widgetHTML } from "./widgets";
+import { states } from "./advanced";
 import { blogNavigation, type Blog } from "./blog";
 import { motionCSS } from "./motion";
 import { resolveDocument, stylesFor, initial, type Context } from "./design";
@@ -18,7 +20,19 @@ export const escape = (v: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 function rules(style: Style) {
-  const { fluidMin, fontSize, shadow, ...fixed } = style;
+  const {
+    fluidMin,
+    fontSize,
+    shadow,
+    rotation,
+    scalePercent,
+    blur,
+    gradient,
+    states: _,
+    compactAt,
+    transitionMs,
+    ...fixed
+  } = style;
   const boxShadow =
     shadow === undefined
       ? undefined
@@ -41,6 +55,12 @@ function rules(style: Style) {
   }
   return Object.entries({
     ...fixed,
+    ...(gradient ? { backgroundImage: gradient } : {}),
+    ...(rotation !== undefined ? { rotate: rotation + "deg" } : {}),
+    ...(scalePercent !== undefined
+      ? { scale: scalePercent / 100 + " " + scalePercent / 100 }
+      : {}),
+    ...(blur !== undefined ? { filter: "blur(" + blur + "px)" } : {}),
     ...(size ? { fontSize: size } : {}),
     ...(boxShadow ? { boxShadow } : {}),
   })
@@ -49,9 +69,50 @@ function rules(style: Style) {
         key.replace(/[A-Z]/g, (a) => "-" + a.toLowerCase()) +
         ":" +
         v +
-        (typeof v === "number" ? "px" : ""),
+        (typeof v === "number" &&
+        !["zIndex", "opacity", "lineHeight"].includes(key)
+          ? "px"
+          : ""),
     )
     .join(";");
+}
+function styled(id: string, style: Style) {
+  const target = "#b" + id;
+  const declarations = rules(style);
+  let css = declarations ? target + "{" + declarations + "}" : "";
+  if (style.transitionMs !== undefined)
+    css +=
+      "@media(prefers-reduced-motion:no-preference){" +
+      target +
+      "{transition-property:color,background-color,border-color,opacity,rotate,scale;transition-duration:" +
+      style.transitionMs +
+      "ms}}";
+  if (style.compactAt)
+    css +=
+      "@container(max-width:" +
+      style.compactAt +
+      "px){" +
+      target +
+      "{grid-template-columns:1fr;flex-direction:column}}";
+  if (style.states)
+    for (const state of states) {
+      const paint = style.states[state];
+      if (!paint) continue;
+      const pseudo = state === "before" || state === "after";
+      const selector =
+        state === "disabled"
+          ? target + ":disabled," + target + " :disabled"
+          : target + (pseudo ? "::" : ":") + state;
+      css +=
+        selector +
+        "{" +
+        (pseudo
+          ? 'content:"";display:block;height:.2em;background-color:currentColor;'
+          : "") +
+        rules(paint) +
+        "}";
+    }
+  return css;
 }
 export function render(
   input: Draft,
@@ -135,7 +196,7 @@ export function render(
     const styles = blocks
       .map((b) => ({ id: b.id, style: stylesFor(b, key, context.library) }))
       .filter((b) => Object.keys(b.style).length)
-      .map((b) => "#b" + b.id + "{" + rules(b.style) + "}")
+      .map((b) => styled(b.id, b.style))
       .join("");
     if (styles)
       css +=
@@ -166,7 +227,7 @@ export function render(
   if (blocks.some((b) => b.tag === "details"))
     css +=
       "summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:.5rem}";
-  if (selected === undefined) css += motionCSS(blocks);
+  if (selected === undefined) css += motionCSS(blocks) + widgetCSS(blocks);
   if (selected !== undefined)
     css +=
       "main [id]{cursor:pointer;min-height:20px}main [id]:hover{outline:1px dashed #6740e5}" +
@@ -182,10 +243,20 @@ export function render(
   function html(b: Block): string {
     const attrs = ' id="b' + b.id + '"',
       tag = b.tag === "rich" ? "div" : b.tag;
-    if (tag === "details")
+    if (selected === undefined && b.widget) {
+      const widget = widgetHTML(b, blocks, attrs, html, escape);
+      if (widget) return widget;
+    }
+    if (tag === "details") {
+      const grouped =
+        selected === undefined &&
+        blocks.some(
+          (parent) => parent.id === b.parent && parent.widget === "accordion",
+        );
       return (
         "<details" +
         attrs +
+        (grouped ? ' name="group-' + b.parent + '"' : "") +
         (b.expanded || selected !== undefined ? " open" : "") +
         "><summary>" +
         escape(b.text.trim() || "More information") +
@@ -193,6 +264,7 @@ export function render(
         children(b.id) +
         "</details>"
       );
+    }
     if (tag === "form" && b.form) {
       const f = b.form;
       const fields = f.fields
@@ -369,6 +441,9 @@ export function render(
       "<" +
       tag +
       attrs +
+      (tag === "nav" && b.label
+        ? ' aria-label="' + escape(b.label) + '"'
+        : "") +
       (tag === "a" && b.download
         ? ' download href="' + escape(resourceBase + b.download) + '"'
         : tag === "a"

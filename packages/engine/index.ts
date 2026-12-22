@@ -1,3 +1,4 @@
+import { advanced, dimension } from "./advanced";
 import { motion } from "./motion";
 import { z } from "zod";
 import { name, type SiteInput } from "../core";
@@ -38,6 +39,7 @@ export const breakpoints = z
   );
 export const style = z
   .strictObject({
+    ...advanced,
     color: hex,
     backgroundColor: hex,
     fontSize: size.min(10),
@@ -50,12 +52,23 @@ export const style = z
     fontWeight: z.enum(["400", "500", "600", "700", "800"]),
     fontFamily: z.enum(["system-ui", "Georgia", "serif", "monospace"]),
     textAlign: z.enum(["left", "center", "right"]),
-    display: z.enum(["block", "grid", "flex", "none"]),
+    display: z.enum([
+      "block",
+      "inline",
+      "inline-block",
+      "inline-flex",
+      "grid",
+      "flex",
+      "none",
+    ]),
     flexDirection: z.enum(["row", "column"]),
     alignItems: z.enum(["center", "start", "end", "stretch"]),
     justifyContent: z.enum(["center", "start", "end", "space-between"]),
     gridTemplateColumns: z.enum(["1fr", "1fr 1fr", "1fr 1fr 1fr"]),
-    maxWidth: z.number().int().min(50).max(2400),
+    maxWidth: z.union([
+      z.number().int().min(50).max(2400),
+      dimension.refine((v) => v !== "auto"),
+    ]),
   })
   .partial();
 export type Style = z.infer<typeof style>;
@@ -160,6 +173,10 @@ export const block = z.strictObject({
     .optional(),
   motion: motion.optional(),
   expanded: z.boolean().optional(),
+  label: z.string().trim().max(100).optional(),
+  widget: z
+    .enum(["accordion", "carousel", "tabs", "dialog", "lightbox"])
+    .optional(),
   text: z.string().max(20000),
   href: path.optional(),
   download: z
@@ -262,6 +279,7 @@ export const doc = z
         (b.tag !== "img" || !b.image || b.smallImage === b.image)
       )
         return false;
+      if (b.widget && !["section", "div"].includes(b.tag)) return false;
       if (b.download && (b.tag !== "a" || b.href !== undefined)) return false;
       if ((b.tag === "instance") !== !!b.instance) return false;
       if ((b.tag === "form") !== !!b.form) return false;

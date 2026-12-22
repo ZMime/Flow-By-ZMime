@@ -93,6 +93,19 @@ designs.get("/design", async (c) => {
   const s = await access(c);
   return c.json(await designFor(c, s.id));
 });
+designs.get("/design/style-usage", async (c) => {
+  const site = await access(c, "edit");
+  const rows = await query(
+    c,
+    `SELECT ref.value id,count(*) uses FROM pages p,
+ json_each(p.document,'$.blocks') block,json_each(block.value,'$.classes') ref
+ WHERE p.site=? GROUP BY ref.value`,
+    site.id,
+  ).all<{ id: string; uses: number }>();
+  return c.json(
+    Object.fromEntries(rows.results.map((row) => [row.id, row.uses])),
+  );
+});
 designs.get("/design/versions", async (c) => {
   const s = await access(c);
   return c.json(

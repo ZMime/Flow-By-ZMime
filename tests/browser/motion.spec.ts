@@ -62,3 +62,49 @@ test("CSS timelines and keyboard disclosures work without client scripts", async
   await expect(page.getByText("Entry")).toHaveCSS("animation-name", "none");
   await expect(page.locator("a")).toHaveCSS("transform", "none");
 });
+
+import { pattern } from "../../packages/engine/patterns";
+test("section patterns support keyboard navigation and independent native controls", async ({
+  page,
+}) => {
+  const input = starter({
+    name: "Patterns",
+    locale: "en",
+    kind: "Business",
+    timezone: "UTC",
+    template: "Blank",
+  });
+  input.document.blocks = [
+    ...pattern("Accordion"),
+    ...pattern("Tabs"),
+    ...pattern("Dialog"),
+    ...pattern("Carousel"),
+    ...pattern("Mobile menu"),
+  ];
+  await page.setContent(render(input, "en", "/", "/", []));
+  const summary = page.locator("summary");
+  await summary.nth(0).press("Enter");
+  await expect(page.getByText("Describe the first step.")).toBeVisible();
+  await summary.nth(1).press("Space");
+  await expect(page.getByText("Describe the first step.")).toBeHidden();
+  await expect(
+    page.getByText("Add your location or service area."),
+  ).toBeVisible();
+  const first = page.getByRole("radio", { name: "Overview" });
+  await first.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Details" })).toBeChecked();
+  await expect(page.locator(".flow-panel").nth(0)).toBeHidden();
+  await expect(page.locator(".flow-panel").nth(1)).toBeVisible();
+  const open = page.getByRole("button", { name: "More information" });
+  await open.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toBeHidden();
+  await expect(open).toBeFocused();
+  await page.getByRole("link", { name: "Slide 2" }).click();
+  await expect(page.locator(".flow-slide").nth(1)).toBeInViewport({
+    ratio: 0.7,
+  });
+  await summary.last().press("Space");
+  await expect(page.getByRole("link", { name: "Contact" })).toBeVisible();
+});

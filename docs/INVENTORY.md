@@ -343,100 +343,100 @@ Never hardcode the following in deployments.
 
 ### Advanced components
 
-- [ ] Navigation bars.
-- [ ] Dropdown menus.
-- [ ] Tabs.
-- [ ] Accordions.
+- [x] Navigation bars.
+- [x] Dropdown menus.
+- [x] Tabs. Keyboard radio panels.
+- [x] Accordions.
 - [ ] Sliders.
-- [ ] Carousels.
-- [ ] Modal dialogs.
-- [ ] Lightboxes.
-- [ ] Pricing tables.
-- [ ] Testimonials.
-- [ ] FAQ sections.
-- [ ] Hero sections.
-- [ ] Feature grids.
-- [ ] Call-to-action sections.
-- [ ] Contact sections.
-- [ ] Breadcrumbs.
-- [ ] Pagination.
+- [x] Carousels.
+- [x] Modal dialogs. Native HTML commands in supporting browsers.
+- [x] Lightboxes.
+- [x] Pricing tables.
+- [x] Testimonials.
+- [x] FAQ sections.
+- [x] Hero sections.
+- [x] Feature grids.
+- [x] Call-to-action sections.
+- [x] Contact sections.
+- [x] Breadcrumbs. Editable links.
+- [x] Pagination. Manual page links.
 - [x] Search components.
 - [ ] Cookie consent components.
-- [ ] Accessible mobile menus.
+- [x] Accessible mobile menus.
 
 ### Styling capabilities
 
-- [ ] Display.
-- [ ] Flexbox.
-- [ ] CSS Grid.
-- [ ] Block and inline layout.
-- [ ] Positioning.
-- [ ] Width and height.
-- [ ] Minimum and maximum dimensions.
-- [ ] Margin.
-- [ ] Padding.
-- [ ] Gap.
-- [ ] Alignment.
-- [ ] Overflow.
-- [ ] Typography.
+- [x] Display.
+- [x] Flexbox.
+- [x] CSS Grid.
+- [x] Block and inline layout.
+- [x] Positioning.
+- [x] Width and height.
+- [x] Minimum and maximum dimensions.
+- [x] Margin.
+- [x] Padding.
+- [x] Gap.
+- [x] Alignment.
+- [x] Overflow.
+- [x] Typography.
 - [x] Font families.
-- [ ] Font weights.
-- [ ] Font sizes.
-- [ ] Line height.
-- [ ] Letter spacing.
-- [ ] Text decoration.
-- [ ] Text alignment.
-- [ ] Colors.
-- [ ] Backgrounds.
-- [ ] Gradients.
-- [ ] Borders.
-- [ ] Border radius.
-- [ ] Shadows.
-- [ ] Opacity.
-- [ ] Filters.
-- [ ] Transforms.
-- [ ] Transitions.
-- [ ] Z-index.
-- [ ] Aspect ratio.
-- [ ] Object fit.
+- [x] Font weights.
+- [x] Font sizes.
+- [x] Line height.
+- [x] Letter spacing.
+- [x] Text decoration.
+- [x] Text alignment.
+- [x] Colors.
+- [x] Backgrounds.
+- [x] Gradients. Two-color linear gradients.
+- [x] Borders.
+- [x] Border radius.
+- [x] Shadows.
+- [x] Opacity.
+- [x] Filters. Blur.
+- [x] Transforms. Rotation and scaling.
+- [x] Transitions.
+- [x] Z-index.
+- [x] Aspect ratio.
+- [x] Object fit.
 - [ ] CSS variables.
 - [ ] Custom CSS properties.
-- [ ] Supported container queries.
-- [ ] px
-- [ ] rem
-- [ ] em
-- [ ] %
-- [ ] vw
-- [ ] vh
-- [ ] dvh
-- [ ] ch
-- [ ] fr
-- [ ] auto
-- [ ] min-content
-- [ ] max-content
-- [ ] fit-content
-- [ ] clamp()
-- [ ] calc()
+- [x] Supported container queries. Stack flex or grid at an inline threshold.
+- [x] px
+- [x] rem
+- [x] em
+- [x] %
+- [x] vw
+- [x] vh
+- [x] dvh
+- [x] ch
+- [x] fr
+- [x] auto
+- [x] min-content
+- [x] max-content
+- [x] fit-content
+- [x] clamp()
+- [x] calc()
 
 ### CSS class system
 
-- [ ] Global classes.
-- [ ] Combo classes.
-- [ ] Class inheritance.
+- [x] Global classes.
+- [x] Combo classes.
+- [x] Class inheritance.
 - [x] Reusable styles.
-- [ ] Class renaming.
-- [ ] Class duplication.
-- [ ] Unused class detection.
-- [ ] Safe class cleanup.
-- [ ] Pseudo-class styling.
-- [ ] Hover.
-- [ ] Focus.
-- [ ] Focus-visible.
-- [ ] Active.
-- [ ] Disabled.
-- [ ] Visited where appropriate.
-- [ ] First-child and last-child.
-- [ ] Before and after pseudo-elements.
+- [x] Class renaming.
+- [x] Class duplication.
+- [x] Unused class detection.
+- [x] Safe class cleanup. Reversible hiding of unused definitions.
+- [x] Pseudo-class styling.
+- [x] Hover.
+- [x] Focus.
+- [x] Focus-visible.
+- [x] Active.
+- [x] Disabled.
+- [x] Visited where appropriate.
+- [x] First-child and last-child.
+- [x] Before and after pseudo-elements. Decorative rules.
 
 ### Responsive design
 

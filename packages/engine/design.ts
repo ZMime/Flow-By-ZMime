@@ -63,6 +63,7 @@ export const library = z
       .array(
         z.strictObject({
           ...identity,
+          retired: z.boolean().optional(),
           style,
           tablet: style,
           landscape: style.optional(),
@@ -185,10 +186,20 @@ export function stylesFor(
   dark = false,
 ) {
   const merged: Style = {};
+  function overlay(value?: Style) {
+    if (!value) return;
+    const { states, ...rest } = value;
+    Object.assign(merged, rest);
+    if (states) {
+      const next = (merged.states ??= {});
+      for (const state of Object.keys(states) as (keyof typeof states)[])
+        next[state] = { ...next[state], ...states[state] };
+    }
+  }
   for (const id of b.classes ?? []) {
     const c = lib.classes.find((item) => item.id === id);
     if (!c) continue;
-    Object.assign(merged, c[mode]);
+    overlay(c[mode]);
     if (mode === "style") {
       const color = lib.tokens.find((t) => t.id === c.colorToken);
       const background = lib.tokens.find((t) => t.id === c.backgroundToken);
@@ -207,7 +218,8 @@ export function stylesFor(
       }
     }
   }
-  return Object.assign(merged, b[mode]);
+  overlay(b[mode]);
+  return merged;
 }
 export function componentTree(blocks: Block[], root: Block) {
   return [{ ...root, parent: null }, ...tree(blocks, root.id)];

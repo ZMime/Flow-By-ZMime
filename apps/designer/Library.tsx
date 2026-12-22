@@ -206,6 +206,8 @@ export function LibraryPanel({
     "Color token" | "Shared style" | "Component"
   >();
   const [id, select] = useState("");
+  const [usage, report] = useState<Record<string, number>>();
+  const [copy, duplicate] = useState<Library["classes"][number]>();
   const lib = design.data;
   const token = lib.tokens.find((t) => t.id === id),
     style = lib.classes.find((s) => s.id === id);
@@ -220,6 +222,8 @@ export function LibraryPanel({
     });
     set(result);
     show(undefined);
+    duplicate(undefined);
+    report(undefined);
   }
   return (
     <details className="library" open>
@@ -238,13 +242,111 @@ export function LibraryPanel({
       <button onClick={() => open("Color token")}>+ New color</button>
       <Variables library={lib} save={save} />
       <h3>Shared styles</h3>
+      {lib.classes.length > 0 && (
+        <button
+          disabled={busy}
+          onClick={() =>
+            run(async () => report(await api(base + "design/style-usage")))
+          }
+        >
+          Check style usage
+        </button>
+      )}
+      {usage && (
+        <p>
+          Counts include saved pages, archived drafts and component definitions.
+          Hiding unused styles keeps their definitions available to older
+          versions.
+        </p>
+      )}
+      {!dialog && !copy && error}
+      {copy && (
+        <Modal title="Duplicate style" close={() => duplicate(undefined)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = String(
+                new FormData(e.currentTarget).get("name"),
+              ).trim();
+              void run(() =>
+                save({
+                  ...lib,
+                  classes: [
+                    ...lib.classes,
+                    {
+                      ...copy,
+                      id: crypto.randomUUID(),
+                      retired: undefined,
+                      name,
+                    },
+                  ],
+                }),
+              );
+            }}
+          >
+            <label>
+              Copy name
+              <input
+                name="name"
+                required
+                maxLength={80}
+                defaultValue={copy.name.slice(0, 75) + " copy"}
+              />
+            </label>
+            {error}
+            <Submit busy={busy}>Duplicate style</Submit>
+          </form>
+        </Modal>
+      )}
+      {block && !!block.classes?.length && block.classes.length > 1 && (
+        <details>
+          <summary>Class order</summary>
+          <p>Later styles override earlier ones.</p>
+          {block.classes.map((id, i) => (
+            <div className="row" key={id}>
+              {lib.classes.find((c) => c.id === id)?.name}
+              <button
+                disabled={i === 0}
+                onClick={() => {
+                  const order = [...block.classes!];
+                  order.splice(i, 1);
+                  order.splice(i - 1, 0, id);
+                  patch({ classes: order });
+                }}
+              >
+                Move earlier
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       {lib.classes.map((t) => {
         const applied = block?.classes?.includes(t.id);
+        const count = usage
+          ? (usage[t.id] ?? 0) +
+            lib.components.reduce(
+              (n, c) =>
+                n + c.blocks.filter((b) => b.classes?.includes(t.id)).length,
+              0,
+            )
+          : undefined;
+        const toggle = () =>
+          run(() =>
+            save({
+              ...lib,
+              classes: lib.classes.map((c) =>
+                c.id === t.id ? { ...c, retired: !c.retired } : c,
+              ),
+            }),
+          );
+        if (t.retired && !applied) return null;
         return (
           <div className="row" key={t.id}>
             <button
               aria-pressed={!!applied}
-              disabled={!block}
+              disabled={
+                !block || (!applied && (block.classes?.length ?? 0) >= 5)
+              }
               onClick={() =>
                 patch({
                   classes: applied
@@ -256,12 +358,56 @@ export function LibraryPanel({
               {t.name}
             </button>
             <button onClick={() => open("Shared style", t.id)}>Edit</button>
+            <button
+              disabled={busy || lib.classes.length >= 60}
+              onClick={() => duplicate(t)}
+            >
+              Duplicate {t.name}
+            </button>
+            {count !== undefined && <small>{count} saved uses</small>}
+            {count === 0 && !blocks.some((b) => b.classes?.includes(t.id)) && (
+              <button disabled={busy} onClick={toggle}>
+                Hide unused {t.name}
+              </button>
+            )}
           </div>
         );
       })}
+      {lib.classes.some((c) => c.retired) && (
+        <details>
+          <summary>Hidden styles</summary>
+          {lib.classes
+            .filter((c) => c.retired)
+            .map((t) => (
+              <button
+                key={t.id}
+                disabled={busy}
+                onClick={() =>
+                  run(() =>
+                    save({
+                      ...lib,
+                      classes: lib.classes.map((c) =>
+                        c.id === t.id ? { ...c, retired: undefined } : c,
+                      ),
+                    }),
+                  )
+                }
+              >
+                Restore {t.name}
+              </button>
+            ))}
+        </details>
+      )}
       {block && (
         <>
-          <button onClick={() => open("Shared style")}>+ Save style</button>
+          <button
+            disabled={
+              (block.classes?.length ?? 0) >= 5 || lib.classes.length >= 60
+            }
+            onClick={() => open("Shared style")}
+          >
+            + Save style
+          </button>
           {!!block.classes?.length && (
             <button
               onClick={() =>

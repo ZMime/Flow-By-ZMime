@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Added 17 editable section patterns, responsive dimensions, interaction states, container stacking and reversible shared style cleanup.
+
 - Migration 0033 adds daily backup schedules and retention. Added pre-update checkpoints, verified page selection, original release archives and offline recovery drills.
 
 - Domain Manager can check HTTPS routing from the browser. Infrastructure shows mapped host counts, queue failures and recent schema checks. The dashboard loads after sign-in.

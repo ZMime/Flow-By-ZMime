@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 81 unit tests, five update-manager tests and three recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 101 unit tests, five update-manager tests and three recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -38,3 +38,5 @@ Extension coverage includes independent component trees, pinned choice validatio
 Route tests check incorrect origins, malformed challenges and request methods. Browser fixtures return matching and mismatched headers for a simulated domain. They do not validate public DNS or a real certificate.
 
 Recovery tests use disposable SQLite fixtures, a WAL database and real object files. They check concurrent restore, missing and linked files, damaged content, pointer mismatch and an interrupted pre-update guard. The isolated Worker tests cover competing schedule saves and ticks, invalid selections, manual and pre-update preservation, rotation and denial. Chromium checks concurrent original release downloads and every archived file hash.
+
+Pattern tests render all 17 block trees including independent duplicates and escaping. Chromium covers insertion, undo, linked style usage, hover, radio selection, disclosure groups, modal focus return, slide navigation and mobile menus.

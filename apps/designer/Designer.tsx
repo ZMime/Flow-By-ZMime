@@ -1,3 +1,9 @@
+import {
+  pattern,
+  patterns,
+  type Pattern,
+} from "../../packages/engine/patterns";
+import { AdvancedStyles } from "./AdvancedStyles";
 import { Interactions } from "./Interactions";
 import { Linked } from "./Components";
 import { FormBuilder } from "./FormBuilder";
@@ -111,10 +117,18 @@ function Styles({
   patch,
 }: {
   value: Style;
-  patch: (key: keyof Style, v: string | number | undefined) => void;
+  patch: (key: keyof Style, v: Style[keyof Style]) => void;
 }) {
   const selects = {
-    display: ["block", "flex", "grid", "none"],
+    display: [
+      "block",
+      "inline",
+      "inline-block",
+      "inline-flex",
+      "flex",
+      "grid",
+      "none",
+    ],
     flexDirection: ["row", "column"],
     alignItems: ["center", "start", "end", "stretch"],
     justifyContent: ["center", "start", "end", "space-between"],
@@ -149,7 +163,6 @@ function Styles({
             "shadow",
             "borderRadius",
             "gap",
-            "maxWidth",
           ] as const
         ).map((k) => (
           <label key={k}>
@@ -159,14 +172,8 @@ function Styles({
               placeholder={k === "fluidMin" ? "Fixed" : "Auto"}
               key={k + String(value[k])}
               defaultValue={value[k]}
-              min={
-                k === "fontSize" || k === "fluidMin"
-                  ? 10
-                  : k === "maxWidth"
-                    ? 50
-                    : 0
-              }
-              max={k === "maxWidth" ? 2400 : k === "shadow" ? 48 : 240}
+              min={k === "fontSize" || k === "fluidMin" ? 10 : 0}
+              max={k === "shadow" ? 48 : 240}
               onBlur={(e) =>
                 patch(k, e.target.value ? Number(e.target.value) : undefined)
               }
@@ -177,7 +184,7 @@ function Styles({
           <label key={k}>
             {k.replace(/[A-Z]/g, (m) => " " + m.toLowerCase())}
             <select
-              value={value[k as keyof Style] ?? ""}
+              value={String(value[k as keyof Style] ?? "")}
               onChange={(e) =>
                 patch(k as keyof Style, e.target.value || undefined)
               }
@@ -190,6 +197,7 @@ function Styles({
           </label>
         ))}
       </div>
+      <AdvancedStyles value={value} patch={patch} />
     </details>
   );
 }
@@ -213,6 +221,7 @@ export default function Designer({
     [version, V] = useState(page.version),
     [selected, S] = useState(blocks[0]?.id || ""),
     [device, D] = useState<(typeof devices)[number]>("style"),
+    [preset, setPreset] = useState<Pattern>("Hero"),
     [preview, P] = useState(false),
     [modal, M] = useState(""),
     [assets, A] = useState<Asset[]>([]),
@@ -519,6 +528,40 @@ export default function Designer({
                 <Plus />
               </button>
             </div>
+            <details>
+              <summary>Section patterns</summary>
+              <label>
+                Pattern
+                <select
+                  aria-label="Pattern"
+                  value={preset}
+                  onChange={(e) => setPreset(e.target.value as Pattern)}
+                >
+                  {patterns.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                Append editable blocks. Replace sample text and links, choose
+                images and test controls in preview.
+              </p>
+              <button
+                onClick={() => {
+                  const items = pattern(preset);
+                  if (items.length + blocks.length > 150) {
+                    W("This pattern exceeds the 150 element limit.");
+                    return;
+                  }
+                  edit((v) => {
+                    v.document.blocks.push(...items);
+                  });
+                  S(items[0].id);
+                }}
+              >
+                Insert pattern
+              </button>
+            </details>
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
@@ -675,7 +718,12 @@ export default function Designer({
                   };
                 });
               frame?.addEventListener("click", (e) => {
-                if (view && (e.target as HTMLElement).closest("summary"))
+                if (
+                  view &&
+                  (e.target as HTMLElement).closest(
+                    "summary,button[commandfor],.flow-tabs>label,.flow-steps a",
+                  )
+                )
                   return;
                 e.preventDefault();
                 const id = (e.target as HTMLElement).closest("[id]")?.id;
@@ -880,6 +928,44 @@ export default function Designer({
                       ))}
                   </select>
                 </label>
+                {["div", "section", "article", "nav"].includes(b.tag) && (
+                  <label>
+                    Accessible label
+                    <input
+                      maxLength={100}
+                      value={b.label ?? ""}
+                      onChange={(e) =>
+                        update({ label: e.target.value || undefined })
+                      }
+                    />
+                  </label>
+                )}
+                {["div", "section"].includes(b.tag) && (
+                  <label>
+                    Section behavior
+                    <select
+                      aria-label="Section behavior"
+                      value={b.widget ?? ""}
+                      onChange={(e) =>
+                        update({
+                          widget: (e.target.value ||
+                            undefined) as Block["widget"],
+                        })
+                      }
+                    >
+                      <option value="">Standard</option>
+                      {[
+                        "accordion",
+                        "tabs",
+                        "carousel",
+                        "dialog",
+                        "lightbox",
+                      ].map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <Interactions block={b} update={update} />
                 <Styles
                   key={b.id + device}

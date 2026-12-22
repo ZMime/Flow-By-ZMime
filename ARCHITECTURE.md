@@ -72,3 +72,7 @@ A manager can test an active custom host from a dedicated browser worker. The wo
 The existing cron claims one due site with a conditional 30-minute lease. Capture uses the same bounded format as manual backups. A verified R2 read precedes the D1 batch that checks current membership, lease and workspace, records success and retires only older daily copies. An independent cleanup queue retries retired object removal. Archiving or moving the site invalidates the lease and disables scheduling. Restore always creates a separate private site.
 
 The offline recovery command uses SQLite's backup API and verifies actual files against database hashes. It has no network client. Optional pre-update capture runs under the source installer lock before the fast-forward.
+
+## Responsive style compilation
+
+The strict style schema accepts bounded numeric values, enumerated selectors and a small grammar for CSS dimensions and gradients. Component, class and local styles use the same renderer. State properties merge in class order before local overrides. Container thresholds emit stacking rules, and transitions appear only under the reduced-motion preference for normal animation. Class usage counts saved and archived documents through a site-scoped query. Hiding a style is reversible and keeps its ID valid for previously saved documents.
