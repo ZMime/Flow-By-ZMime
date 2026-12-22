@@ -1,3 +1,4 @@
+import { LibraryTransfer } from "./LibraryTransfer";
 import { Components } from "./Components";
 import { useState } from "react";
 import { Modal, api, useTask, Submit } from "../admin/ui";
@@ -188,6 +189,7 @@ export function LibraryPanel({
         </>
       )}
       <h3>Components</h3>
+      <LibraryTransfer {...{ base, design, set }} />
       <Components {...{ base, design, block, blocks, insert, set }} />
       {block && !block.instance && (
         <button onClick={() => open("Component")}>+ Save selection</button>

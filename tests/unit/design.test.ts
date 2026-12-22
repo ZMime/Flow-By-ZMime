@@ -1,6 +1,8 @@
 import { it, expect } from "vitest";
 import { starter, element } from "../../packages/engine";
 import {
+  portableLibrary,
+  mergeLibrary,
   componentTree,
   instance,
   resolveDocument,
@@ -129,4 +131,71 @@ it("rejects cycles, foreign components and excessive expansion", () => {
       lib,
     ),
   ).toThrow();
+});
+
+it("applies linked slot content and variant styles through detach and library transfer", () => {
+  const root = element("section"),
+    leaf = element("p", "Default", {}, root.id);
+  const alt = {
+    name: "Heading",
+    id: crypto.randomUUID(),
+    blocks: [element("h2", "Inside")],
+  };
+  const variant = {
+    name: "Dark",
+    id: crypto.randomUUID(),
+    style: { color: "#ffffff", padding: 16 },
+  };
+  const card = {
+    name: "Card",
+    id: crypto.randomUUID(),
+    blocks: [root, leaf],
+    properties: { [leaf.id]: "Caption" },
+    slots: { [leaf.id]: "Content" },
+    variants: [variant],
+  };
+  const data = { ...initial.data, components: [card, alt] };
+  const lib = mergeLibrary(
+    initial.data,
+    portableLibrary({ format: "flow-library", schema: 1, data }),
+  );
+  const linked = instance(card.id);
+  linked.instance = {
+    component: card.id,
+    slots: { [leaf.id]: alt.id },
+    variant: variant.id,
+  };
+  linked.style.padding = 32;
+  const document = { ...page().document, blocks: [linked] };
+  const result = detach(document, lib, linked.id);
+  expect(result[0].style).toEqual({ padding: 32, color: "#ffffff" });
+  expect(result[1]).toMatchObject({
+    parent: linked.id,
+    text: "Inside",
+    tag: "h2",
+  });
+  expect(() => mergeLibrary(lib, lib)).toThrow();
+  linked.instance.slots = { [leaf.id]: card.id };
+  expect(() => resolveDocument(document, lib)).toThrow();
+  expect(() =>
+    portableLibrary({
+      format: "flow-library",
+      schema: 1,
+      data: {
+        ...data,
+        components: [
+          {
+            ...alt,
+            blocks: [{ ...leaf, parent: null, image: "a".repeat(64) }],
+          },
+        ],
+      },
+    }),
+  ).toThrow();
+  expect(
+    library.safeParse({
+      ...data,
+      components: [{ ...card, slots: { [root.id]: "Root" } }],
+    }).success,
+  ).toBe(false);
 });

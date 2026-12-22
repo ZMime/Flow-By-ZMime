@@ -139,6 +139,8 @@ export const block = z.strictObject({
   instance: z
     .strictObject({
       component: z.uuid(),
+      variant: z.uuid().optional(),
+      slots: z.record(z.uuid(), z.uuid()).optional(),
       overrides: z.record(z.uuid(), z.string().max(20000)).optional(),
     })
     .optional(),

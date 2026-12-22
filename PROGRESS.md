@@ -3,7 +3,7 @@
 ## Current preview
 Apply migrations through 0022 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
 
-[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes component variants and slots, external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
@@ -165,3 +165,6 @@ Strict checking, 55 unit tests, three update-manager cases, build, Worker dry ru
 ## Passkey sign-in
 Migration 0022 adds passkey credentials and short-lived single-use challenges. SimpleWebAuthn verifies user presence and verification on the installation origin. Account recovery and password changes clear credentials in the same transaction. Strict checking, 55 unit cases, three installer cases, build, dry run and production dependency audit passed. Local Chromium exercised registration, login, replay rejection and competing removals with a virtual authenticator. Physical devices and hosted domains remain untested.
 All four browser scenarios passed on the resumed run, including passkey removal after recovery.
+
+## Shared components and library transfers
+Added named properties, linked leaf slots, up to eight visual variants per component, search and portable library merges. The existing design version guard and editor permission checks protect imports. No new database tables or bindings. Strict types, 56 unit tests, three installer tests, build, Worker dry run and four browser scenarios passed. Coverage includes variant rendering, linked slot expansion, detach, circular references, invalid asset dependencies, duplicate imports and the existing competing design saves and permission checks.

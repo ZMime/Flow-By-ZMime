@@ -931,7 +931,16 @@ test("installation, recovery and tenant boundaries", async ({
   const linkedTitle = page.frameLocator("iframe").locator("h1").last();
   await button("Edit component Hero");
   await page.getByLabel(/^Default h1/).fill("Shared heading");
+  await page
+    .getByText("Properties, slots and variants", { exact: true })
+    .click();
+  await fill("Variant name", "Dark");
   await button("Save component");
+  await page.getByLabel("Component variant").selectOption({ label: "Dark" });
+  await expect(linkedTitle.locator("..")).toHaveCSS(
+    "background-color",
+    "rgb(36, 24, 87)",
+  );
   await expect(linkedTitle).toHaveText("Shared heading");
   await page.getByLabel(/^Override h1/).fill("Unique heading");
   await expect(linkedTitle).toHaveText("Unique heading");

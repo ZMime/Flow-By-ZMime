@@ -360,7 +360,7 @@ Never hardcode the following in deployments.
 - [ ] Contact sections.
 - [ ] Breadcrumbs.
 - [ ] Pagination.
-- [ ] Search components.
+- [x] Search components.
 - [ ] Cookie consent components.
 - [ ] Accessible mobile menus.
 
@@ -468,15 +468,15 @@ Never hardcode the following in deployments.
 ### Components
 
 - [x] Reusable components.
-- [ ] Component properties.
-- [ ] Component slots.
-- [ ] Component variants.
+- [x] Component properties.
+- [x] Component slots.
+- [x] Component variants.
 - [x] Nested components.
 - [x] Component overrides.
 - [x] Detaching instances.
 - [x] Component version history.
 - [ ] Global headers and footers.
-- [ ] Cross-website component libraries.
+- [x] Cross-website component libraries.
 
 ### Interactions and animations
 
@@ -1001,7 +1001,7 @@ Never hardcode the following in deployments.
 - [x] Template versioning. Workspace history and portable revision labels.
 - [x] Custom templates.
 - [x] Workspace templates.
-- [ ] Component libraries.
+- [x] Component libraries.
 - [ ] Shared design systems.
 
 ## 26. Localization

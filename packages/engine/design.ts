@@ -34,7 +34,18 @@ export const library = z
       )
       .max(60),
     components: z
-      .array(z.strictObject({ ...identity, blocks: doc.shape.blocks.min(1) }))
+      .array(
+        z.strictObject({
+          ...identity,
+          blocks: doc.shape.blocks.min(1),
+          properties: z.record(z.uuid(), name).optional(),
+          slots: z.record(z.uuid(), name).optional(),
+          variants: z
+            .array(z.strictObject({ ...identity, style }))
+            .max(8)
+            .optional(),
+        }),
+      )
       .max(30),
   })
   .superRefine((value, ctx) => {
@@ -63,6 +74,23 @@ export const library = z
       )
         issue("Invalid component tree.");
     for (const item of value.components) {
+      const variants = item.variants ?? [];
+      if (
+        new Set(variants.map((v) => v.id)).size !== variants.length ||
+        new Set(variants.map((v) => v.name)).size !== variants.length
+      )
+        issue("Use distinct variant names and IDs.");
+      for (const id of Object.keys(item.properties ?? {}))
+        if (!item.blocks.some((b) => b.id === id && editableText(b)))
+          issue("Unknown component property.");
+      for (const id of Object.keys(item.slots ?? {}))
+        if (
+          !item.blocks.some(
+            (b) => b.id === id && b.parent && editableText(b),
+          ) ||
+          item.blocks.some((b) => b.parent === id)
+        )
+          issue("Slots need a non-root text or image leaf.");
       if (item.blocks[0]?.instance)
         issue("A component needs a regular root element.");
       try {
@@ -122,7 +150,7 @@ export function instantiate(blocks: Block[], parent: string | null) {
   });
 }
 
-type Definition = { id: string; name: string; blocks: Block[] };
+type Definition = Library["components"][number];
 export function instance(id: string, parent: string | null = null): Block {
   return {
     ...element("instance", "", {}, parent),
@@ -166,10 +194,30 @@ function expandBlocks(blocks: Block[], components: Definition[]) {
         id,
         parent: src.parent ? ids.get(src.parent)! : b.parent,
       };
+      const fill = definition.slots?.[src.id] && b.instance.slots?.[src.id];
+      if (fill) {
+        emit(
+          {
+            ...element("instance", "", {}, next.parent),
+            id,
+            instance: { component: fill },
+          },
+          [...stack, component],
+          owner ?? b.id,
+        );
+        continue;
+      }
       if (editableText(src)) next.text = overrides?.[src.id] ?? src.text;
       if (root) {
         for (const key of ["style", "tablet", "mobile"] as const)
-          next[key] = { ...src[key], ...b[key] };
+          next[key] = {
+            ...src[key],
+            ...(key === "style"
+              ? definition.variants?.find((v) => v.id === b.instance?.variant)
+                  ?.style
+              : {}),
+            ...b[key],
+          };
         next.classes = [
           ...new Set([...(src.classes ?? []), ...(b.classes ?? [])]),
         ];
@@ -204,4 +252,43 @@ export function detach(document: Doc, lib: Library, id: string) {
     (b) => expanded.owners.get(b.id) === id,
   );
   return document.blocks.flatMap((b) => (b.id === id ? replacement : [b]));
+}
+
+export function portableLibrary(input: unknown) {
+  const result = z
+    .strictObject({
+      format: z.literal("flow-library"),
+      schema: z.literal(1),
+      data: library,
+    })
+    .safeParse(input);
+  if (!result.success) throw Error("Choose a valid Flow library file.");
+  const data = result.data.data;
+  if (new TextEncoder().encode(JSON.stringify(result.data)).length > 245000)
+    throw Error("Keep the library below 245 KB.");
+  for (const component of data.components)
+    for (const b of component.blocks) {
+      if (b.binding || b.image || b.tag === "collection")
+        throw Error(
+          "Remove site-specific images and collections before sharing.",
+        );
+      if (b.classes?.some((id) => !data.classes.some((c) => c.id === id)))
+        throw Error("A component references a missing class.");
+      for (const target of Object.values(b.instance?.slots ?? {}))
+        if (!data.components.some((c) => c.id === target))
+          throw Error("A slot references a missing component.");
+    }
+  return data;
+}
+export function mergeLibrary(current: Library, extra: Library) {
+  const merged = library.safeParse({
+    tokens: [...current.tokens, ...extra.tokens],
+    classes: [...current.classes, ...extra.classes],
+    components: [...current.components, ...extra.components],
+  });
+  if (!merged.success)
+    throw Error(
+      "Check library limits and duplicate names or IDs. Existing items cannot be overwritten.",
+    );
+  return merged.data;
 }

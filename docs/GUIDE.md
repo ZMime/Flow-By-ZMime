@@ -139,3 +139,10 @@ To review connected requests open MCP and refresh requests. Inspect the actual d
 Open Account → Passkeys on the installed HTTPS administration domain or localhost. Numeric loopback addresses use password sign-in. Confirm your current password and any enabled authenticator code, enter a device label and follow the browser prompt. Save up to ten discoverable passkeys. At login enter your authenticator code if enabled before choosing Sign in with a passkey.
 
 Remove a lost key in Account and end any existing sessions separately. Password changes and successful recovery remove every registered passkey. Keep a password and recovery code available.
+
+## Component properties, slots and variants
+Save a selection in the designer, then edit the shared component. Open Properties, slots and variants to name a text or alt-text field, designate a non-root leaf as a slot, or add one of up to eight named color and padding variants. Save the component before choosing its variant on a linked instance.
+
+An empty slot keeps the original content. Filling it substitutes another component for that leaf. Avoid references back to the containing component. Instance styles override variant values. Reset text overrides keeps slot and variant choices. Detaching converts the expanded result into editable blocks. Removing a variant reverts affected instances to the default style.
+
+Under Transfer library, export a JSON copy of shared colors, classes and components. Review all text, form definitions and links before sharing. Remove image references and collection bindings first. In another site, choose the file, review the names and confirm Add to site library. Transfers are independent copies limited to 245 KB. Duplicate names or identifiers within each category block the merge. Existing drafts and live releases remain unchanged.
