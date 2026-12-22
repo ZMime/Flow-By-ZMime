@@ -1,3 +1,4 @@
+import { flowClient } from "../../packages/sdk";
 import { simplePNG } from "../png";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -830,6 +831,87 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       expect((await restore(["absent"])).status()).toBe(400);
       const copy = await (await restore([""])).json();
       expect(await get("sites/" + copy.id + "/pages")).toHaveLength(1);
+      await test.step("Scope REST editors, deduplicate retries and serialize updates", async () => {
+        const prefix = "sites/" + copy.id + "/";
+        const issue = async (scope: string) =>
+          await (
+            await post(prefix + "keys", {
+              label: "Test client",
+              days: 1,
+              scope,
+            })
+          ).json();
+        const key = await issue("editor");
+        const sdk = flowClient(baseURL!, copy.id, key.secret);
+        const readonly = flowClient(
+          baseURL!,
+          copy.id,
+          (await issue("drafts")).secret,
+        );
+        const other = flowClient(baseURL!, b, key.secret);
+        const draft = {
+          title: "Editorial",
+          slug: "editorial",
+          kind: "page" as const,
+          document: {
+            schema: 1 as const,
+            noindex: true,
+            description: "Draft",
+            blocks: [element("p", "Hello")],
+          },
+        };
+        const change = { draft };
+        const request = crypto.randomUUID();
+        await expect(readonly.saveDraft(change, request)).rejects.toMatchObject(
+          { status: 403 },
+        );
+        await expect(other.saveDraft(change, request)).rejects.toMatchObject({
+          status: 403,
+        });
+        expect(
+          (
+            await post("integrations/" + copy.id + "/drafts", { draft })
+          ).status(),
+        ).toBe(401);
+        await expect(sdk.previewDraft(change)).resolves.toEqual({
+          saved: false,
+          version: 1,
+        });
+        expect((await sdk.pages()).items).toHaveLength(1);
+        const [one, two] = await Promise.all([
+          sdk.saveDraft(change, request),
+          sdk.saveDraft(change, request),
+        ]);
+        expect(one).toEqual(two);
+        expect(one.version).toBe(1);
+        await expect(
+          sdk.saveDraft({ draft: { ...draft, title: "Different" } }, request),
+        ).rejects.toMatchObject({ status: 409 });
+        const edit = {
+          target: { id: one.id, version: 1 },
+          draft: { ...draft, title: "Edited" },
+        };
+        const results = await Promise.allSettled([
+          sdk.saveDraft(edit, crypto.randomUUID()),
+          sdk.saveDraft(edit, crypto.randomUUID()),
+        ]);
+        expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+        expect(results.find((r) => r.status === "rejected")).toMatchObject({
+          reason: { status: 409 },
+        });
+        expect((await sdk.page(one.id)).version).toBe(2);
+        expect(await sdk.saveDraft(change, request)).toEqual(one);
+        expect(
+          await get(prefix + "pages/" + one.id + "/versions"),
+        ).toHaveLength(2);
+        expect((await get(prefix + "releases")).active).toBeNull();
+        expect(
+          (await post(prefix + "keys/" + key.id + "/revoke", {})).ok(),
+        ).toBe(true);
+        await expect(sdk.saveDraft(change, request)).rejects.toMatchObject({
+          status: 403,
+        });
+      });
       const before = await (await post(list, { kind: "pre-update" })).json();
       expect((await update(1, false)).ok()).toBe(true);
       expect((await update(2)).ok()).toBe(true);

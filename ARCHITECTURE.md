@@ -76,3 +76,7 @@ The offline recovery command uses SQLite's backup API and verifies actual files 
 ## Responsive style compilation
 
 The strict style schema accepts bounded numeric values, enumerated selectors and a small grammar for CSS dimensions and gradients. Component, class and local styles use the same renderer. State properties merge in class order before local overrides. Container thresholds emit stacking rules, and transitions appear only under the reduced-motion preference for normal animation. Class usage counts saved and archived documents through a site-scoped query. Hiding a style is reversible and keeps its ID valid for previously saved documents.
+
+## External draft changes
+
+Migration 0034 preserves read grants and adds an explicit editor flag for draft credentials. The Worker validates the site, issuer membership, account epoch, expiry and scope again in the mutation. A D1 batch guards updates by page version and records the credential, request UUID, input digest, resulting page ID and version alongside an audit event. Matching retries return the recorded receipt even after subsequent revisions. Preview reads never acquire a write reservation.

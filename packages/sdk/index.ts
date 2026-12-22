@@ -1,4 +1,8 @@
-import type { Page } from "../engine";
+import type { Draft, Page } from "../engine";
+export type DraftChange = {
+  draft: Draft;
+  target?: { id: string; version: number };
+};
 export type ListOptions = {
   kind?: "page" | "post";
   sort?: "recent" | "slug";
@@ -52,9 +56,22 @@ export function flowClient(
   )
     throw Error("Supply an HTTPS origin or local development origin");
   const base = url.origin + "/api/v1/integrations/" + identifier(site);
-  async function get<T>(path: string): Promise<T> {
+  async function get<T>(
+    path: string,
+    write?: { change: DraftChange; request?: string },
+  ): Promise<T> {
     const response = await transport(base + path, {
-      headers: { Authorization: "Bearer " + key },
+      headers: {
+        Authorization: "Bearer " + key,
+        ...(write ? { "Content-Type": "application/json" } : {}),
+        ...(write?.request ? { "Idempotency-Key": write.request } : {}),
+      },
+      ...(write
+        ? {
+            method: "POST",
+            body: JSON.stringify({ ...write.change, preview: !write.request }),
+          }
+        : {}),
       redirect: "error",
       credentials: "omit",
       cache: "no-store",
@@ -68,6 +85,13 @@ export function flowClient(
     return (await response.json()) as T;
   }
   return {
+    previewDraft: (change: DraftChange) =>
+      get<{ saved: false; version: number }>("/drafts", { change }),
+    saveDraft: (change: DraftChange, request: string) =>
+      get<{ saved: true; id: string; version: number }>("/drafts", {
+        change,
+        request: identifier(request),
+      }),
     analytics: (days = 7, slug?: string) =>
       get<import("../core/analytics").Report>(
         "/analytics?" +

@@ -34,3 +34,41 @@ it("keeps keys out of URLs, disallows redirects and omits cookies", async () => 
   );
   expect((await client.usage()).pages).toBe(2);
 });
+it("previews without a write key and sends explicit idempotency on commit", async () => {
+  const site = crypto.randomUUID(),
+    request = crypto.randomUUID();
+  const client = flowClient(
+    "https://example.org",
+    site,
+    "test",
+    async (url, options) => {
+      expect(String(url)).toBe(
+        "https://example.org/api/v1/integrations/" + site + "/drafts",
+      );
+      const body = JSON.parse(String(options?.body));
+      expect(options?.method).toBe("POST");
+      expect(options?.credentials).toBe("omit");
+      expect(options?.redirect).toBe("error");
+      expect(new Headers(options?.headers).get("Idempotency-Key")).toBe(
+        body.preview ? null : request,
+      );
+      return Response.json({ saved: !body.preview, version: 1 });
+    },
+  );
+  const change = {
+    draft: {
+      kind: "post" as const,
+      slug: "blog/new",
+      title: "Test",
+      document: {
+        schema: 1 as const,
+        description: "",
+        noindex: true,
+        blocks: [],
+      },
+    },
+  };
+  expect((await client.previewDraft(change)).saved).toBe(false);
+  expect((await client.saveDraft(change, request)).saved).toBe(true);
+  expect(() => client.saveDraft(change, "bad")).toThrow("UUID");
+});

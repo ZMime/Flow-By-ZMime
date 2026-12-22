@@ -22,7 +22,7 @@ Licensed under [AGPL-3.0-or-later](LICENSE). Modified network deployments must o
 
 ![Visual designer](docs/designer.png)
 
-See [the read-only API and TypeScript SDK](docs/API.md) for server integrations.
+See [the scoped API and TypeScript SDK](docs/API.md) for server integrations.
 
 See [authenticator setup](DEPLOYMENT.md#optional-authenticator-app-sign-in) before enabling two-factor sign-in. An older Worker will not enforce this feature.
 
@@ -31,6 +31,6 @@ See [authenticator setup](DEPLOYMENT.md#optional-authenticator-app-sign-in) befo
 - [Connected editing](MCP_SPECIFICATION.md) supports Flow-managed authorization and independent OAuth providers. The MCP tools cover draft creation, SEO, text, responsive styles, release validation and optional aggregate reports. Authoring, shared library editing and analytics require separate grants.
 - Site snapshots import or clone into a private website. Submissions stay on the original site. Keep independent D1 and R2 backups.
 - Review saved drafts, stage a release privately or schedule activation. Scheduled publishing uses a five-minute Cron Trigger. Static ZIP downloads link to live forms.
-- For an existing preview, preserve all bindings and apply migrations through 0033. See the [upgrade notes](DEPLOYMENT.md).
+- For an existing preview, preserve all bindings and apply migrations through 0034. See the [upgrade notes](DEPLOYMENT.md).
 - Custom domains require manual operator configuration. Full design systems and additional OAuth client profiles remain on the [backlog](docs/INVENTORY.md).
 - [Signed updates](UPDATE_POLICY.md) use an independent Git checkout and pinned release key. No release keys are bundled. Owners can verify notices offline or opt in to network checks in [Worker settings](DEPLOYMENT.md). [Analytics](DEPLOYMENT.md#optional-analytics) requires an opt-in storage binding and a per-site switch.

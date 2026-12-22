@@ -908,9 +908,9 @@ Never hardcode the following in deployments.
 - [x] Filtering.
 - [x] Sorting.
 - [x] Rate limiting.
-- [ ] Consistent error responses.
-- [ ] Idempotency.
-- [ ] Webhooks. Form events only.
+- [x] Consistent error responses for integration routes.
+- [x] Idempotency for draft writes.
+- [x] Signed webhooks for form and release events.
 - [x] API versioning.
 
 ## 22. Authentication and authorization

@@ -355,7 +355,7 @@ test("installation, recovery and tenant boundaries", async ({
   const other = flowClient(baseURL!, b, draftsKey.secret);
   const totalsClient = flowClient(baseURL!, a, usageKey.secret);
   const spec = await get("integrations/openapi.json");
-  expect(Object.keys(spec.paths)).toHaveLength(4);
+  expect(Object.keys(spec.paths)).toHaveLength(5);
   await expect(totalsClient.analytics()).rejects.toMatchObject({ status: 403 });
   expect((await p.get(path + "integrations/" + a + "/pages")).status()).toBe(
     401,

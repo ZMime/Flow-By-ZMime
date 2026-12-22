@@ -9,7 +9,7 @@ import { extensions } from "./extensions";
 import { approvals } from "./publicationTools";
 import { resources } from "./resources";
 import { layouts } from "./layouts";
-import { keys, external } from "./integrations";
+import { keys, external, writeDraft } from "./integrations";
 import { federatedRoutes } from "./federated";
 import { accountEmail } from "./accountEmail";
 import { challenge } from "./challenge";
@@ -712,6 +712,14 @@ api.route("/sites/:id", resources);
 api.route("/sites/:id", layouts);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
+app.post(
+  "/api/v1/integrations/:id/drafts",
+  bodyLimit({
+    maxSize: 256000,
+    onError: (c) => c.json({ error: "Request too large." }, 413),
+  }),
+  writeDraft,
+);
 app.route("/api/v1", api);
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 import { sendReleases } from "./releaseEvents";

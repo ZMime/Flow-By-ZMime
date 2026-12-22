@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0033 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 74 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0034 for MCP authorization, workspace site proposals, shared design libraries and ownership transfers. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 74 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -250,3 +250,7 @@ Strict checks, 81 unit tests, five update tests, three recovery tests, productio
 Extended the validated style engine with bounded lengths, layout, effects, container queries and pseudo-class controls. Added style duplication, usage inspection and reversible hiding. Added 17 editable section patterns using native controls, radio panels, scroll snapping and dialog commands. No scripts are generated for these patterns.
 
 Strict checks, 101 unit tests, five installer tests, three offline recovery tests, build, dry run, four Chromium scenarios and isolated concurrency passed locally. Corrected a browser selector after the first hover test missed its label. Live browser compatibility outside Chromium remains open.
+
+## REST draft editor
+
+Migration 0034 adds explicit editor grants, preview by default, versioned draft saves, request receipts and audit events. Existing keys retain their original permissions. Updated the dashboard, OpenAPI and SDK. Local strict checks, 102 unit tests, five installer tests, three recovery tests, build, Worker dry run, four Chromium scenarios and the isolated race suite passed.

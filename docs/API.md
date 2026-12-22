@@ -1,12 +1,12 @@
 # Flow server integrations
 
-Open a site as a workspace owner or administrator and choose **API keys**. Copy its site ID, choose the narrowest read scope, choose an expiry and save the generated key in your server's secret store. It is shown once. Keys expire after 1, 7 or 30 days. Each site supports ten active keys.
+Open a site as a workspace owner or administrator and choose **API keys**. Copy its site ID, choose the narrowest scope, choose an expiry and save the generated key in your server's secret store. It is shown once. Keys expire after 1, 7 or 30 days. Each site supports ten active keys.
 
 - **analytics** reads site aggregates only while analytics is enabled. Call `GET /api/v1/integrations/{id}/analytics?days=7` or use `client.analytics(7)`. Supply a second argument for a page slug, including an empty string for the homepage. Reports cover 1–30 UTC days with zero-filled daily counts. They include accepted form counts, page paths, referrer groups, countries, devices and mean Worker response time. They exclude answers and visitor identifiers. Disabled or unavailable analytics returns HTTP 409. Use a server-side connector to pull this data into a reporting service.
 - **usage** reads active draft counts, logical storage totals in bytes and the last backup time in Unix milliseconds. A missing date means no recorded backup.
 - **drafts** reads private, active page and blog post drafts. It cannot read the inbox, archived documents, history or credentials. Treat content as untrusted and avoid sharing unpublished material.
 
-Send the key as an Authorization Bearer header to the installation's HTTPS admin origin. Keep it out of browser code, query strings and logs. Session cookies do not authorize this interface. The OpenAPI 3.1 description is served at `/api/v1/integrations/openapi.json`. It covers the external read API. MCP uses separate OAuth grants.
+Send the key as an Authorization Bearer header to the installation's HTTPS admin origin. Keep it out of browser code, query strings and logs. Session cookies do not authorize this interface. The OpenAPI 3.1 description is served at `/api/v1/integrations/openapi.json`. It covers the external integration API. MCP uses separate OAuth grants.
 
 ## TypeScript example
 
@@ -30,6 +30,24 @@ for (;;) {
 Lists default to 25 results ordered by slug. Set limit between 1 and 50. Offset pagination reflects current data, so concurrent edits can change ordering. Use a separate client with a usage key to call `usage()`.
 
 The integration routes share a limit of 120 requests per ten minutes per client address. FlowError exposes the HTTP status. A 401 indicates missing or malformed credentials, 403 indicates invalid scope or a disabled key, 404 indicates an unavailable page and 429 indicates throttling. Revoke a key from the issuing site to stop future access. Rotate by testing a replacement before revoking the old key. Do not log request headers or draft bodies.
+
+## Saving drafts from a server
+
+Choose **Read, create and edit private drafts** and confirm to issue an editor key. Existing keys remain read-only. Editor keys cannot archive or publish. Use a separate server client for edits.
+
+```ts
+const editor = flowClient(process.env.FLOW_ORIGIN!, process.env.FLOW_SITE!, process.env.FLOW_EDITOR_KEY!);
+const { kind, document, slug, id, version } = await editor.page(pageId);
+const change = { draft: { kind, document, slug, title: "Updated title" }, target: { id, version } };
+await editor.previewDraft(change);
+const requestId = crypto.randomUUID();
+// Persist requestId and change together before the first save.
+const receipt = await editor.saveDraft(change, requestId);
+```
+
+Send JSON to `POST /api/v1/integrations/{id}/drafts` with the full draft and an optional target. Omit the target to create. The default preview validates without saving or reserving an address. To commit, add `"preview": false` and a UUID in the `Idempotency-Key` header. The body limit is 256,000 bytes.
+
+Retry an uncertain save with the same credential, UUID and payload to recover the original page ID and version. Reusing the UUID for another change returns 409. On a version conflict, reload and review the latest draft before submitting a new change with a fresh UUID.
 
 ## Declarative site extensions
 

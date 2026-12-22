@@ -50,13 +50,76 @@ function operation(
 }
 export const spec = {
   openapi: "3.1.0",
-  info: { title: "Flow read-only integrations", version: "1.0.0" },
+  info: { title: "Flow integrations", version: "1.1.0" },
   servers: [{ url: "/api/v1/integrations" }],
   security: [{ siteKey: [] }],
   components: {
     securitySchemes: { siteKey: { type: "http", scheme: "bearer" } },
   },
   paths: {
+    "/{id}/drafts": {
+      post: {
+        operationId: "saveDraft",
+        summary:
+          "Preview, create or replace an active draft using an editor key",
+        parameters: [
+          parameter("id"),
+          {
+            in: "header",
+            name: "Idempotency-Key",
+            description:
+              "Required UUID when preview is false. Reuse only for identical retries.",
+            schema: uuid,
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: json({
+            type: "object",
+            required: ["draft"],
+            additionalProperties: false,
+            properties: {
+              draft: object({
+                title: { type: "string", maxLength: 80 },
+                kind: { enum: ["page", "post"] },
+                slug: { type: "string" },
+                document: {
+                  type: "object",
+                  description: "Flow schema 1 structured document",
+                },
+              }),
+              target: object({
+                id: uuid,
+                version: { type: "integer", minimum: 1 },
+              }),
+              preview: { type: "boolean", default: true },
+            },
+          }),
+        },
+        responses: {
+          200: {
+            description: "Preview or committed receipt",
+            content: json({
+              type: "object",
+              required: ["saved", "version"],
+              properties: {
+                saved: { type: "boolean" },
+                version: integer,
+                id: uuid,
+              },
+            }),
+          },
+          400: error,
+          401: error,
+          403: error,
+          404: error,
+          409: error,
+          413: error,
+          429: error,
+          503: error,
+        },
+      },
+    },
     "/{id}/analytics": operation(
       "analytics",
       "Aggregate analytics for enabled sites with analytics-only scope",

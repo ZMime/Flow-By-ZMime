@@ -17,7 +17,7 @@ export function Keys({ site }: { site: string }) {
       {!keys && error}
       {keys && (
         <Modal
-          title="Read-only integrations"
+          title="Server integrations"
           close={() => {
             if (!busy) {
               K(undefined);
@@ -57,6 +57,13 @@ export function Keys({ site }: { site: string }) {
               onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
+                if (
+                  f.get("scope") === "editor" &&
+                  !confirm(
+                    "Allow this integration to read, create and edit active drafts on this site? It cannot publish or archive.",
+                  )
+                )
+                  return;
                 void run(async () => {
                   const data = await api<{ secret: string }>(path, {
                     label: f.get("label"),
@@ -73,13 +80,16 @@ export function Keys({ site }: { site: string }) {
                 <input required maxLength={80} name="label" />
               </label>
               <label>
-                Read access
+                Access scope
                 <select name="scope">
                   <option value="usage">
                     File totals and last backup date
                   </option>
                   <option value="analytics">Aggregate analytics only</option>
-                  <option value="drafts">Private pages and blog drafts</option>
+                  <option value="drafts">Read private pages and posts</option>
+                  <option value="editor">
+                    Read, create and edit private drafts
+                  </option>
                 </select>
               </label>
               <label>
