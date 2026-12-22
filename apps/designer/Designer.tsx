@@ -219,6 +219,9 @@ export default function Designer({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const [resources, setResources] = useState<{ name: string; id: string }[]>(
+    [],
+  );
   const [extensions, setExtensions] = useState<Registry>();
   const refresh = async () => A(await api(base + "media"));
   useEffect(() => {
@@ -230,6 +233,7 @@ export default function Designer({
           ? api<Registry>(base + "extensions").then(setExtensions)
           : undefined,
         refresh(),
+        api<typeof resources>(base + "files").then(setResources),
       ]);
       setDesign(lib);
       setCollections(options);
@@ -361,6 +365,10 @@ export default function Designer({
         assets,
         view ? undefined : selected,
         { library: design.data, records },
+        undefined,
+        [],
+        undefined,
+        location.origin + "/api/v1/" + base + "files/",
       );
   return (
     <div className="designer">
@@ -741,7 +749,50 @@ export default function Designer({
                     )}
                   </>
                 )}
+                {resources.some((x) => x.id.endsWith(".woff2")) && (
+                  <label>
+                    Hosted font
+                    <select
+                      value={b.fontFile ?? ""}
+                      onChange={(e) =>
+                        update({ fontFile: e.target.value || undefined })
+                      }
+                    >
+                      <option value="">Use style settings</option>
+                      {resources
+                        .filter((x) => x.id.endsWith(".woff2"))
+                        .map((x) => (
+                          <option value={x.id} key={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 {b.tag === "a" && (
+                  <label>
+                    Download document
+                    <select
+                      value={b.download ?? ""}
+                      onChange={(e) =>
+                        update({
+                          download: e.target.value || undefined,
+                          href: undefined,
+                        })
+                      }
+                    >
+                      <option value="">Internal page</option>
+                      {resources
+                        .filter((x) => !x.id.endsWith(".woff2"))
+                        .map((x) => (
+                          <option value={x.id} key={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
+                {b.tag === "a" && !b.download && (
                   <label>
                     Internal link path
                     <input

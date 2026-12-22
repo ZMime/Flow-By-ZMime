@@ -209,10 +209,11 @@ export async function siteUsage(c: C, id: string) {
     c,
     `SELECT
  (SELECT count(*) FROM pages WHERE site=? AND archived=0) pages,
- (SELECT coalesce(sum(bytes),0) FROM assets WHERE site=?) media,
+ (SELECT coalesce(sum(bytes),0) FROM assets WHERE site=?)+(SELECT coalesce(sum(length(data)),0) FROM site_resources WHERE site=?) media,
  (SELECT coalesce(sum(bytes),0) FROM backups WHERE site=?) backups,
  (SELECT max(created) FROM backups WHERE site=?) latest,
  (SELECT coalesce(sum(bytes),0) FROM releases WHERE site=?) releases`,
+    id,
     id,
     id,
     id,

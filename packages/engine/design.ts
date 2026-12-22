@@ -221,6 +221,7 @@ function expandBlocks(blocks: Block[], components: Definition[]) {
         next.classes = [
           ...new Set([...(src.classes ?? []), ...(b.classes ?? [])]),
         ];
+        if (b.fontFile) next.fontFile = b.fontFile;
         if (b.motion) next.motion = b.motion;
       }
       emit(next, [...stack, component], owner ?? b.id);
@@ -268,7 +269,13 @@ export function portableLibrary(input: unknown) {
     throw Error("Keep the library below 245 KB.");
   for (const component of data.components)
     for (const b of component.blocks) {
-      if (b.binding || b.image || b.tag === "collection")
+      if (
+        b.fontFile ||
+        b.download ||
+        b.binding ||
+        b.image ||
+        b.tag === "collection"
+      )
         throw Error(
           "Remove site-specific images and collections before sharing.",
         );

@@ -25,6 +25,8 @@ export function layout(input: unknown) {
   if (
     blocks.some(
       (b) =>
+        b.fontFile ||
+        b.download ||
         b.instance ||
         b.classes?.length ||
         b.image ||

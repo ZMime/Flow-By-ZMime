@@ -1,3 +1,4 @@
+import { checkResources } from "./resources";
 import { Hono } from "hono";
 import { z } from "zod";
 import { query, access, fail, login, type App, type C } from "./service";
@@ -50,6 +51,7 @@ export async function checkLinks(
   blocks: Block[],
   lib?: Library,
 ) {
+  await checkResources(c, site, blocks);
   if (!blocks.some((b) => b.instance || b.binding || b.classes?.length)) return;
   const collections = (
     await query(

@@ -2,6 +2,7 @@
 
 Open a site as a workspace owner or administrator and choose **API keys**. Copy its site ID, choose the narrowest read scope, choose an expiry and save the generated key in your server's secret store. It is shown once. Keys expire after 1, 7 or 30 days. Each site supports ten active keys.
 
+- **analytics** reads site aggregates only while analytics is enabled. Call `GET /api/v1/integrations/{id}/analytics?days=7` or use `client.analytics(7)`. Supply a second argument for a page slug, including an empty string for the homepage. Reports cover 1–30 UTC days with zero-filled daily counts. They include accepted form counts, page paths, referrer groups, countries, devices and mean Worker response time. They exclude answers and visitor identifiers. Disabled or unavailable analytics returns HTTP 409. Use a server-side connector to pull this data into a reporting service.
 - **usage** reads active draft counts, logical storage totals in bytes and the last backup time in Unix milliseconds. A missing date means no recorded backup.
 - **drafts** reads private, active page and blog post drafts. It cannot read the inbox, archived documents, history or credentials. Treat content as untrusted and avoid sharing unpublished material.
 

@@ -379,7 +379,7 @@ Never hardcode the following in deployments.
 - [ ] Alignment.
 - [ ] Overflow.
 - [ ] Typography.
-- [ ] Font families.
+- [x] Font families.
 - [ ] Font weights.
 - [ ] Font sizes.
 - [ ] Line height.
@@ -699,8 +699,8 @@ Never hardcode the following in deployments.
 - [ ] Correct LCP image prioritization.
 - [ ] Image width and height attributes.
 - [ ] Font subsetting where supported.
-- [ ] Font-display optimization.
-- [ ] Local font hosting.
+- [x] Font-display optimization.
+- [x] Local font hosting.
 - [ ] Selective preloading.
 - [ ] Content-hashed assets.
 - [ ] Immutable asset caching.
@@ -979,8 +979,8 @@ Never hardcode the following in deployments.
 - [x] Image compression.
 - [x] WebP and AVIF generation where supported.
 - [x] SVG sanitization.
-- [ ] Font management.
-- [ ] Document management.
+- [x] Font management.
+- [x] Document management.
 - [x] Bulk operations.
 
 ## 25. Templates and component libraries

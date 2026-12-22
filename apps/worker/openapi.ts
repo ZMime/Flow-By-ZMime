@@ -41,6 +41,7 @@ function operation(
         401: error,
         403: error,
         404: error,
+        409: error,
         429: error,
         503: error,
       },
@@ -56,6 +57,55 @@ export const spec = {
     securitySchemes: { siteKey: { type: "http", scheme: "bearer" } },
   },
   paths: {
+    "/{id}/analytics": operation(
+      "analytics",
+      "Aggregate analytics for enabled sites with analytics-only scope",
+      object({
+        enabled: { type: "boolean" },
+        days: integer,
+        version: integer,
+        views: integer,
+        forms: integer,
+        from: { type: "string" },
+        through: { type: "string" },
+        path: { type: ["string", "null"] },
+        previous: { type: ["object", "null"] },
+        averageMs: { type: ["number", "null"] },
+        ...Object.fromEntries(
+          [
+            "devices",
+            "pages",
+            "countries",
+            "referrers",
+            "sources",
+            "trend",
+          ].map((k) => [
+            k,
+            {
+              type: "array",
+              items: object({
+                label: { type: "string" },
+                views: integer,
+                forms: integer,
+              }),
+            },
+          ]),
+        ),
+      }),
+      [
+        {
+          in: "query",
+          name: "days",
+          schema: { type: "integer", minimum: 1, maximum: 30, default: 7 },
+        },
+        {
+          in: "query",
+          name: "slug",
+          allowEmptyValue: true,
+          schema: { type: "string" },
+        },
+      ],
+    ),
     "/{id}/usage": operation(
       "usage",
       "Recorded sizes and backup time with usage scope",

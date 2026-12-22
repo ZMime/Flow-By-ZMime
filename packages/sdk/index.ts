@@ -68,6 +68,14 @@ export function flowClient(
     return (await response.json()) as T;
   }
   return {
+    analytics: (days = 7, slug?: string) =>
+      get<import("../core/analytics").Report>(
+        "/analytics?" +
+          new URLSearchParams({
+            days: String(days),
+            ...(slug === undefined ? {} : { slug }),
+          }),
+      ),
     usage: () => get<SiteUsage>("/usage"),
     page: (id: string) => get<Page>("/pages/" + identifier(id)),
     pages: (options: ListOptions = {}) => {

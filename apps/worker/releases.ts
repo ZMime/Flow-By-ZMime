@@ -87,49 +87,53 @@ export async function exportRelease(c: C) {
       const html = new TextDecoder().decode(bytes);
 
       // Keep canonical and social references pointing at the public website.
-      const relative = html.replace(/<(a|img|link)\b[^>]*>/g, (tag) => {
-        if (
-          tag.startsWith("<link") &&
-          !tag.includes('type="application/rss+xml"')
-        )
-          return tag;
-        return tag
-          .replace(
-            /srcset="([^"]*)"/g,
-            (_, value: string) =>
-              'srcset="' +
-              value
-                .split(", ")
-                .map((entry) => {
-                  const [url, width] = entry.split(" ");
-                  return url.startsWith(base + "_media/")
-                    ? root + url.slice(base.length) + ".png " + width
-                    : entry;
-                })
-                .join(", ") +
-              '"',
+      const relative = html
+        .replaceAll('url("' + base + "_files/", 'url("' + root + "_files/")
+        .replace(/<(a|img|link)\b[^>]*>/g, (tag) => {
+          if (
+            tag.startsWith("<link") &&
+            !tag.includes('type="application/rss+xml"')
           )
-          .replace(
-            /(href|src)="([^"]*)"/g,
-            (original: string, attr: string, url: string) => {
-              if (!url.startsWith(base)) return original;
-              const [path, fragment] = url.slice(base.length).split("#");
-              const relative = path.startsWith("_media/")
-                ? path + ".png"
-                : path === "feed.xml"
+            return tag;
+          return tag
+            .replace(
+              /srcset="([^"]*)"/g,
+              (_, value: string) =>
+                'srcset="' +
+                value
+                  .split(", ")
+                  .map((entry) => {
+                    const [url, width] = entry.split(" ");
+                    return url.startsWith(base + "_media/")
+                      ? root + url.slice(base.length) + ".png " + width
+                      : entry;
+                  })
+                  .join(", ") +
+                '"',
+            )
+            .replace(
+              /(href|src)="([^"]*)"/g,
+              (original: string, attr: string, url: string) => {
+                if (!url.startsWith(base)) return original;
+                const [path, fragment] = url.slice(base.length).split("#");
+                const relative = path.startsWith("_files/")
                   ? path
-                  : (path ? path + "/" : "") + "index.html";
-              return (
-                attr +
-                '="' +
-                root +
-                relative +
-                (fragment ? "#" + fragment : "") +
-                '"'
-              );
-            },
-          );
-      });
+                  : path.startsWith("_media/")
+                    ? path + ".png"
+                    : path === "feed.xml"
+                      ? path
+                      : (path ? path + "/" : "") + "index.html";
+                return (
+                  attr +
+                  '="' +
+                  root +
+                  relative +
+                  (fragment ? "#" + fragment : "") +
+                  '"'
+                );
+              },
+            );
+        });
       archive[(slug === "_home" ? "" : slug + "/") + "index.html"] = strToU8(
         relative.replace(
           /<form id="(b[a-f0-9-]+)"[^>]*>[\s\S]*?<\/form>/g,
@@ -142,7 +146,8 @@ export async function exportRelease(c: C) {
             '">Open this form on the live website</a></p>',
         ),
       );
-    } else if (key.startsWith("_media/")) archive[key + ".png"] = bytes;
+    } else if (key.startsWith("_files/")) archive[key] = bytes;
+    else if (key.startsWith("_media/")) archive[key + ".png"] = bytes;
     else if (
       /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(key) ||
       ["robots.txt", "sitemap.xml", "feed.xml"].includes(key)

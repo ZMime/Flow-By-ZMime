@@ -148,6 +148,14 @@ export const block = z.strictObject({
   expanded: z.boolean().optional(),
   text: z.string().max(20000),
   href: path.optional(),
+  download: z
+    .string()
+    .regex(/^[a-f0-9]{64}\.(pdf|txt)$/)
+    .optional(),
+  fontFile: z
+    .string()
+    .regex(/^[a-f0-9]{64}\.woff2$/)
+    .optional(),
   smallImage: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -219,6 +227,7 @@ export const doc = z
         (b.tag !== "img" || !b.image || b.smallImage === b.image)
       )
         return false;
+      if (b.download && (b.tag !== "a" || b.href !== undefined)) return false;
       if ((b.tag === "instance") !== !!b.instance) return false;
       if ((b.tag === "form") !== !!b.form) return false;
       const depth = b.parent === null ? 0 : (parents.get(b.parent) ?? 99) + 1;

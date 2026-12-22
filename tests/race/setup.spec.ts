@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
 import { element } from "../../packages/engine";
 import { importJWK, SignJWT } from "jose";
 import { test, expect } from "@playwright/test";
 test("only one deployment owner can claim, losing transaction leaves no user", async ({
   request,
+  browser,
   page,
   baseURL,
 }) => {
@@ -174,6 +176,38 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     const post = (url: string, data: unknown) =>
       p.post(path + url, { data, headers });
     const pub = formSite;
+    const guest = await browser.newContext({ baseURL });
+    const g = (url: string, data: unknown) =>
+      guest.request.post(path + url, { data, headers });
+    const { code } = await (
+      await post(pub + "invite", { role: "viewer" })
+    ).json();
+    expect(
+      (
+        await g("join", {
+          code,
+          name: "Reader",
+          email: "reader@example.org",
+          password: "test-example-reader",
+        })
+      ).ok(),
+    ).toBeTruthy();
+    expect(
+      (
+        await g(pub + "files", { name: "x", format: "txt", data: "YQ==" })
+      ).status(),
+    ).toBe(404);
+    const draftKey = { label: "Private draft test", scope: "drafts", days: 1 };
+    expect((await g(pub + "keys", draftKey)).status()).toBe(404);
+    expect(
+      (await post(pub + "keys", { ...draftKey, scope: "admin" })).status(),
+    ).toBe(400);
+
+    expect(
+      (await g(pub + "keys", { ...draftKey, scope: "analytics" })).status(),
+    ).toBe(404);
+    await guest.close();
+
     const layoutPath = pub + "layouts";
     const layoutInput = {
       title: "Shared cover",
@@ -578,6 +612,33 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       ).json()
     ).id;
     const draft = await readCopy();
+    const filePath = pub + "files";
+    const fontData = readFileSync(
+      "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
+    );
+    const uploadFile = (format: string, bytes: Buffer) =>
+      post(filePath, {
+        name: "Sample." + format,
+        format,
+        data: bytes.toString("base64"),
+      });
+    expect((await uploadFile("pdf", Buffer.from("bad"))).status()).toBe(400);
+    expect((await uploadFile("woff2", Buffer.from("bad"))).status()).toBe(400);
+    const font = (await (await uploadFile("woff2", fontData)).json()).id;
+    expect(font).toMatch(/woff2$/);
+    const addDoc = () => uploadFile("txt", Buffer.from("Opening times"));
+    const uploads = await Promise.all([addDoc(), addDoc()]);
+    expect(uploads.map((r) => r.status()).sort()).toEqual([200, 201]);
+    const download = (await uploads[0].json()).id;
+    const rename = () =>
+      post(filePath + "/" + download, { version: 1, name: "Hours" });
+    expect(
+      (await Promise.all([rename(), rename()])).map((r) => r.status()).sort(),
+    ).toEqual([200, 409]);
+    expect((await p.get(addr + "_files/" + download)).status()).toBe(404);
+    expect(await (await p.get(path + filePath + "/" + download)).text()).toBe(
+      "Opening times",
+    );
     const picture = element("img", "View");
     const changePicture = (smallImage: string) =>
       post(pub + "pages/" + pageCopy, {
@@ -591,6 +652,7 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
           blocks: [
             ...draft.document.blocks,
             { ...picture, image: fullImage, smallImage },
+            { ...element("a", "Download hours"), fontFile: font, download },
           ],
         },
       });
@@ -621,6 +683,41 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     );
     expect(zip["_media/" + asset + ".png"]).toBeDefined();
     expect(zip["_media/" + fullImage + ".png"]).toBeDefined();
+    const markup = strFromU8(zip["hours/index.html"]);
+    expect(markup).toContain('href="../_files/' + download + '"');
+    expect(markup).toContain('url("../_files/' + font + '")');
+    expect(Buffer.from(zip["_files/" + font]).equals(fontData)).toBe(true);
+    expect(strFromU8(zip["_files/" + download])).toBe("Opening times");
+    const activation = await post(pub + "activate", {
+      etag: (await get(pub + "releases")).etag,
+      id: stagedId,
+    });
+    expect(activation.status()).toBe(200);
+    const response = await p.get(addr + "_files/" + download);
+    expect(response.headers()["content-disposition"]).toContain("attachment");
+    expect(await response.text()).toBe("Opening times");
+    expect(
+      (await p.get(addr + "_files/" + font)).headers()["content-type"],
+    ).toBe("font/woff2");
+    const savedFiles = await (await post(pub + "backups", {})).json();
+    expect(
+      (await get(pub + "backups/" + savedFiles.id)).resources,
+    ).toHaveLength(2);
+    const restoredSite = await (
+      await post(pub + "backups/" + savedFiles.id + "/restore", {
+        name: "Restored library",
+      })
+    ).json();
+    expect(
+      await (
+        await p.get(path + "sites/" + restoredSite.id + "/files/" + download)
+      ).text(),
+    ).toBe("Opening times");
+    expect(
+      (
+        await p.get(path + "sites/" + restoredSite.id + "/files/" + font)
+      ).status(),
+    ).toBe(200);
     const postReport = await get(pub + "report?page=" + postDraft.id);
     expect(
       (

@@ -1,0 +1,5 @@
+CREATE TABLE site_resources (
+ site TEXT NOT NULL REFERENCES sites(id), id TEXT NOT NULL,
+ name TEXT NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL,
+ version INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(site,id)
+);

@@ -31,6 +31,7 @@ export function render(
   submitBase?: string,
   translations: Draft[] = [],
   blog?: Blog,
+  resourceBase = base + "_files/",
 ) {
   const page = draft.parse(input);
   const lang = page.document.language ?? locale;
@@ -78,6 +79,22 @@ export function render(
   const { blocks, noindex, description } = page.document;
   let css =
     "*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}h1,h2,h3{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}p{margin:.6em 0}img{height:auto;max-width:100%}a{color:inherit}";
+  for (const font of new Set(blocks.map((b) => b.fontFile).filter(Boolean))) {
+    if (!font) continue;
+    const family = "flow" + font.slice(0, 64);
+    css +=
+      "@font-face{font-family:" +
+      family +
+      ';font-display:swap;src:url("' +
+      encodeURI(resourceBase + font).replaceAll("<", "%3C") +
+      '") format("woff2")}';
+    css += blocks
+      .filter((b) => b.fontFile === font)
+      .map(
+        (b) => "#b" + b.id + "{font-family:" + family + ",system-ui!important}",
+      )
+      .join("");
+  }
   if (blocks.some((b) => b.tag === "form"))
     css +=
       "form{max-width:36rem}form label{display:block;margin:.8rem 0}form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form input:not([type=checkbox]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
@@ -281,7 +298,11 @@ export function render(
       "<" +
       tag +
       attrs +
-      (tag === "a" ? ' href="' + escape(base + (b.href || "")) + '"' : "") +
+      (tag === "a" && b.download
+        ? ' download href="' + escape(resourceBase + b.download) + '"'
+        : tag === "a"
+          ? ' href="' + escape(base + (b.href || "")) + '"'
+          : "") +
       ">" +
       (b.tag === "rich"
         ? rich || (selected !== undefined ? "Write rich text…" : "")

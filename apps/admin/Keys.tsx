@@ -78,6 +78,7 @@ export function Keys({ site }: { site: string }) {
                   <option value="usage">
                     File totals and last backup date
                   </option>
+                  <option value="analytics">Aggregate analytics only</option>
                   <option value="drafts">Private pages and blog drafts</option>
                 </select>
               </label>

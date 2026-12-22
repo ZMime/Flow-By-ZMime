@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0022 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0024 for media organization, retention, integration keys and declarative extensions. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 67 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes external analytics providers, managed OAuth, expanded publisher tools, official release signing and distribution, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -171,3 +171,10 @@ Added named properties, linked leaf slots, up to eight visual variants per compo
 
 ## Responsive images and browser conversion
 The image picker supports replacement and a smaller source. Page and component validation, usage counts, release size checks, backup validation and static exports include both image IDs. Media can save narrower PNGs and download browser-encoded WebP or AVIF. SVG import rebuilds simple geometry before rasterization. Local checks passed with strict types, 57 unit tests, three installer cases, build, Worker dry run and four browser scenarios. Chromium tested blocked script markup, SVG rasterization, WebP download and crop. The isolated suite tested missing references, competing edits and both paths and files in a staged ZIP. AVIF encoding depends on browser support and was not verified here. No schema or binding changes.
+
+## Hosted fonts and document downloads
+Migration 0023 adds immutable file bytes and versioned library labels. Editors can attach local WOFF2 fonts and downloadable PDF or UTF-8 documents. File headers are checked without scanning for malware. Library files count toward storage and backups. Only referenced files enter releases. The initial suite passed with 57 unit cases, three installer cases, strict types, build, Worker dry run and all four browser scenarios, including concurrent uploads and renames, blocked viewer uploads, invalid file formats, ZIP paths, download headers and backup capture.
+
+## Analytics connector
+Migration 0024 adds a dedicated read-only scope and distinct credential prefix to isolate reporting keys from usage and draft access, including when an older Worker is restored. The OpenAPI description and server SDK now expose aggregate reports for the previous 1–30 days including today. Specific vendor integrations remain pending.
+Full local verification passed for both migrations. Tested analytics scope and tenant denial, zero-filled reports, disabled reporting, manager-only key creation, and restored file bytes in a separate installation fixture. The suite preserves production throttling.

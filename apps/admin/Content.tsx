@@ -1,5 +1,6 @@
 import { translationStatus } from "../../packages/engine/coverage";
 import { rasterSource, convertImage } from "./imageTools";
+import { Files } from "./Files";
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
   Copy,
@@ -71,7 +72,10 @@ export default function Content({ site }: { site: Site }) {
         })}
       </div>
       {tab === "Media" ? (
-        <Media base={base} edit={edit} />
+        <>
+          <Files base={base} edit={edit} />
+          <Media base={base} edit={edit} />
+        </>
       ) : tab === "Collections" ? (
         <Collections base={base} edit={edit} />
       ) : (

@@ -1,3 +1,4 @@
+import { checkResources, resourceHeaders } from "./resources";
 import { domainMap, siteURL, aliasTarget, domainStatus } from "./domains";
 import {
   hashBytes,
@@ -88,6 +89,7 @@ export async function publicRoute(c: C) {
     return c.redirect(target.href, redirect.status);
   }
   const dir = prefix(id, value.id);
+  const resource = /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2)$/.test(path);
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
   const xml =
       /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(path) ||
@@ -96,6 +98,7 @@ export async function publicRoute(c: C) {
     txt = path === "robots.txt";
   if (
     path !== "_archive" &&
+    !resource &&
     !png &&
     !xml &&
     !txt &&
@@ -103,7 +106,9 @@ export async function publicRoute(c: C) {
   )
     return c.notFound();
   const file =
-    png || xml || txt ? path : "pages/" + (path || "_home") + ".html";
+    resource || png || xml || txt
+      ? path
+      : "pages/" + (path || "_home") + ".html";
   const cache = (caches as CacheStorage & { default: Cache }).default;
   const key = new Request(url.origin + "/_flow_cache/" + dir + file);
   const hit = await cache.match(key);
@@ -124,15 +129,16 @@ export async function publicRoute(c: C) {
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy":
           obj.customMetadata?.forms === "yes"
-            ? "sandbox allow-forms; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action " +
+            ? "sandbox allow-forms allow-downloads; font-src https: http:; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action " +
               new URL(obj.customMetadata.base).origin
-            : "sandbox; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            : "sandbox allow-downloads; font-src https: http:; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        ...(resource ? resourceHeaders(path.slice(7), true) : {}),
         "Referrer-Policy": "no-referrer",
       },
     });
     c.executionCtx.waitUntil(cache.put(key, response.clone()).catch(() => {}));
   }
-  if (c.req.method === "GET" && !png && !xml && !txt)
+  if (c.req.method === "GET" && !resource && !png && !xml && !txt)
     measure(c, id, path, started);
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-cache");
@@ -263,12 +269,14 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       "Complete form settings and use distinct field names before publishing.",
     );
   await checkLinks(c, s.id, blocks, design.data);
+  const resources = await checkResources(c, s.id, blocks);
   const records = await getRecords(c, s.id, blocks);
   const weights: {
     page: string;
     slug: string;
     html: number;
     images: number;
+    fonts: number;
     total: number;
     overBudget: boolean;
     recommendation: string;
@@ -315,6 +323,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       }
       if (
         block.tag === "a" &&
+        !block.download &&
         !pages.some((x) => x.slug === (block.href || ""))
       )
         warnings.push(
@@ -356,7 +365,11 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       blog,
     );
     const htmlBytes = new TextEncoder().encode(html).length;
+    const fonts = resources
+      .filter((x) => p.document.blocks.some((b) => b.fontFile === x.id))
+      .reduce((n, x) => n + x.bytes, 0);
     const pageBytes =
+      fonts +
       htmlBytes +
       assets
         .filter(
@@ -367,12 +380,13 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
             ),
         )
         .reduce((sum, a) => sum + a.bytes, 0);
-    const images = pageBytes - htmlBytes;
+    const images = pageBytes - htmlBytes - fonts;
     weights.push({
       page: p.id,
       slug: p.slug,
       html: htmlBytes,
       images,
+      fonts,
       total: pageBytes,
       overBudget: pageBytes > 200000,
       recommendation:
@@ -383,7 +397,9 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
             : "Reduce repeated sections or collection items.",
     });
     if (pageBytes > 200000)
-      warnings.push(p.title + " · Initial HTML and images exceed 200 KB.");
+      warnings.push(
+        p.title + " · Initial HTML, fonts and images exceed 200 KB.",
+      );
     add("pages/" + (p.slug || "_home") + ".html", html);
   }
   if (blog.posts.length)
@@ -414,6 +430,8 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     "robots.txt",
     "User-agent: *\nAllow: /\nSitemap: " + base + "sitemap.xml\n",
   );
+  bytes += resources.reduce((n, x) => n + x.bytes, 0);
+  if (bytes > 7500000) fail(400, "Release exceeds 7.5 MB.");
   const shared = digest(
     JSON.stringify([
       base,
@@ -431,6 +449,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     );
   return {
     shared,
+    resources,
     pages,
     media,
     files,
@@ -526,12 +545,8 @@ export async function publishRelease(
   )
     fail(400, "Choose a future time within one year.");
   const id = crypto.randomUUID();
-  const { media, files, report, routes, pages, shared } = await snapshot(
-    c,
-    s,
-    id,
-    input.page,
-  );
+  const { media, files, report, routes, pages, shared, resources } =
+    await snapshot(c, s, id, input.page);
   if (JSON.stringify(report.versions) !== JSON.stringify(input.versions))
     fail(409, "A draft changed. Review the current pages before publishing.");
   const dir = prefix(s.id, id);
@@ -557,6 +572,21 @@ export async function publishRelease(
         ? { customMetadata: { forms: "yes", base: report.base } }
         : undefined,
     );
+  for (const asset of resources) {
+    const row = await query(
+      c,
+      "SELECT data FROM site_resources WHERE site=? AND id=?",
+      s.id,
+      asset.id,
+    ).first<{ data: number[] }>();
+    if (!row) fail(409, "File unavailable.");
+    const bytes = new Uint8Array(row.data),
+      hash = hashBytes(bytes),
+      key = "_files/" + asset.id;
+    if (hash !== asset.id.slice(0, 64)) fail(409, "File checksum mismatch.");
+    manifest.files.push({ key, hash });
+    await c.env.BUCKET.put(dir + key, bytes);
+  }
   for (const asset of media) {
     const src = await c.env.BUCKET.get(root(s.id) + "media/" + asset);
     if (!src)
@@ -578,7 +608,7 @@ export async function publishRelease(
       id,
       Date.now(),
       c.get("user")!.id,
-      files.size + media.size,
+      files.size + media.size + resources.length,
       report.bytes,
       report.base,
     ),

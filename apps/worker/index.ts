@@ -2,6 +2,7 @@ export { SiteInsights } from "./insights";
 import { imports } from "./collectionTools";
 import { extensions } from "./extensions";
 import { approvals } from "./publicationTools";
+import { resources } from "./resources";
 import { layouts } from "./layouts";
 import { keys, external } from "./integrations";
 import { passkeyRoutes } from "./passkeys";
@@ -251,7 +252,7 @@ api.get("/infrastructure", async (c) => {
     (SELECT count(*) FROM sites s WHERE s.archived=0 AND NOT EXISTS(SELECT 1 FROM backups b WHERE b.site=s.id)) unprotected,
     (SELECT max(created) FROM backups) latest,
     (SELECT coalesce(sum(bytes),0) FROM backups) snapshots,
-    (SELECT coalesce(sum(bytes),0) FROM assets) media,
+    (SELECT coalesce(sum(bytes),0) FROM assets)+(SELECT coalesce(sum(length(data)),0) FROM site_resources) media,
     (SELECT coalesce(sum(bytes),0) FROM releases) releases,
     (SELECT count(*) FROM scheduled_publications WHERE state IN ('running','pending')) queued`,
   ).first();
@@ -628,6 +629,7 @@ api.route("/sites/:id", connections);
 api.route("/sites/:id", designs);
 api.route("/sites/:id", backups);
 api.route("/sites/:id", approvals);
+api.route("/sites/:id", resources);
 api.route("/sites/:id", layouts);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);

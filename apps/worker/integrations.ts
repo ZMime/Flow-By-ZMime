@@ -13,6 +13,9 @@ import {
   type C,
 } from "./service";
 import { readPage, siteUsage } from "./content";
+import { metrics } from "./analytics";
+import { draft } from "../../packages/engine";
+import { daily } from "../../packages/core/analytics";
 import { spec } from "./openapi";
 
 export const keys = new Hono<App>();
@@ -22,7 +25,7 @@ keys.get("/keys", async (c) => {
     (
       await query(
         c,
-        "SELECT k.id,k.label,k.scope,k.expires FROM integration_keys k JOIN users u ON k.actor=u.id AND k.epoch=u.epoch WHERE k.site=? AND k.expires>? ORDER BY k.expires",
+        "SELECT k.id,k.label,CASE WHEN k.analytics_only=1 THEN 'analytics' ELSE k.scope END AS scope,k.expires FROM integration_keys k JOIN users u ON k.actor=u.id AND k.epoch=u.epoch WHERE k.site=? AND k.expires>? ORDER BY k.expires",
         s.id,
         Date.now(),
       ).all()
@@ -34,25 +37,27 @@ keys.post("/keys", async (c) => {
   const data = z
     .strictObject({
       label: name,
-      scope: z.enum(["drafts", "usage"]),
+      scope: z.enum(["drafts", "usage", "analytics"]),
       days: z.union([z.literal(1), z.literal(7), z.literal(30)]),
     })
     .parse(await c.req.json());
-  const secret = "flow_" + token(),
+  const secret =
+      (data.scope === "analytics" ? "flow_reports_" : "flow_") + token(),
     id = crypto.randomUUID(),
     now = Date.now();
   const result = await query(
     c,
-    `INSERT INTO integration_keys(id,site,actor,epoch,digest,label,scope,expires)
- SELECT ?,?,u.id,u.epoch,?,?,?,? FROM users u JOIN workspace_members w ON u.id=w.user
+    `INSERT INTO integration_keys(id,site,actor,epoch,digest,label,scope,expires,analytics_only)
+ SELECT ?,?,u.id,u.epoch,?,?,?,?,? FROM users u JOIN workspace_members w ON u.id=w.user
  WHERE u.id=? AND w.workspace=? AND w.role IN ('owner','admin')
  AND (SELECT count(*) FROM integration_keys k JOIN users x ON k.actor=x.id AND k.epoch=x.epoch WHERE k.site=? AND k.expires>?)<10`,
     id,
     s.id,
     digest(secret),
     data.label,
-    data.scope,
+    data.scope === "analytics" ? "usage" : data.scope,
     now + data.days * 86400000,
+    Number(data.scope === "analytics"),
     login(c).id,
     s.workspace,
     s.id,
@@ -81,10 +86,10 @@ keys.post("/keys/:key/revoke", async (c) => {
 });
 
 export const external = new Hono<App>();
-async function authorize(c: C, scope: "usage" | "drafts") {
+async function authorize(c: C, scope: "usage" | "drafts" | "analytics") {
   await throttle(c, "integration", 120);
   const raw = c.req.header("Authorization") ?? "";
-  if (!/^Bearer flow_[0-9a-f]{64}$/.test(raw))
+  if (!/^Bearer flow_(reports_)?[0-9a-f]{64}$/.test(raw))
     fail(401, "A Flow API key is required.");
   const site = z.uuid().parse(c.req.param("id"));
   const valid = await query(
@@ -93,7 +98,7 @@ async function authorize(c: C, scope: "usage" | "drafts") {
  JOIN users u ON u.id=k.actor AND u.epoch=k.epoch
  JOIN sites s ON s.id=k.site AND s.archived=0
  JOIN workspace_members w ON w.user=u.id AND w.workspace=s.workspace AND w.role IN ('owner','admin')
- WHERE k.digest=? AND k.site=? AND k.scope=? AND k.expires>?`,
+ WHERE k.digest=? AND k.site=? AND (CASE WHEN k.analytics_only=1 THEN 'analytics' ELSE k.scope END)=? AND k.expires>?`,
     digest(raw.slice(7)),
     site,
     scope,
@@ -103,6 +108,22 @@ async function authorize(c: C, scope: "usage" | "drafts") {
   return site;
 }
 external.get("/openapi.json", (c) => c.json(spec));
+external.get("/:id/analytics", async (c) => {
+  const site = await authorize(c, "analytics");
+  c.header("Cache-Control", "private, no-store");
+  const { days, slug } = z
+    .strictObject({
+      days: z.coerce.number().int().min(1).max(30).default(7),
+      slug: z.union([draft.shape.slug, z.literal("_archive")]).optional(),
+    })
+    .parse(c.req.query());
+  const data = await metrics(c, site).report(
+    days,
+    slug === undefined ? undefined : "/" + slug,
+  );
+  if (!data.enabled) fail(409, "Analytics is disabled.");
+  return c.json({ ...data, trend: daily(data) });
+});
 external.get("/:id/usage", async (c) =>
   c.json(await siteUsage(c, await authorize(c, "usage"))),
 );

@@ -356,7 +356,7 @@ export async function mcp(c: C) {
         const paths = new Set(pages.map((p) => p.slug));
         const links = pages.flatMap((p) =>
           p.document.blocks
-            .filter((b) => b.tag === "a")
+            .filter((b) => b.tag === "a" && !b.download)
             .map((b) => ({
               from: p.slug,
               to: b.href ?? "",

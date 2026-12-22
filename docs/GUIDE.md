@@ -89,7 +89,7 @@ Select a workspace, then Review websites. Choose up to ten active sites and run 
 Choose the sites again after reading the results. Review staging creates private releases after confirmation. Review publishing requires a separate confirmation before all reviewed drafts go live. Each request checks current permissions and versions. A conflict on one website does not roll back other websites. If a request fails, inspect that site's release history before starting a new review.
 
 ## Read-only API access
-Site managers can create expiring API keys with either draft or usage access. See [the integration guide](API.md) for the server SDK, key rotation and OpenAPI discovery.
+Site managers can create expiring API keys with draft, aggregate analytics or usage access. See [the integration guide](API.md) for the server SDK, key rotation and OpenAPI discovery.
 
 ## Manage active sessions
 Select your name in the sidebar and open Active sessions. Flow marks your current browser and lists expiry times and short references for other sessions. End session signs out one other session. Sign out all devices requires your password and invalidates your API keys. Changing your password also invalidates recovery codes. Sign in again to generate a new code. External OAuth grants must be revoked separately.
@@ -153,3 +153,10 @@ In Media, open Image details and set a narrower output width. Save a PNG copy to
 In the designer, choose a full image and then Choose small image. Use the same proportions. The browser selects a source based on the viewport and pixel density. Both files count toward release limits. Replacing the main image clears its small alternative. Check the alternative text after replacement.
 
 Flow can import basic SVG artwork up to 150 KB with a viewBox, solid colors and basic paths or shapes. It rebuilds allowed geometry and uploads only the rasterized PNG. Export complex artwork to PNG before uploading.
+
+## Hosted fonts and document downloads
+Open Media → Fonts and documents. Add up to 12 WOFF2, PDF or UTF-8 text files per site, each up to 170 KB. Upload trusted files only. Format checks do not scan for malware. Check that the font license permits web hosting and redistribution before sharing backups or static exports.
+
+Choose Hosted font on an element to override its family. The browser displays fallback text while the font loads. To attach a document, select a link and choose Download document. Use descriptive link text that identifies the type and purpose of the file. Select Internal page to return to page navigation.
+
+Files belong to the site. A library label can change without changing the file address. Upload a new file and update its references to replace content. Earlier files remain available for revision history. Publishing includes only referenced files. Content backups include the full file library. Template and design library transfers require removing these site-specific references first.

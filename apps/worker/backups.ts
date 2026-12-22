@@ -12,6 +12,7 @@ import { decode, insertPage, inspectPNG, fields, parseItem } from "./content";
 import { name, siteInput, type Site } from "../../packages/core";
 import { draft } from "../../packages/engine";
 
+import { resourceBackup, inspectResource, references } from "./resources";
 export const backups = new Hono<App>();
 const checksum = (input: string | Buffer) =>
   createHash("sha256").update(input).digest("hex");
@@ -36,6 +37,7 @@ const snapshot = z.object({
     .array(draft.extend({ archived: z.number().int().min(0).max(1) }))
     .max(25),
   images: z.array(image).max(12),
+  resources: z.array(resourceBackup).max(12).default([]),
   collections: z
     .array(z.object({ id: z.uuid(), name, fields: z.string() }))
     .max(10),
@@ -105,6 +107,14 @@ function validate(json: string, site?: string) {
     ...data.pages.flatMap((p) => p.document.blocks),
     ...design.components.flatMap((c) => c.blocks),
   ];
+  const ids = new Set<string>();
+  for (const file of data.resources) {
+    if (inspectResource(file).id !== file.id || ids.has(file.id))
+      fail(409, "Invalid file in backup.");
+    ids.add(file.id);
+  }
+  for (const key of references(blocks))
+    if (!ids.has(key)) fail(409, "Missing font or document.");
   validateLinks(
     blocks,
     design,
@@ -169,8 +179,30 @@ async function capture(c: C, s: Site) {
     });
   }
   const { name, kind, template, locale, timezone } = s;
+  const resources = [];
+  for (const file of (
+    await query(
+      c,
+      "SELECT id,name FROM site_resources WHERE site=?",
+      s.id,
+    ).all<{ id: string; name: string }>()
+  ).results) {
+    const row = await query(
+      c,
+      "SELECT data FROM site_resources WHERE site=? AND id=?",
+      s.id,
+      file.id,
+    ).first<{ data: number[] }>();
+    if (!row) fail(409, "File unavailable.");
+    resources.push({
+      ...file,
+      format: file.id.split(".")[1],
+      data: Buffer.from(row.data).toString("base64"),
+    });
+  }
   const obj = {
     format: 1,
+    resources,
     design: design.results.length
       ? JSON.parse(String(design.results[0].data))
       : undefined,
@@ -282,6 +314,18 @@ async function restore(
       Date.now(),
     ),
   ];
+  for (const file of data.resources)
+    q.push(
+      query(
+        c,
+        "INSERT INTO site_resources(site,id,name,data,created) VALUES(?,?,?,?,?)",
+        id,
+        file.id,
+        file.name,
+        new Uint8Array(Buffer.from(file.data, "base64")),
+        Date.now(),
+      ),
+    );
   for (const asset of data.images) {
     const bytes = Buffer.from(asset.data, "base64");
     await c.env.BUCKET.put("sites/" + id + "/media/" + asset.id, bytes);

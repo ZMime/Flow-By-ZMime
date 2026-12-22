@@ -76,7 +76,8 @@ export function siteIssues(pages: Draft[]) {
     linked = new Set<string>();
   for (const p of pages)
     for (const b of p.document.blocks)
-      if (b.tag === "a" && b.href !== p.slug) linked.add(b.href ?? "");
+      if (b.tag === "a" && !b.download && b.href !== p.slug)
+        linked.add(b.href ?? "");
   const titles = new Set<string>(),
     descriptions = new Set<string>();
   for (const p of pages) {

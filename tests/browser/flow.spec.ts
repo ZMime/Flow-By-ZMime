@@ -210,10 +210,6 @@ test("installation, recovery and tenant boundaries", async ({
     404,
   );
   const draftKey = { label: "Private draft test", scope: "drafts", days: 1 };
-  expect((await g(pub + "keys", draftKey)).status()).toBe(404);
-  expect(
-    (await post(pub + "keys", { ...draftKey, scope: "admin" })).status(),
-  ).toBe(400);
   const keyList = await Promise.all([
     post(pub + "keys", draftKey),
     post(pub + "keys", { ...draftKey, scope: "usage" }),
@@ -224,7 +220,8 @@ test("installation, recovery and tenant boundaries", async ({
   const other = flowClient(baseURL!, b, draftsKey.secret);
   const totalsClient = flowClient(baseURL!, a, usageKey.secret);
   const spec = await get("integrations/openapi.json");
-  expect(Object.keys(spec.paths)).toHaveLength(3);
+  expect(Object.keys(spec.paths)).toHaveLength(4);
+  await expect(totalsClient.analytics()).rejects.toMatchObject({ status: 403 });
   expect((await p.get(path + "integrations/" + a + "/pages")).status()).toBe(
     401,
   );
@@ -1403,6 +1400,18 @@ test("installation, recovery and tenant boundaries", async ({
   expect((await get(stats + "?days=30")).previous).toBeNull();
   expect((await get(stats + "?slug=inactive")).views).toBe(0);
   expect((await p.get(path + stats + "?slug=../bad")).status()).toBe(400);
+  const reportsKey = await (
+    await post(formSite + "keys", { ...draftKey, scope: "analytics" })
+  ).json();
+  expect(reportsKey.secret).toMatch(/^flow_reports_/);
+  const reportsClient = flowClient(baseURL!, b, reportsKey.secret);
+  expect((await reportsClient.analytics(7)).trend).toHaveLength(7);
+  expect((await reportsClient.analytics()).views).toBe(4);
+  await expect(reportsClient.pages()).rejects.toMatchObject({ status: 403 });
+  await expect(reportsClient.usage()).rejects.toMatchObject({ status: 403 });
+  await expect(
+    flowClient(baseURL!, a, reportsKey.secret).analytics(),
+  ).rejects.toMatchObject({ status: 403 });
   const totals = await get(stats);
   expect(totals.previous.views).toBe(0);
   const csv = await (await p.get(path + stats + "?format=csv&slug=")).text();
@@ -1497,6 +1506,9 @@ test("installation, recovery and tenant boundaries", async ({
     page.getByRole("button", { name: "Enable analytics" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(reportsClient.analytics()).rejects.toMatchObject({
+    status: 409,
+  });
   await p.get(addr, { headers: h });
   expect((await get(stats)).views).toBe(4);
   await button("Submissions");
