@@ -99,3 +99,17 @@ Three runs per starter, 39 measurements in total. Every starter scored 100 media
 | Soon | 2,933 | 2.5 ms | 0–35 ms |
 
 The other ten starters had zero median blocking time. The three affected starters contained no scripts and each had one zero result. The long task audit identified all six nonzero runs as unattributable. Other local validation ran during part of the collection. These results do not establish a cause or field performance. The assertion remains at zero.
+
+## Local starter measurements at af492e9
+
+All 13 static fixtures passed byte and script checks. Three Lighthouse loads per starter produced 39 reports. Every median performance score was 100, with zero median layout shift. Median FCP and LCP were 601–602 ms. Five starters missed the zero median total blocking time requirement.
+
+| Starter | HTML bytes | Median blocking time | Observed range |
+|---|---:|---:|---:|
+| Blank | 1,048 | 10 ms | 3–14.5 ms |
+| Business | 2,985 | 6 ms | 0–13 ms |
+| Journal | 1,818 | 7 ms | 0–44 ms |
+| Product | 3,042 | 7.5 ms | 0–11.5 ms |
+| SaaS | 3,016 | 1.5 ms | 0–47 ms |
+
+The browser integration suite and local upgrade rehearsal finished before collection. Lighthouse labeled every long task associated with positive blocking time as unattributable. This includes all three loads of the script-free Blank page. The cause remains unresolved. The zero threshold is unchanged. The separate GitHub Verify workflow does not run Lighthouse.

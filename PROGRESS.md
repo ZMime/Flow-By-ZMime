@@ -272,3 +272,7 @@ Added stored release comparisons in the dashboard and MCP, publisher file verifi
 ## Local test evidence for collections and publication
 
 The first combined run reached the per-address write limit. Moved the CMS scenario to its own local installation without changing production throttling. Corrected a selector that matched the field filter and a number input. Final format, strict TypeScript, 109 unit tests, five installer tests, three recovery tests, production build, Worker dry run and all six Playwright scenarios passed. Coverage includes two competing bulk writers, stale subsets, viewer and cross-site denial, backup recovery, release comparisons, checksum reads and published archive links. Live deployment remains with the owner.
+
+## Verification of af492e9
+
+GitHub Verify passed. Local signed installation, preservation of owner configuration and exact rollback passed. The production dependency audit reported no known vulnerabilities. All 13 static byte checks passed. The separate 39-load Lighthouse run missed the zero median blocking time target for five templates. See PERFORMANCE_BUDGETS.md for measured values and limitations.
