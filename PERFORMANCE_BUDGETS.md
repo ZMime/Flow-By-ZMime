@@ -87,3 +87,15 @@ Lighthouse 13.9.0, HeadlessChrome 159, default simulated mobile settings, localh
 |studio|100|601.54|601.54|0|1|
 
 The strict zero blocking time assertion failed on seven starters. The 3,042-byte Product page had two long tasks of 92 and 95 ms categorized as unattributable, and a third run with zero blocking time. The test gives no specific application script to remove. Scores do not measure Worker latency or real user experience. The zero threshold remains in place.
+
+## Local mobile run on 67e2e94
+
+Three runs per starter, 39 measurements in total. Every starter scored 100 median performance with zero median layout shift. Median FCP and LCP ranged from 601 to 624 ms. The zero total blocking time assertion failed on three starters.
+
+| Starter | HTML bytes | Median blocking time | Observed range |
+|---|---:|---:|---:|
+| Journal | 1,818 | 31 ms | 0–34 ms |
+| Portfolio | 2,915 | 5.5 ms | 0–12 ms |
+| Soon | 2,933 | 2.5 ms | 0–35 ms |
+
+The other ten starters had zero median blocking time. The three affected starters contained no scripts and each had one zero result. The long task audit identified all six nonzero runs as unattributable. Other local validation ran during part of the collection. These results do not establish a cause or field performance. The assertion remains at zero.

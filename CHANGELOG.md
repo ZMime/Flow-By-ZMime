@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Domain Manager can check HTTPS routing from the browser. Infrastructure shows mapped host counts, queue failures and recent schema checks. The dashboard loads after sign-in.
+
 - Expanded the declarative extension SDK with editable components, choice fields, dashboard cards, release checks and MCP reviews. Migration 0032 adds signed release event deliveries.
 
 - Migration 0031 adds owner offers and recipient acceptance for individual websites. WordPress import now supports opt-in browser downloads from compatible media hosts.

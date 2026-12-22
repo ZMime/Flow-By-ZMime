@@ -69,6 +69,24 @@ export async function publicRoute(c: C) {
   const { value } = await active(c, id);
   if (!value?.id || (!mapped && value.origin !== url.origin))
     return c.notFound();
+  if (mapped && path === ".well-known/flow-route") {
+    const nonce = url.searchParams.get("nonce");
+    if (
+      c.req.method !== "HEAD" ||
+      !uuid.safeParse(nonce).success ||
+      c.req.header("Origin") !== value.origin
+    )
+      return c.notFound();
+    c.header("Access-Control-Allow-Origin", value.origin);
+    c.header("Access-Control-Expose-Headers", "X-Flow-Route");
+    c.header("Vary", "Origin");
+    c.header("Cache-Control", "no-store");
+    c.header(
+      "X-Flow-Route",
+      digest(JSON.stringify([url.origin, id, value.id, nonce])),
+    );
+    return c.body(null, 204);
+  }
   if (c.req.method === "POST") {
     const parts = path.split("/");
     if (

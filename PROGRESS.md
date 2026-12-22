@@ -232,3 +232,9 @@ Formatting, strict checks, 76 unit tests, four installer tests, production build
 Expanded the SDK with editable container components, collection choice fields, site dashboard cards, release rules and two MCP review tools. The local suite passed with 78 unit tests, including disabled and stale extension checks, cross-site denial and rejection of a blocked stage without a release history change.
 
 Migration 0032 adds signed release build events with per-site operator configuration, extension opt-in and delivery status. Final local formatting, strict checks, 80 unit tests, four installer tests, production build, dry run, three browser scenarios and isolated setup passed. SQLite delivery tests covered concurrent claims, signatures, retries and cancellation on destination, extension or workspace changes. Hosted webhook receivers and production delivery remain untested.
+
+## Domain checks and infrastructure visibility
+
+Domain Manager now offers an explicit HTTPS route check for mapped hosts with an active release. Infrastructure displays aggregate host and delivery status and checks the three recent schema tables. Loading the dashboard after sign-in reduced the initial Vite JS chunk from 501.05 KB to 400.21 KB.
+
+Formatting, strict checks, 81 unit tests, four installer tests, build, dry run, three Chromium scenarios and isolated concurrency tests passed. Tested matching and mismatched route responses, Origin rejection, owner-only infrastructure access and concurrent status reads. GitHub verification passed for 67e2e94. All 13 static starter tests passed. The [Lighthouse report](PERFORMANCE_BUDGETS.md) records three zero-blocking-time failures in the 39-run lab collection. Live custom hosts, certificates and provider deployment history remain unverified.

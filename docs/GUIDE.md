@@ -219,3 +219,9 @@ The recipient opens **Ownership** on the same site within 24 hours and accepts o
 ## Download images during WordPress import
 
 Choose an XML entry and expand **Fetch WordPress images**. Check each address before confirming. The source receives your browser's IP and Flow origin. Flow requests no cookies and follows no redirects. Only direct HTTPS PNG, JPEG, WebP and AVIF URLs under wp-content/uploads without query strings are eligible. The host must allow cross-origin reads. Fetch up to 12 files of 10 MB each. Downloads are matched by exact URL and uploaded through Media on draft creation. Choosing local files replaces the remote selection. Use local files for restricted hosts or nonstandard paths.
+
+## Check a mapped domain
+
+Open **Domains** on an active site and choose **Check HTTPS route** beside a configured hostname. The browser makes a single request to that hostname. A match means the response identifies the expected site and active release. Refresh the list after publishing. A mismatch can indicate stale routing or a newer release. An unavailable result can reflect DNS, TLS, browser restrictions or missing Worker routes. Check certificate expiry, domain ownership and actual page redirects separately in Cloudflare.
+
+Installation owners can open **Infrastructure** to inspect aggregate counts of mapped hosts, inactive destinations, pending or failed alerts and release events, plus the presence of recent database tables. These checks do not query provider billing or certificate records.

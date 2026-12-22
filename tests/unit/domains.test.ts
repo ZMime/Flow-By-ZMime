@@ -40,3 +40,45 @@ it("does not accept malformed or administrative hostnames", () => {
       routing(JSON.stringify({ [host]: crypto.randomUUID() }), "admin.example"),
     ).toThrow();
 });
+
+import { publicRoute } from "../../apps/worker/publishing";
+import type { C } from "../../apps/worker/service";
+import { digest } from "../../packages/auth";
+it("binds the route response to the active origin, release, host and fresh nonce", async () => {
+  const site = crypto.randomUUID(),
+    release = crypto.randomUUID(),
+    nonce = crypto.randomUUID();
+  const admin = "https://admin.example.org",
+    host = "site.example.org";
+  async function probe(origin: string, challenge: string, method = "HEAD") {
+    const headers = new Headers();
+    const context = {
+      env: {
+        FLOW_DOMAINS: JSON.stringify({ [host]: site }),
+        BUCKET: {
+          get: async () => ({
+            json: async () => ({ origin: admin, id: release }),
+          }),
+        },
+      },
+      req: {
+        method,
+        url: "https://" + host + "/.well-known/flow-route?nonce=" + challenge,
+        header: () => origin,
+      },
+      header: (key: string, value: string) => headers.set(key, value),
+      body: () => new Response(null, { status: 204, headers }),
+      notFound: () => new Response(null, { status: 404 }),
+    } as unknown as C;
+    return (await publicRoute(context))!;
+  }
+  expect((await probe("https://other.example", nonce)).status).toBe(404);
+  expect((await probe(admin, "bad")).status).toBe(404);
+  expect((await probe(admin, nonce, "GET")).status).toBe(404);
+  const response = await probe(admin, nonce);
+  expect(response.status).toBe(204);
+  expect(response.headers.get("Access-Control-Allow-Origin")).toBe(admin);
+  expect(response.headers.get("X-Flow-Route")).toBe(
+    digest(JSON.stringify(["https://" + host, site, release, nonce])),
+  );
+});

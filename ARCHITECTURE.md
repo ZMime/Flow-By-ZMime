@@ -62,3 +62,7 @@ A dedicated browser worker retrieves individually approved WordPress media. Its 
 ## Declarative review and delivery
 
 The SDK validates exact capability declarations and bounds manifests to 16 KB. Component insertions and collection options become ordinary site data. Release review and MCP resolve linked content before evaluating checks. Each build checks the extension version and workspace again when writing the release. D1 records a pending event in the release transaction only when the installation and site have both opted in. A conditional lease limits concurrent sends. The scheduled handler signs metadata with the site-specific key and suppresses redirects. Pending events are cancelled on transfer.
+
+## HTTPS routing checks
+
+A manager can test an active custom host from a dedicated browser worker. The worker issues an anonymous HEAD to /.well-known/flow-route with a fresh UUID and rejects redirects. The mapped host checks the request Origin against the activation origin and returns an uncached digest of the HTTPS origin, site ID, release ID and nonce. The browser compares this diagnostic before alias redirects. The digest identifies configuration mismatches. It provides no proof of domain ownership or certificate expiry. Domain checks do not contribute page views.

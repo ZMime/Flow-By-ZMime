@@ -1,3 +1,4 @@
+import { domainMap } from "./domains";
 import { mediaOrigin } from "../../packages/core/importMedia";
 import { ownership } from "./ownership";
 export { SiteInsights } from "./insights";
@@ -154,7 +155,11 @@ app.use("*", async (c, next) => {
       turnstile +
       ";object-src 'none';base-uri 'none';form-action 'self';frame-ancestors 'none'",
   );
-  if (/^\/assets\/mediaDownload-[a-zA-Z0-9_-]+\.js$/.test(url.pathname)) {
+  if (
+    /^\/assets\/(?:mediaDownload|domainProbe)-[a-zA-Z0-9_-]+\.js$/.test(
+      url.pathname,
+    )
+  ) {
     const origin = mediaOrigin(url.searchParams.get("source") || "");
     if (!origin) return c.notFound();
     c.header(
@@ -264,10 +269,25 @@ api.get("/infrastructure", async (c) => {
     ).first())
   )
     fail(404, "Owner access required.");
+  let routing: { hosts: number; inactive: number } | null = null;
+  try {
+    const targets = Object.values(domainMap(c));
+    const inactive = targets.length
+      ? await query(
+          c,
+          "SELECT count(*) n FROM json_each(?) h LEFT JOIN sites s ON h.value=s.id WHERE s.id IS NULL OR s.archived=1",
+          JSON.stringify(targets),
+        ).first<number>("n")
+      : 0;
+    routing = { hosts: targets.length, inactive: inactive ?? 0 };
+  } catch {
+    /* A malformed mapping should not hide other checks. */
+  }
   const measured = await query(
     c,
     `SELECT
     (SELECT count(*) FROM sites WHERE archived=0) sites,
+    (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('release_events','site_transfers','workspace_libraries')) versionTables,
     (SELECT count(*) FROM sites s WHERE s.archived=0 AND NOT EXISTS(SELECT 1 FROM backups b WHERE b.site=s.id)) unprotected,
     (SELECT max(created) FROM backups) latest,
     (SELECT coalesce(sum(bytes),0) FROM backups) snapshots,
@@ -277,12 +297,24 @@ api.get("/infrastructure", async (c) => {
     (SELECT count(*) FROM scheduled_publications WHERE state IN ('running','pending')) queued`,
   ).all<Record<string, number>>();
   const stats = measured.results[0];
+  const delivery =
+    stats.versionTables === 3
+      ? await query(
+          c,
+          `SELECT (SELECT count(*) FROM release_events WHERE state='failed') failedReleases,
+    (SELECT count(*) FROM release_events WHERE state='pending') pendingReleases,
+    (SELECT count(*) FROM form_delivery WHERE state='failed') failedAlerts,
+    (SELECT count(*) FROM form_delivery WHERE state='pending') pendingAlerts`,
+        ).first()
+      : null;
   const errors = await query(
     c,
     "SELECT state,updated FROM scheduled_publications WHERE state IN ('conflict','revoked','failed') ORDER BY updated DESC LIMIT 10",
   ).all();
   return c.json({
     stats,
+    routing,
+    delivery,
     version,
     databaseBudget: budget(
       measured.meta.size_after,

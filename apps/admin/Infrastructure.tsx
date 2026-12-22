@@ -36,7 +36,15 @@ type Report = {
   version: string;
   databaseBudget: Budget;
   storageBudget: Budget;
+  routing: { hosts: number; inactive: number } | null;
+  delivery: {
+    pendingAlerts: number;
+    failedAlerts: number;
+    pendingReleases: number;
+    failedReleases: number;
+  } | null;
   stats: {
+    versionTables: number;
     sites: number;
     unprotected: number;
     latest: number | null;
@@ -96,6 +104,36 @@ export function Infrastructure() {
                   Analytics storage {data.analytics ? "configured" : "disabled"}
                 </p>
               </section>
+              <h3>Deployment checks</h3>
+              <p>
+                {data.stats.versionTables === 3
+                  ? "Library, ownership and release delivery tables detected."
+                  : "Check database migrations through 0032."}
+              </p>
+              {data.routing ? (
+                <p>
+                  {data.routing.hosts} configured hostnames ·{" "}
+                  {data.routing.inactive} mapped to missing or archived sites.
+                  Open Domains on a live site to check HTTPS routing.
+                </p>
+              ) : (
+                <p role="alert">Unable to check the domain configuration.</p>
+              )}
+              <h3>Delivery queues</h3>
+              {data.delivery ? (
+                <>
+                  <p>
+                    Form alerts · {data.delivery.pendingAlerts} pending ·{" "}
+                    {data.delivery.failedAlerts} failed
+                  </p>
+                  <p>
+                    Release webhooks · {data.delivery.pendingReleases} pending ·{" "}
+                    {data.delivery.failedReleases} failed
+                  </p>
+                </>
+              ) : (
+                <p>Delivery status unavailable</p>
+              )}
               <h3>Backups and storage</h3>
               <Capacity title="D1 database" data={data.databaseBudget} />
               <Capacity

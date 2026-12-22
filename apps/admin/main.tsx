@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { Invitation } from "./Invitation";
 import { McpConsent } from "./McpConsent";
 import { Federated, callback } from "./Federated";
@@ -26,7 +26,18 @@ import {
   useTask,
 } from "./ui";
 import { supported, authenticate } from "./Passkeys";
-import Dashboard from "./Dashboard";
+const Dashboard = lazy(() =>
+  import("./Dashboard").catch(() => ({
+    default: () => (
+      <main className="loading">
+        <p role="alert">
+          Dashboard unavailable. Check your connection and reload.
+        </p>
+        <button onClick={() => location.reload()}>Reload</button>
+      </main>
+    ),
+  })),
+);
 import Landscape from "./Landscape";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -75,7 +86,15 @@ function App() {
       ) : state.user && location.hash.startsWith("#join=") ? (
         <Invitation email={state.user.email} />
       ) : state.user ? (
-        <Dashboard state={state} load={load} />
+        <Suspense
+          fallback={
+            <main className="loading">
+              <p role="status">Loading dashboard…</p>
+            </main>
+          }
+        >
+          <Dashboard state={state} load={load} />
+        </Suspense>
       ) : (
         <Access state={state} load={load} />
       )}

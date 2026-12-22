@@ -1,6 +1,6 @@
 import { Secret, TOTP } from "otpauth";
 import { flowClient } from "../../packages/sdk";
-import { sign } from "node:crypto";
+import { createHash, sign } from "node:crypto";
 import { element } from "../../packages/engine";
 import { unzipSync, strFromU8 } from "fflate";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -475,6 +475,51 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Domains");
   await expect(page.getByText(/DNS ownership and TLS/)).toBeVisible();
   await button("Close");
+  const mockedHost = "probe.example.org";
+  const domainApi = "**/api/v1/" + pub + "domains";
+  await page.route(domainApi, (route) =>
+    route.fulfill({
+      json: {
+        ...reportsForHost[0],
+        names: [{ host: mockedHost, role: "primary" }],
+      },
+    }),
+  );
+  let probes = 0;
+  await page
+    .context()
+    .route("https://probe.example.org/.well-known/flow-route?*", (route) => {
+      const url = new URL(route.request().url());
+      expect(route.request().method()).toBe("HEAD");
+      expect(route.request().headers().cookie).toBeUndefined();
+      const payload = JSON.stringify([
+        url.origin,
+        a,
+        first.active,
+        url.searchParams.get("nonce"),
+      ]);
+      const hash = createHash("sha256").update(payload).digest("hex");
+      probes++;
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-expose-headers": "X-Flow-Route",
+          "x-flow-route": probes === 1 ? hash : "wrong",
+        },
+      });
+    });
+  await button("Domains");
+  await button("Check HTTPS route");
+  await expect(
+    page.getByText(/HTTPS responded with the expected site/),
+  ).toBeVisible();
+  await button("Check HTTPS route");
+  await expect(
+    page.getByText(/HTTPS responded with a different route/),
+  ).toBeVisible();
+  await button("Close");
+  await page.unroute(domainApi);
   const html = await (await p.get(live)).text();
   const redirect = await p.get(live + "newsroom?src=test", { maxRedirects: 0 });
   expect(redirect.status()).toBe(301);
@@ -2079,6 +2124,9 @@ test("installation, recovery and tenant boundaries", async ({
   for (const report of reports) {
     expect(report.databaseBudget.bytes).toBeGreaterThan(0);
     expect(report.storageBudget.bytes).toBeGreaterThan(0);
+    expect(report.stats.versionTables).toBe(3);
+    expect(report.routing).toEqual({ hosts: 0, inactive: 0 });
+    expect(report.delivery.pendingReleases).toBe(0);
     expect(report.stats.media).toBeGreaterThan(0);
     expect(report.stats.snapshots).toBeGreaterThan(0);
     expect(

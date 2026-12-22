@@ -1236,14 +1236,14 @@ Never hardcode the following in deployments.
 - [x] Worker status.
 - [x] Database status.
 - [x] Storage status.
-- [ ] Domain status.
-- [ ] SSL status.
-- [ ] Deployment status.
+- [x] Domain status. Mapping checks and manual browser verification against the active release.
+- [ ] SSL status. Browser HTTPS reachability is available. Issuance and expiry are unverified.
+- [ ] Deployment status. Running version and recent database tables are visible. Provider deployment state is unverified.
 - [x] Backup status.
 - [x] Update status.
 - [ ] Resource usage.
 - [ ] Relevant Cloudflare limits.
-- [ ] Recent errors.
+- [x] Recent errors. Scheduled publication failures and delivery queue counts.
 - [ ] Approaching free-tier limits.
 - [x] Database capacity. Operator-defined budget and D1 metadata.
 - [x] Storage usage. Recorded data sizes and configurable budget. Provider billing totals require separate verification.
