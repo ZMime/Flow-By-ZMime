@@ -18,7 +18,13 @@ export const escape = (v: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 function rules(style: Style) {
-  const { fluidMin, fontSize, ...fixed } = style;
+  const { fluidMin, fontSize, shadow, ...fixed } = style;
+  const boxShadow =
+    shadow === undefined
+      ? undefined
+      : shadow === 0
+        ? "none"
+        : "0 " + shadow + "px " + shadow * 3 + "px rgb(0 0 0 / 18%)";
   let size = fontSize ? fontSize + "px" : undefined;
   if (fontSize && fluidMin && fluidMin < fontSize) {
     const slope = (fontSize - fluidMin) / 840;
@@ -33,7 +39,11 @@ function rules(style: Style) {
       fontSize +
       "px)";
   }
-  return Object.entries(size ? { ...fixed, fontSize: size } : fixed)
+  return Object.entries({
+    ...fixed,
+    ...(size ? { fontSize: size } : {}),
+    ...(boxShadow ? { boxShadow } : {}),
+  })
     .map(
       ([key, v]) =>
         key.replace(/[A-Z]/g, (a) => "-" + a.toLowerCase()) +
@@ -136,6 +146,22 @@ export function render(
             "px){" +
             styles +
             "}";
+    if (key === "style" && context.library.tokens.some((t) => t.darkColor)) {
+      const changes = blocks
+        .map((b) => {
+          const light = stylesFor(b, key, context.library);
+          const dark = stylesFor(b, key, context.library, true);
+          const diff: Style = {};
+          if (dark.color !== light.color) diff.color = dark.color;
+          if (dark.backgroundColor !== light.backgroundColor)
+            diff.backgroundColor = dark.backgroundColor;
+          return Object.keys(diff).length
+            ? "#b" + b.id + "{" + rules(diff) + "}"
+            : "";
+        })
+        .join("");
+      if (changes) css += "@media(prefers-color-scheme:dark){" + changes + "}";
+    }
   }
   if (blocks.some((b) => b.tag === "details"))
     css +=

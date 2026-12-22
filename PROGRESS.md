@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0029 for MCP authorization and workspace site proposals. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 72 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0030 for MCP authorization, workspace site proposals and shared design libraries. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 72 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, remote WordPress media retrieval, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -214,3 +214,9 @@ Added optimize_asset with bounded lossless PNG recompression, preview and conten
 
 ## Responsive design
 The page schema, linked styles, designer, MCP style tool, contrast audit and renderer support a landscape layout between tablet and phone. Added descending custom page breakpoints and bounded fluid text. Browser checks cover the resized landscape canvas and actual computed font size. The SDK returned all 70 required tool names and 72 distinct tools. Strict checks, 72 unit tests, four installer cases, production build, dry run and both isolated browser installations passed.
+
+## Design variables and workspace libraries
+
+Migration 0030 adds immutable workspace snapshots of portable components, classes, colors and variables. Designers can bind compatible properties to named values and set optional dark colors. Shared styles respect local overrides. Workspace managers can review a revision before importing it into another site. Changes do not propagate automatically.
+
+Local formatting, type checks, 73 unit tests, four installer tests, production build, Wrangler dry run, three Chromium scenarios and the isolated installation suite passed. The new concurrency check observed one successful insert and one conflict. It also covered denied access, skipped revisions, retrieval from another site and destination isolation.

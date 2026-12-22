@@ -214,6 +214,18 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     expect(
       (await g(pub + "keys", { ...draftKey, scope: "analytics" })).status(),
     ).toBe(404);
+    expect((await guest.request.get(path + pub + "libraries")).status()).toBe(
+      404,
+    );
+    expect(
+      (
+        await g(pub + "libraries", {
+          version: 1,
+          title: "No access",
+          revision: 1,
+        })
+      ).status(),
+    ).toBe(404);
     await guest.close();
 
     const layoutPath = pub + "layouts";
@@ -818,6 +830,53 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         })
       ).status(),
     ).toBe(201);
+    await test.step("Share an immutable workspace library across sites", async () => {
+      const source = "sites/" + restoredSite.id + "/";
+      const lib = await get(source + "design");
+      const variable = {
+        id: crypto.randomUUID(),
+        kind: "spacing",
+        name: "Page margins",
+        value: 32,
+      };
+      const saved = await (
+        await post(source + "design", {
+          version: lib.version,
+          data: { ...lib.data, variables: [variable] },
+        })
+      ).json();
+      const proposal = {
+        title: "House style",
+        revision: 1,
+        version: saved.version,
+      };
+      const share = () => post(source + "libraries", proposal);
+      const attempts = await Promise.all([share(), share()]);
+      expect(attempts.map((r) => r.status()).sort()).toEqual([201, 409]);
+      const [first] = await get(pub + "libraries");
+      expect((await get(pub + "libraries/" + first.id)).variables).toEqual([
+        variable,
+      ]);
+      expect(
+        (
+          await post(source + "libraries", { ...proposal, revision: 3 })
+        ).status(),
+      ).toBe(409);
+      expect(
+        (
+          await post(source + "libraries", { ...proposal, revision: 2 })
+        ).status(),
+      ).toBe(201);
+      expect(
+        (await get(pub + "libraries")).map(
+          (v: { revision: number }) => v.revision,
+        ),
+      ).toEqual([2, 1]);
+      expect(
+        (await p.get(path + "sites/" + a + "/libraries/" + first.id)).status(),
+      ).toBe(404);
+      expect((await get(pub + "design")).data.variables).toBeUndefined();
+    });
     await test.step("Review, accept and revoke site invitations for an existing account", async () => {
       const ctx = await browser.newContext({ baseURL });
       const reader = ctx.request;

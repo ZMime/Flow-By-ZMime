@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Migration 0030 adds workspace library snapshots. Shared styles now support named design variables and dark color variants.
+
 - Migrations 0028 and 0029 add optional managed MCP authorization and manager-reviewed website creation and cloning. Added lossless PNG optimization, existing-account invitations, role changes, invitation revocation, landscape layouts, custom breakpoints and fluid type.
 
 - Added local WordPress and HTML media matching, featured images, description import and optional old-path redirects.

@@ -1,3 +1,4 @@
+import { contrastIssues } from "../../packages/engine/seo";
 import { it, expect } from "vitest";
 import { starter, element } from "../../packages/engine";
 import {
@@ -242,4 +243,77 @@ it("uses regional, language and default collection values without exposing unmap
   expect(show()).not.toContain("Bonjour");
   b.binding.translations!.push({ language: "fr", field: 0, translated: 3 });
   expect(show).toThrow();
+});
+
+it("preserves typed variables, local precedence and dark theme contrast through library transfer", () => {
+  const font = crypto.randomUUID(),
+    shadow = crypto.randomUUID(),
+    space = crypto.randomUUID(),
+    corner = crypto.randomUUID(),
+    color = crypto.randomUUID(),
+    style = crypto.randomUUID();
+  const lib = library.parse({
+    tokens: [
+      { id: color, name: "Ink", color: "#111111", darkColor: "#ffffff" },
+    ],
+    variables: [
+      {
+        id: font,
+        name: "Heading",
+        kind: "typography",
+        value: 38,
+        fontFamily: "Georgia",
+        fontWeight: "600",
+      },
+      { id: space, name: "Gutter", kind: "spacing", value: 16 },
+      { id: corner, name: "Rounded", kind: "radius", value: 12 },
+      { id: shadow, name: "Floating", kind: "shadow", value: 8 },
+    ],
+    classes: [
+      {
+        id: style,
+        name: "Card",
+        style: {},
+        tablet: {},
+        mobile: {},
+        colorToken: color,
+        variables: {
+          fontSize: font,
+          shadow,
+          padding: space,
+          borderRadius: corner,
+        },
+      },
+    ],
+    components: [],
+  });
+  const imported = mergeLibrary(
+    initial.data,
+    portableLibrary({ format: "flow-library", schema: 1, data: lib }),
+  );
+  const d = page(),
+    b = element("h2", "Card", { padding: 20 });
+  b.classes = [style];
+  d.document.blocks = [b];
+  expect(stylesFor(b, "style", imported)).toMatchObject({
+    color: "#111111",
+    padding: 20,
+    fontSize: 38,
+    fontWeight: "600",
+    fontFamily: "Georgia",
+    borderRadius: 12,
+    shadow: 8,
+  });
+  const html = () =>
+    render(d, "en", "/", "/", [], undefined, {
+      library: imported,
+      records: {},
+    });
+  expect(html()).toContain("box-shadow:0 8px 24px");
+  expect(html()).toContain("@media(prefers-color-scheme:dark)");
+  expect(contrastIssues(d, imported).join(" ")).toContain("dark theme");
+  b.style.color = "#333333";
+  expect(html()).not.toContain("prefers-color-scheme:dark");
+  lib.classes[0].variables!.padding = shadow;
+  expect(library.safeParse(lib).success).toBe(false);
 });

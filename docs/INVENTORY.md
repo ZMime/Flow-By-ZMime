@@ -456,14 +456,14 @@ Never hardcode the following in deployments.
 ### Design system
 
 - [x] Color tokens.
-- [ ] Typography tokens.
-- [ ] Spacing tokens.
-- [ ] Radius tokens.
-- [ ] Shadow tokens.
-- [ ] Custom variables.
-- [ ] Light and dark themes.
-- [ ] Global style management.
-- [ ] Shared workspace design libraries.
+- [x] Typography tokens.
+- [x] Spacing tokens.
+- [x] Radius tokens.
+- [x] Shadow tokens.
+- [x] Custom variables. Typed style properties.
+- [x] Light and dark themes. System preference selects color variants.
+- [x] Global style management.
+- [x] Shared workspace design libraries. Versioned snapshots within one workspace.
 
 ### Components
 
@@ -1002,7 +1002,7 @@ Never hardcode the following in deployments.
 - [x] Custom templates.
 - [x] Workspace templates.
 - [x] Component libraries.
-- [ ] Shared design systems.
+- [x] Shared design systems. Versioned snapshots within one workspace.
 
 ## 26. Localization
 
@@ -1141,8 +1141,8 @@ Never hardcode the following in deployments.
 - [x] Client permissions.
 - [x] White labeling. Installation-wide name and monogram with source attribution retained.
 - [x] Shared templates.
-- [ ] Shared component libraries.
-- [ ] Shared design systems.
+- [x] Shared component libraries. Versioned snapshots within one workspace.
+- [x] Shared design systems. Versioned snapshots within one workspace.
 - [ ] Website ownership transfer.
 - [x] Portable website exports.
 - [x] Bulk SEO audits.

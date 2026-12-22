@@ -201,3 +201,11 @@ A signed-in recipient can review a link and accept with the current account. A s
 Choose Desktop, Tablet, Phone landscape or Phone in the designer toolbar. Set styles on wider layouts first. The default maximum widths are 900, 740 and 540 pixels. The portrait layout inherits landscape styles unless you override them. Change these widths under Responsive breakpoints for the current page or reset all three together. The preview uses width ranges, so a narrow browser may need horizontal scrolling in the desktop canvas.
 
 For fluid text, set a font size and a smaller fluid minimum in the same layout. Text scales between the minimum at 360 pixels and the selected size at 1200 pixels. Clear the minimum to return to a fixed size. Preview each layout before publishing.
+
+## Reuse styles across sites
+
+Open **Design variables** and choose **New variable**. Name a value for spacing, typography, corner radius or shadow. In a shared style, select it next to a compatible property. Elements using the class follow its values unless you override them locally. To change a color when visitors prefer a dark theme, edit the color token and set its dark color. Check both themes before publishing.
+
+Workspace owners and admins with management access can share the saved library. Under **Transfer library**, open **Workspace libraries**, load the list, enter a title and choose **Share saved library**. Review component text and links before sharing. Remove site-specific media, downloads and collection bindings. Each workspace holds up to 100 revisions in total, each up to 245 KB.
+
+In the destination site, load the list and review a revision. Choose **Add to site library** to merge it. Resolve conflicts before importing. Each revision is an independent copy. Later edits on the source site stay there until you share a new revision.

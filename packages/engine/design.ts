@@ -12,12 +12,49 @@ import {
 } from "./index";
 
 const identity = { id: z.uuid(), name };
+export const variableKinds = [
+  "typography",
+  "spacing",
+  "radius",
+  "shadow",
+] as const;
+export const variableSlots = {
+  fontSize: "typography",
+  padding: "spacing",
+  gap: "spacing",
+  margin: "spacing",
+  borderRadius: "radius",
+  shadow: "shadow",
+} as const;
+const variable = z
+  .strictObject({
+    ...identity,
+    kind: z.enum(variableKinds),
+    value: z.number().int().min(0).max(240),
+    fontFamily: style.shape.fontFamily,
+    fontWeight: style.shape.fontWeight,
+  })
+  .refine(
+    (v) =>
+      v.kind === "typography"
+        ? v.value >= 10
+        : !v.fontFamily &&
+          !v.fontWeight &&
+          (v.kind !== "shadow" || v.value <= 48),
+    "Invalid variable range or typography settings.",
+  );
+export type Variable = z.infer<typeof variable>;
 export const library = z
   .strictObject({
+    variables: z.array(variable).max(100).optional(),
     tokens: z
       .array(
         z.strictObject({
           ...identity,
+          darkColor: z
+            .string()
+            .regex(/^#[0-9a-fA-F]{6}$/)
+            .optional(),
           color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
         }),
       )
@@ -30,6 +67,14 @@ export const library = z
           tablet: style,
           landscape: style.optional(),
           mobile: style,
+          variables: z
+            .partialRecord(
+              z.enum(
+                Object.keys(variableSlots) as (keyof typeof variableSlots)[],
+              ),
+              z.uuid(),
+            )
+            .optional(),
           colorToken: z.uuid().optional(),
           backgroundToken: z.uuid().optional(),
         }),
@@ -53,13 +98,29 @@ export const library = z
   .superRefine((value, ctx) => {
     const issue = (message: string) =>
       ctx.addIssue({ code: "custom", message });
-    for (const list of [value.tokens, value.classes, value.components]) {
+    for (const list of [
+      value.tokens,
+      value.classes,
+      value.components,
+      value.variables ?? [],
+    ]) {
       if (
         new Set(list.map((i) => i.id)).size !== list.length ||
         new Set(list.map((i) => i.name)).size !== list.length
       )
         issue("Duplicate design name or identifier.");
     }
+    for (const c of value.classes)
+      for (const [slot, id] of Object.entries(c.variables ?? {})) {
+        if (
+          !value.variables?.some(
+            (v) =>
+              v.id === id &&
+              v.kind === variableSlots[slot as keyof typeof variableSlots],
+          )
+        )
+          issue("Choose a matching design variable.");
+      }
     for (const c of value.classes)
       for (const id of [c.colorToken, c.backgroundToken])
         if (id && !value.tokens.some((t) => t.id === id))
@@ -121,6 +182,7 @@ export function stylesFor(
   b: Block,
   mode: (typeof devices)[number],
   lib: Library,
+  dark = false,
 ) {
   const merged: Style = {};
   for (const id of b.classes ?? []) {
@@ -130,8 +192,19 @@ export function stylesFor(
     if (mode === "style") {
       const color = lib.tokens.find((t) => t.id === c.colorToken);
       const background = lib.tokens.find((t) => t.id === c.backgroundToken);
-      if (color) merged.color = color.color;
-      if (background) merged.backgroundColor = background.color;
+      if (color) merged.color = (dark && color.darkColor) || color.color;
+      if (background)
+        merged.backgroundColor =
+          (dark && background.darkColor) || background.color;
+      for (const [key, id] of Object.entries(c.variables ?? {})) {
+        const item = lib.variables?.find((v) => v.id === id);
+        if (!item) continue;
+        merged[key as keyof typeof variableSlots] = item.value;
+        if (item.kind === "typography") {
+          if (item.fontFamily) merged.fontFamily = item.fontFamily;
+          if (item.fontWeight) merged.fontWeight = item.fontWeight;
+        }
+      }
     }
   }
   return Object.assign(merged, b[mode]);
@@ -291,6 +364,11 @@ export function portableLibrary(input: unknown) {
 }
 export function mergeLibrary(current: Library, extra: Library) {
   const merged = library.safeParse({
+    ...(current.variables || extra.variables
+      ? {
+          variables: [...(current.variables ?? []), ...(extra.variables ?? [])],
+        }
+      : {}),
     tokens: [...current.tokens, ...extra.tokens],
     classes: [...current.classes, ...extra.classes],
     components: [...current.components, ...extra.components],

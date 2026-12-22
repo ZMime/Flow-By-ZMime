@@ -142,6 +142,7 @@ function Styles({
             "fluidMin",
             "padding",
             "margin",
+            "shadow",
             "borderRadius",
             "gap",
             "maxWidth",
@@ -161,7 +162,7 @@ function Styles({
                     ? 50
                     : 0
               }
-              max={k === "maxWidth" ? 2400 : 240}
+              max={k === "maxWidth" ? 2400 : k === "shadow" ? 48 : 240}
               onBlur={(e) =>
                 patch(k, e.target.value ? Number(e.target.value) : undefined)
               }
@@ -573,6 +574,7 @@ export default function Designer({
               }}
             />
             <LibraryPanel
+              manager={can(site.role, "manage")}
               base={base}
               design={design}
               set={setDesign}

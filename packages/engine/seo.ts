@@ -33,43 +33,47 @@ export function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 export function contrastIssues(page: Draft, lib: Library) {
-  const issues = new Set<string>(),
-    styles = new Map<string, Style>();
-  for (const mode of devices) {
-    const inherited = new Map<string, Style>();
-    for (const b of page.document.blocks) {
-      const own = { ...styles.get(b.id), ...stylesFor(b, mode, lib) };
-      styles.set(b.id, own);
-      const parent = b.parent ? inherited.get(b.parent) : undefined;
-      const computed = {
-        color: "#22212c",
-        backgroundColor: "#ffffff",
-        fontSize: 18,
-        ...parent,
-        ...own,
-      };
-      inherited.set(b.id, computed);
-      if (
-        computed.display === "none" ||
-        b.tag === "img" ||
-        (!b.text && b.tag !== "rich" && b.tag !== "collection")
-      )
-        continue;
-      const ratio = contrast(computed.color, computed.backgroundColor);
-      const size = Math.min(
-        computed.fontSize,
-        computed.fluidMin ?? computed.fontSize,
-      );
-      const large =
-        size >= 24 || (size >= 18.667 && Number(computed.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5))
-        issues.add(
-          "Check contrast for " +
-            (b.text.slice(0, 24) || b.tag) +
-            " (" +
-            ratio.toFixed(2) +
-            " to 1).",
+  const issues = new Set<string>();
+  for (const dark of lib.tokens.some((t) => t.darkColor)
+    ? [false, true]
+    : [false]) {
+    const styles = new Map<string, Style>();
+    for (const mode of devices) {
+      const inherited = new Map<string, Style>();
+      for (const b of page.document.blocks) {
+        const own = { ...styles.get(b.id), ...stylesFor(b, mode, lib, dark) };
+        styles.set(b.id, own);
+        const parent = b.parent ? inherited.get(b.parent) : undefined;
+        const computed = {
+          color: "#22212c",
+          backgroundColor: "#ffffff",
+          fontSize: 18,
+          ...parent,
+          ...own,
+        };
+        inherited.set(b.id, computed);
+        if (
+          computed.display === "none" ||
+          b.tag === "img" ||
+          (!b.text && b.tag !== "rich" && b.tag !== "collection")
+        )
+          continue;
+        const ratio = contrast(computed.color, computed.backgroundColor);
+        const size = Math.min(
+          computed.fontSize,
+          computed.fluidMin ?? computed.fontSize,
         );
+        const large =
+          size >= 24 || (size >= 18.667 && Number(computed.fontWeight) >= 700);
+        if (ratio < (large ? 3 : 4.5))
+          issues.add(
+            (dark ? "Check dark theme contrast for " : "Check contrast for ") +
+              (b.text.slice(0, 24) || b.tag) +
+              " (" +
+              ratio.toFixed(2) +
+              " to 1).",
+          );
+      }
     }
   }
   return [...issues];

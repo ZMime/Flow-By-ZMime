@@ -1,3 +1,5 @@
+import { Variables } from "./Variables";
+import { variableSlots } from "../../packages/engine/design";
 import { LibraryTransfer } from "./LibraryTransfer";
 import { Components } from "./Components";
 import { useState } from "react";
@@ -180,6 +182,7 @@ export function Binding({
 }
 
 type Props = {
+  manager: boolean;
   base: string;
   design: Design;
   set: (d: Design) => void;
@@ -189,6 +192,7 @@ type Props = {
   patch: (b: Partial<Block>) => void;
 };
 export function LibraryPanel({
+  manager,
   base,
   design,
   set,
@@ -232,6 +236,7 @@ export function LibraryPanel({
         </button>
       ))}
       <button onClick={() => open("Color token")}>+ New color</button>
+      <Variables library={lib} save={save} />
       <h3>Shared styles</h3>
       {lib.classes.map((t) => {
         const applied = block?.classes?.includes(t.id);
@@ -274,7 +279,7 @@ export function LibraryPanel({
         </>
       )}
       <h3>Components</h3>
-      <LibraryTransfer {...{ base, design, set }} />
+      <LibraryTransfer {...{ base, design, set, manager }} />
       <Components {...{ base, design, block, blocks, insert, set }} />
       {block && !block.instance && (
         <button onClick={() => open("Component")}>+ Save selection</button>
@@ -293,6 +298,9 @@ export function LibraryPanel({
                     id: key,
                     name,
                     color: String(f.get("color")),
+                    darkColor: f.has("adaptive")
+                      ? String(f.get("darkColor"))
+                      : undefined,
                   };
                   await save({
                     ...lib,
@@ -307,6 +315,12 @@ export function LibraryPanel({
                     id: key,
                     name,
                     style: source.style,
+                    variables: Object.fromEntries(
+                      Object.keys(variableSlots).flatMap((k) => {
+                        const value = f.get(k);
+                        return value ? [[k, String(value)]] : [];
+                      }),
+                    ),
                     tablet: source.tablet,
                     landscape: source.landscape,
                     mobile: source.mobile,
@@ -350,14 +364,32 @@ export function LibraryPanel({
               />
             </label>
             {dialog === "Color token" && (
-              <label>
-                Color value
-                <input
-                  type="color"
-                  name="color"
-                  defaultValue={token?.color ?? "#6038db"}
-                />
-              </label>
+              <>
+                <label>
+                  Color value
+                  <input
+                    type="color"
+                    name="color"
+                    defaultValue={token?.color ?? "#6038db"}
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="adaptive"
+                    defaultChecked={!!token?.darkColor}
+                  />
+                  Use a dark theme variant
+                </label>
+                <label>
+                  Dark color
+                  <input
+                    type="color"
+                    name="darkColor"
+                    defaultValue={token?.darkColor ?? token?.color ?? "#b39afa"}
+                  />
+                </label>
+              </>
             )}
             {dialog === "Component" && (
               <p>
@@ -378,6 +410,30 @@ export function LibraryPanel({
                     Replace style with selected element’s local settings
                   </label>
                 )}
+                {(
+                  Object.keys(variableSlots) as (keyof typeof variableSlots)[]
+                ).map((key) => {
+                  const variables = lib.variables?.filter(
+                    (v) => v.kind === variableSlots[key],
+                  );
+                  if (!variables?.length) return null;
+                  return (
+                    <label key={key}>
+                      {key} variable
+                      <select
+                        name={key}
+                        defaultValue={style?.variables?.[key] ?? ""}
+                      >
+                        <option value="">Use style value</option>
+                        {variables.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name} · {v.value}px
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
                 {(["colorToken", "backgroundToken"] as const).map((k) => (
                   <label key={k}>
                     {k === "colorToken"

@@ -55,6 +55,7 @@ export function libraryWorkflows(
           elements: blocks.length,
         })),
         tokens: lib.data.tokens,
+        variables: lib.data.variables,
         styles: lib.data.classes.map(({ id, name }) => ({ id, name })),
       });
     },
@@ -241,7 +242,7 @@ export function libraryWorkflows(
     }) => {
       const lib = await load(site, "update_design_tokens", libraryVersion);
       const previous = lib.data.tokens.find((t) => t.id === token);
-      const next = { id: token, name, color };
+      const next = { ...previous, id: token, name, color };
       const data = {
         ...lib.data,
         tokens: previous

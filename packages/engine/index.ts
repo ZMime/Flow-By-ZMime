@@ -46,6 +46,7 @@ export const style = z
     gap: size,
     margin: size,
     borderRadius: size,
+    shadow: size.max(48),
     fontWeight: z.enum(["400", "500", "600", "700", "800"]),
     fontFamily: z.enum(["system-ui", "Georgia", "serif", "monospace"]),
     textAlign: z.enum(["left", "center", "right"]),
