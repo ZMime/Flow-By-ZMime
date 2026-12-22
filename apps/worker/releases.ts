@@ -93,26 +93,42 @@ export async function exportRelease(c: C) {
           !tag.includes('type="application/rss+xml"')
         )
           return tag;
-        return tag.replace(
-          /(href|src)="([^"]*)"/g,
-          (original: string, attr: string, url: string) => {
-            if (!url.startsWith(base)) return original;
-            const [path, fragment] = url.slice(base.length).split("#");
-            const relative = path.startsWith("_media/")
-              ? path + ".png"
-              : path === "feed.xml"
-                ? path
-                : (path ? path + "/" : "") + "index.html";
-            return (
-              attr +
-              '="' +
-              root +
-              relative +
-              (fragment ? "#" + fragment : "") +
-              '"'
-            );
-          },
-        );
+        return tag
+          .replace(
+            /srcset="([^"]*)"/g,
+            (_, value: string) =>
+              'srcset="' +
+              value
+                .split(", ")
+                .map((entry) => {
+                  const [url, width] = entry.split(" ");
+                  return url.startsWith(base + "_media/")
+                    ? root + url.slice(base.length) + ".png " + width
+                    : entry;
+                })
+                .join(", ") +
+              '"',
+          )
+          .replace(
+            /(href|src)="([^"]*)"/g,
+            (original: string, attr: string, url: string) => {
+              if (!url.startsWith(base)) return original;
+              const [path, fragment] = url.slice(base.length).split("#");
+              const relative = path.startsWith("_media/")
+                ? path + ".png"
+                : path === "feed.xml"
+                  ? path
+                  : (path ? path + "/" : "") + "index.html";
+              return (
+                attr +
+                '="' +
+                root +
+                relative +
+                (fragment ? "#" + fragment : "") +
+                '"'
+              );
+            },
+          );
       });
       archive[(slug === "_home" ? "" : slug + "/") + "index.html"] = strToU8(
         relative.replace(

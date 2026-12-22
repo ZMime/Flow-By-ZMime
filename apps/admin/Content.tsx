@@ -1,4 +1,5 @@
 import { translationStatus } from "../../packages/engine/coverage";
+import { rasterSource, convertImage } from "./imageTools";
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
   Copy,
@@ -234,10 +235,16 @@ export function Media({
   async function upload(file: Blob, name: string, trim = false) {
     if (
       file.size > 10000000 ||
-      !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+      ![
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/avif",
+        "image/svg+xml",
+      ].includes(file.type)
     )
-      throw Error("Choose a PNG, JPEG or WebP below 10 MB.");
-    const img = await createImageBitmap(file);
+      throw Error("Choose a PNG, JPEG, WebP, AVIF or simple SVG below 10 MB.");
+    const img = await rasterSource(file);
     try {
       const canvas = document.createElement("canvas");
       const w = trim
@@ -265,7 +272,13 @@ export function Media({
         base64 = canvas.toDataURL("image/png").split(",")[1];
         ratio *= 0.82;
       } while (base64.length > 230000);
-      await api(base + "media", { name: name.slice(0, 80), base64 });
+      await api(base + "media", {
+        name:
+          file.type === "image/svg+xml"
+            ? name.replace(/\.svg$/i, "").slice(0, 76) + ".png"
+            : name.slice(0, 80),
+        base64,
+      });
     } finally {
       img.close();
     }
@@ -300,7 +313,7 @@ export function Media({
             <input
               type="file"
               multiple
-              accept="image/png,image/jpeg,image/webp"
+              accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
               disabled={busy}
               onChange={(e) => {
                 files(Array.from(e.target.files ?? []));
@@ -518,6 +531,77 @@ export function Media({
               {edit && (
                 <details>
                   <summary>Image details</summary>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const values = new FormData(e.currentTarget);
+                      void run(async () => {
+                        const format = String(values.get("format")),
+                          width = Number(values.get("width"));
+                        const blob = await convertImage(
+                          url(i),
+                          width,
+                          format,
+                          Number(values.get("quality")) / 100,
+                        );
+                        const filename =
+                          width +
+                          "w-" +
+                          i.name.replace(/\.[^.]+$/, "").slice(0, 62) +
+                          "." +
+                          format;
+                        if (format === "png") {
+                          if (width >= i.width)
+                            throw Error(
+                              "Choose a width smaller than the original.",
+                            );
+                          await upload(blob, filename);
+                          await refresh();
+                        } else {
+                          const download = document.createElement("a");
+                          download.href = URL.createObjectURL(blob);
+                          download.download = filename;
+                          download.click();
+                          setTimeout(
+                            () => URL.revokeObjectURL(download.href),
+                            30000,
+                          );
+                        }
+                      });
+                    }}
+                  >
+                    <label>
+                      Output width
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        max={i.width}
+                        defaultValue={Math.max(1, Math.floor(i.width / 2))}
+                        name="width"
+                      />
+                    </label>
+                    <label>
+                      Output format
+                      <select name="format">
+                        <option value="png">Save smaller PNG in library</option>
+                        <option value="webp">Download WebP</option>
+                        <option value="avif">Download AVIF</option>
+                      </select>
+                    </label>
+                    <label>
+                      Download quality (%)
+                      <input
+                        required
+                        type="number"
+                        min={1}
+                        max={100}
+                        defaultValue={82}
+                        name="quality"
+                      />
+                    </label>
+                    <button disabled={busy}>Convert image</button>
+                  </form>
                   <form
                     key={i.version}
                     onSubmit={(e) => {

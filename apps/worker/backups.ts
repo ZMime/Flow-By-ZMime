@@ -62,7 +62,11 @@ function validate(json: string, site?: string) {
     if (
       (p.document.article?.featured &&
         !included.has(p.document.article.featured)) ||
-      p.document.blocks.some((b) => b.image && !included.has(b.image))
+      p.document.blocks.some(
+        (b) =>
+          (b.image && !included.has(b.image)) ||
+          (b.smallImage && !included.has(b.smallImage)),
+      )
     )
       fail(409, "Media reference missing from backup.");
   if (!data.pages.some((p) => !p.slug && !p.archived && p.kind === "page"))
@@ -106,7 +110,13 @@ function validate(json: string, site?: string) {
     design,
     new Map(Array.from(schemas, ([id, f]) => [id, f.length])),
   );
-  if (blocks.some((b) => b.image && !included.has(b.image)))
+  if (
+    blocks.some(
+      (b) =>
+        (b.image && !included.has(b.image)) ||
+        (b.smallImage && !included.has(b.smallImage)),
+    )
+  )
     fail(409, "Missing component image.");
   if (Buffer.byteLength(JSON.stringify(design)) > 255000)
     fail(400, "Design library too large.");

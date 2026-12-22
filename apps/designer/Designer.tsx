@@ -719,9 +719,27 @@ export default function Designer({
                   </label>
                 )}
                 {b.tag === "img" && (
-                  <button onClick={() => M("Choose image")}>
-                    Choose image
-                  </button>
+                  <>
+                    <button onClick={() => M("Choose image")}>
+                      {b.image ? "Replace image" : "Choose image"}
+                    </button>
+                    {b.image && (
+                      <>
+                        <button onClick={() => M("Responsive image")}>
+                          {b.smallImage
+                            ? "Change small image"
+                            : "Choose small image"}
+                        </button>
+                        {b.smallImage && (
+                          <button
+                            onClick={() => update({ smallImage: undefined })}
+                          >
+                            Remove small image
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
                 )}
                 {b.tag === "a" && (
                   <label>
@@ -894,12 +912,31 @@ export default function Designer({
       </div>
       {modal && (
         <Modal title={modal} close={() => M("")}>
-          {modal === "Choose image" ? (
+          {modal === "Choose image" || modal === "Responsive image" ? (
             <Media
               base={base}
               edit={editable}
               pick={(a) => {
-                update({ image: a.id, text: a.alt || "" });
+                if (modal === "Responsive image") {
+                  const full = assets.find((x) => x.id === b?.image);
+                  if (
+                    !full ||
+                    a.width >= full.width ||
+                    Math.abs(a.height - (full.height * a.width) / full.width) >
+                      1
+                  ) {
+                    window.alert(
+                      "Choose a narrower copy with the same proportions.",
+                    );
+                    return;
+                  }
+                  update({ smallImage: a.id });
+                } else
+                  update({
+                    image: a.id,
+                    smallImage: undefined,
+                    text: a.alt || b?.text || "",
+                  });
                 void run(refresh);
                 M("");
               }}

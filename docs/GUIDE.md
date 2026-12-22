@@ -146,3 +146,10 @@ Save a selection in the designer, then edit the shared component. Open Propertie
 An empty slot keeps the original content. Filling it substitutes another component for that leaf. Avoid references back to the containing component. Instance styles override variant values. Reset text overrides keeps slot and variant choices. Detaching converts the expanded result into editable blocks. Removing a variant reverts affected instances to the default style.
 
 Under Transfer library, export a JSON copy of shared colors, classes and components. Review all text, form definitions and links before sharing. Remove image references and collection bindings first. In another site, choose the file, review the names and confirm Add to site library. Transfers are independent copies limited to 245 KB. Duplicate names or identifiers within each category block the merge. Existing drafts and live releases remain unchanged.
+
+## Responsive images and conversion
+In Media, open Image details and set a narrower output width. Save a PNG copy to the library or download WebP or AVIF at your chosen quality. Download formats depend on your browser encoder. The library and static release use PNG. A download does not change the website.
+
+In the designer, choose a full image and then Choose small image. Use the same proportions. The browser selects a source based on the viewport and pixel density. Both files count toward release limits. Replacing the main image clears its small alternative. Check the alternative text after replacement.
+
+Flow can import basic SVG artwork up to 150 KB with a viewBox, solid colors and basic paths or shapes. It rebuilds allowed geometry and uploads only the rasterized PNG. Export complex artwork to PNG before uploading.

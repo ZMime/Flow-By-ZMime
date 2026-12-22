@@ -855,22 +855,28 @@ test("installation, recovery and tenant boundaries", async ({
   await page.getByLabel("Media folder").selectOption({ label: "Garden" });
   await expect(page.getByAltText("Seedling")).toBeVisible();
   await page.getByLabel("Media folder").selectOption("");
-  const photo = await page.evaluate(() => {
-    const el = document.createElement("canvas");
-    el.width = 64;
-    el.height = 32;
-    const ctx = el.getContext("2d")!;
-    ctx.fillStyle = "#0d835b";
-    ctx.fillRect(0, 0, 64, 32);
-    return el.toDataURL().split(",")[1];
+  const uploader = page.getByLabel("Drop images here or choose files");
+  await uploader.setInputFiles({
+    name: "unsafe.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32"><script/></svg>',
+    ),
   });
-  await page.getByLabel("Drop images here or choose files").setInputFiles({
-    name: "leaf.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(photo, "base64"),
+  await expect(page.getByText(/Use a simple SVG/)).toBeVisible();
+  await uploader.setInputFiles({
+    name: "leaf.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32"><rect width="64" height="32" fill="#0d835b"/></svg>',
+    ),
   });
   const leaf = page.locator("figure").filter({ hasText: "leaf.png" });
   await leaf.getByText("Image details").click();
+  await leaf.getByLabel("Output format").selectOption("webp");
+  const converted = page.waitForEvent("download");
+  await leaf.getByRole("button", { name: "Convert image" }).click();
+  expect((await converted).suggestedFilename()).toBe("32w-leaf.webp");
   await button("Crop image");
   await button("Save crop");
   await expect(page.getByText("Crop leaf.png · 32 × 32")).toBeVisible();

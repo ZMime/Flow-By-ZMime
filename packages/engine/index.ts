@@ -148,6 +148,10 @@ export const block = z.strictObject({
   expanded: z.boolean().optional(),
   text: z.string().max(20000),
   href: path.optional(),
+  smallImage: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   image: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -210,6 +214,11 @@ export const doc = z
     const parents = new Map<string, number>();
     const ids = new Set<string>();
     for (const b of d.blocks) {
+      if (
+        b.smallImage &&
+        (b.tag !== "img" || !b.image || b.smallImage === b.image)
+      )
+        return false;
       if ((b.tag === "instance") !== !!b.instance) return false;
       if ((b.tag === "form") !== !!b.form) return false;
       const depth = b.parent === null ? 0 : (parents.get(b.parent) ?? 99) + 1;

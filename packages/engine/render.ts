@@ -221,8 +221,24 @@ export function render(
     }
     if (tag === "img") {
       const a = assets.find((a) => a.id === b.image);
+      const small = assets.find((x) => x.id === b.smallImage);
       return a
         ? "<img" +
+            (small
+              ? ' srcset="' +
+                escape(media + small.id) +
+                " " +
+                small.width +
+                "w, " +
+                escape(media + a.id) +
+                " " +
+                a.width +
+                'w" sizes="(max-width: ' +
+                a.width +
+                "px) 100vw, " +
+                a.width +
+                'px"'
+              : "") +
             attrs +
             (blocks.find((item) => item.tag === "img") === b
               ? ' fetchpriority="high"'

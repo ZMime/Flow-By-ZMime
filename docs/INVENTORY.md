@@ -971,14 +971,14 @@ Never hardcode the following in deployments.
 - [x] File metadata.
 - [x] Image alt text.
 - [x] Image dimensions.
-- [ ] Image replacement.
+- [x] Image replacement.
 - [x] File usage tracking.
-- [ ] Responsive image variants.
+- [x] Responsive image variants.
 - [x] Image cropping.
 - [x] Focal point selection.
-- [ ] Image compression.
-- [ ] WebP and AVIF generation where supported.
-- [ ] SVG sanitization.
+- [x] Image compression.
+- [x] WebP and AVIF generation where supported.
+- [x] SVG sanitization.
 - [ ] Font management.
 - [ ] Document management.
 - [x] Bulk operations.

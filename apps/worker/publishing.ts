@@ -297,6 +297,21 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
             "Choose a valid image on " + p.title + " before publishing.",
           );
         media.add(block.image);
+        if (block.smallImage) {
+          const small = assets.find((a) => a.id === block.smallImage),
+            full = assets.find((a) => a.id === block.image)!;
+          if (
+            !small ||
+            small.width >= full.width ||
+            Math.abs(small.height - (full.height * small.width) / full.width) >
+              1
+          )
+            fail(
+              400,
+              "Choose a narrower image with matching proportions on " + p.title,
+            );
+          media.add(block.smallImage);
+        }
       }
       if (
         block.tag === "a" &&
@@ -346,7 +361,10 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       assets
         .filter(
           (a) =>
-            a.id === cover || p.document.blocks.some((b) => b.image === a.id),
+            a.id === cover ||
+            p.document.blocks.some(
+              (b) => b.image === a.id || b.smallImage === a.id,
+            ),
         )
         .reduce((sum, a) => sum + a.bytes, 0);
     const images = pageBytes - htmlBytes;

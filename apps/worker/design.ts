@@ -147,7 +147,11 @@ export async function saveDesign(
   const blocks = data.components.flatMap((item) => item.blocks);
   await checkLinks(c, site, blocks, data);
   const images = [
-    ...new Set(blocks.flatMap((b) => (b.image ? [b.image] : []))),
+    ...new Set(
+      blocks.flatMap((b) =>
+        b.image ? [b.image, ...(b.smallImage ? [b.smallImage] : [])] : [],
+      ),
+    ),
   ];
   if (
     images.length &&

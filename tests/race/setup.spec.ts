@@ -1,3 +1,4 @@
+import { unzipSync, strFromU8 } from "fflate";
 import { element } from "../../packages/engine";
 import { importJWK, SignJWT } from "jose";
 import { test, expect } from "@playwright/test";
@@ -6,6 +7,11 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
   page,
   baseURL,
 }) => {
+  const fullPng = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    return canvas.toDataURL().split(",")[1];
+  });
   const headers = { Origin: baseURL! };
   const claims = ["alpha", "beta"].map((n) => ({
     name: n,
@@ -566,6 +572,55 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
     const revoked = await submitProposal("publish_site");
     await removeGrant(grant);
     expect((await decide(revoked.id)).status()).toBe(409);
+    const fullImage = (
+      await (
+        await post(pub + "media", { name: "full.png", base64: fullPng })
+      ).json()
+    ).id;
+    const draft = await readCopy();
+    const picture = element("img", "View");
+    const changePicture = (smallImage: string) =>
+      post(pub + "pages/" + pageCopy, {
+        title: draft.title,
+        slug: draft.slug,
+        kind: draft.kind,
+        archived: false,
+        version: draft.version,
+        document: {
+          ...draft.document,
+          blocks: [
+            ...draft.document.blocks,
+            { ...picture, image: fullImage, smallImage },
+          ],
+        },
+      });
+    expect((await changePicture("0".repeat(64))).status()).toBe(400);
+    expect(
+      (await Promise.all([changePicture(asset), changePicture(asset)]))
+        .map((r) => r.status())
+        .sort(),
+    ).toEqual([200, 409]);
+    const stage = await post(pub + "publish", {
+      mode: "stage",
+      etag: (await get(pub + "releases")).etag,
+      versions: (await get(pub + "report")).versions,
+    });
+    expect(stage.status()).toBe(201);
+    const stagedId = (await stage.json()).id;
+    const zip = unzipSync(
+      await (
+        await p.get(path + pub + "releases/" + stagedId + "/export")
+      ).body(),
+    );
+    expect(strFromU8(zip["hours/index.html"])).toContain(
+      'srcset="../_media/' +
+        asset +
+        ".png 1w, ../_media/" +
+        fullImage +
+        '.png 64w"',
+    );
+    expect(zip["_media/" + asset + ".png"]).toBeDefined();
+    expect(zip["_media/" + fullImage + ".png"]).toBeDefined();
     const postReport = await get(pub + "report?page=" + postDraft.id);
     expect(
       (
