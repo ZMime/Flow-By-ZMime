@@ -3,9 +3,16 @@ import { Cable } from "lucide-react";
 import { Modal, api, useTask, Submit } from "./ui";
 type Details = {
   issuer: string | null;
+  managed: { name: string; id: string }[];
   list: { id: string; client: string; subject: string; permission: string }[];
 };
-export function Connections({ site }: { site: string }) {
+export function Connections({
+  site,
+  load,
+}: {
+  site: string;
+  load: () => Promise<void>;
+}) {
   const [data, D] = useState<Details>();
   const { busy, error, run } = useTask();
   const path = "sites/" + site + "/connections";
@@ -22,14 +29,29 @@ export function Connections({ site }: { site: string }) {
       versions: string[];
     }[]
   >([]);
+  const [proposals, review] = useState<
+    {
+      id: string;
+      client: string;
+      subject: string;
+      workspace: string;
+      tool: string;
+      summary: string;
+      expires: number;
+    }[]
+  >([]);
+  const sitePath = "sites/" + site + "/site-requests";
   const refresh = async () => {
-    const [details, requests] = await Promise.all([
+    const [details, requests, sites] = await Promise.all([
       api<Details>(path),
       api<typeof pending>("sites/" + site + "/approvals"),
+      api<typeof proposals>(sitePath),
     ]);
+    review(sites);
     D(details);
     setPending(requests);
   };
+
   return (
     <>
       <button onClick={() => run(refresh)}>
@@ -39,16 +61,77 @@ export function Connections({ site }: { site: string }) {
       {!data && error}
       {data && (
         <Modal title="MCP connections" close={() => D(undefined)}>
+          {data.managed.length > 0 && (
+            <section>
+              <h3>Connect through Flow</h3>
+              <p>
+                Start in a registered client using {location.origin}/mcp. Sign
+                in here, check the requested permissions and select one website.
+              </p>
+              {data.managed.map((x) => (
+                <p key={x.id}>
+                  {x.name} · {x.id}
+                </p>
+              ))}
+            </section>
+          )}
           {data.issuer ? (
             <>
               <p>Endpoint · {location.origin}/mcp</p>
               <p>Trusted issuer · {data.issuer}</p>
             </>
-          ) : (
+          ) : data.managed.length ? null : (
             <p>
               Remote access is off. An operator must configure the OAuth issuer
               and public signing keys before granting access.
             </p>
+          )}
+          {proposals.length > 0 && (
+            <>
+              <h3>Private website requests</h3>
+              <p>
+                Approval creates an unpublished site in this workspace. No
+                domains, credentials or client access transfer.
+              </p>
+              {proposals.map((r) => (
+                <section className="listing" key={r.id}>
+                  <strong>
+                    {r.tool} · {r.client} · {r.subject}
+                  </strong>
+                  <p>{r.summary}</p>
+                  <p>Workspace · {r.workspace}</p>
+                  <p>Expires {new Date(r.expires).toLocaleString()}</p>
+                  {(["approve", "reject"] as const).map((decision) => (
+                    <button
+                      key={decision}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          decision === "approve" &&
+                          !confirm(
+                            "Create this private website in the current workspace?",
+                          )
+                        )
+                          return;
+                        void run(async () => {
+                          try {
+                            await api(sitePath, { id: r.id, decision });
+                            await load();
+                          } finally {
+                            await refresh();
+                          }
+                        });
+                      }}
+                    >
+                      {decision === "approve"
+                        ? "Create private website"
+                        : "Reject request"}
+                    </button>
+                  ))}
+                </section>
+              ))}
+            </>
           )}
           <h3>Publication requests</h3>
           <p>
@@ -170,6 +253,10 @@ export function Connections({ site }: { site: string }) {
                   </option>
                   <option value="analytics">
                     Read drafts and aggregate analytics
+                  </option>
+                  <option value="provision">
+                    Read drafts and request private site creation or cloning
+                    with manager approval
                   </option>
                   <option value="publication">
                     Read drafts and request publication with manager approval

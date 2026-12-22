@@ -9,6 +9,7 @@ export type Bindings = {
   DB: D1Database;
   BUCKET: R2Bucket;
   ASSETS: Fetcher;
+  FLOW_MCP_CLIENTS?: string;
   FLOW_MCP_ISSUER?: string;
   FLOW_MCP_JWKS?: string;
   FLOW_REPORT_PROVIDERS?: string;

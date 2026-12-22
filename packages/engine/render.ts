@@ -1,7 +1,15 @@
 import { blogNavigation, type Blog } from "./blog";
 import { motionCSS } from "./motion";
 import { resolveDocument, stylesFor, initial, type Context } from "./design";
-import { draft, type Asset, type Block, type Draft, type Style } from "./index";
+import {
+  defaultBreakpoints,
+  devices,
+  draft,
+  type Asset,
+  type Block,
+  type Draft,
+  type Style,
+} from "./index";
 export const escape = (v: string) =>
   v
     .replaceAll("&", "&amp;")
@@ -10,7 +18,22 @@ export const escape = (v: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 function rules(style: Style) {
-  return Object.entries(style)
+  const { fluidMin, fontSize, ...fixed } = style;
+  let size = fontSize ? fontSize + "px" : undefined;
+  if (fontSize && fluidMin && fluidMin < fontSize) {
+    const slope = (fontSize - fluidMin) / 840;
+    size =
+      "clamp(" +
+      fluidMin +
+      "px,calc(" +
+      Number((fluidMin - 360 * slope).toFixed(5)) +
+      "px + " +
+      Number((100 * slope).toFixed(5)) +
+      "vw)," +
+      fontSize +
+      "px)";
+  }
+  return Object.entries(size ? { ...fixed, fontSize: size } : fixed)
     .map(
       ([key, v]) =>
         key.replace(/[A-Z]/g, (a) => "-" + a.toLowerCase()) +
@@ -98,7 +121,7 @@ export function render(
   if (blocks.some((b) => b.tag === "form"))
     css +=
       "form{max-width:36rem}form label{display:block;margin:.8rem 0}form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form input:not([type=checkbox]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
-  for (const key of ["style", "tablet", "mobile"] as const) {
+  for (const key of devices) {
     const styles = blocks
       .map((b) => ({ id: b.id, style: stylesFor(b, key, context.library) }))
       .filter((b) => Object.keys(b.style).length)
@@ -109,7 +132,7 @@ export function render(
         key === "style"
           ? styles
           : "@media(max-width:" +
-            (key === "tablet" ? 900 : 540) +
+            (page.document.breakpoints ?? defaultBreakpoints)[key] +
             "px){" +
             styles +
             "}";

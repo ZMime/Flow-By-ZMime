@@ -48,6 +48,9 @@ import {
 import { can, type Site } from "../../packages/core";
 import {
   element,
+  devices,
+  defaultBreakpoints,
+  breakpoints,
   tags,
   containers,
   tree,
@@ -136,6 +139,7 @@ function Styles({
         {(
           [
             "fontSize",
+            "fluidMin",
             "padding",
             "margin",
             "borderRadius",
@@ -147,10 +151,16 @@ function Styles({
             {k.replace(/[A-Z]/g, (m) => " " + m.toLowerCase())}
             <input
               type="number"
-              placeholder="Auto"
+              placeholder={k === "fluidMin" ? "Fixed" : "Auto"}
               key={k + String(value[k])}
               defaultValue={value[k]}
-              min={k === "fontSize" ? 10 : k === "maxWidth" ? 50 : 0}
+              min={
+                k === "fontSize" || k === "fluidMin"
+                  ? 10
+                  : k === "maxWidth"
+                    ? 50
+                    : 0
+              }
               max={k === "maxWidth" ? 2400 : 240}
               onBlur={(e) =>
                 patch(k, e.target.value ? Number(e.target.value) : undefined)
@@ -197,7 +207,7 @@ export default function Designer({
   const [saved, savePoint] = useState(d),
     [version, V] = useState(page.version),
     [selected, S] = useState(blocks[0]?.id || ""),
-    [device, D] = useState<"style" | "tablet" | "mobile">("style"),
+    [device, D] = useState<(typeof devices)[number]>("style"),
     [preview, P] = useState(false),
     [modal, M] = useState(""),
     [assets, A] = useState<Asset[]>([]),
@@ -355,6 +365,13 @@ export default function Designer({
     return () => window.removeEventListener("keydown", keys);
   });
 
+  const limits = d.document.breakpoints ?? defaultBreakpoints;
+  const previewWidth = {
+    style: "100%",
+    tablet: Math.min(limits.tablet, Math.max(768, limits.landscape + 1)),
+    landscape: Math.min(limits.landscape, Math.max(667, limits.mobile + 1)),
+    mobile: Math.min(limits.mobile, 390),
+  }[device];
   const content = !expanded
     ? "<p>Check linked components, page size and nesting limits in the navigator.</p>"
     : render(
@@ -381,16 +398,24 @@ export default function Designer({
           <small>{dirty ? "Unsaved" : "v" + version}</small>
         </div>
         <div className="row">
-          {[Monitor, Tablet, Smartphone].map((Icon, i) => {
-            const mode = (["style", "tablet", "mobile"] as const)[i];
+          {[Monitor, Tablet, Smartphone, Smartphone].map((Icon, i) => {
+            const mode = devices[i];
             return (
               <button
                 key={mode}
-                aria-label={["Desktop", "Tablet", "Phone"][i]}
+                aria-label={
+                  ["Desktop", "Tablet", "Phone landscape", "Phone"][i]
+                }
                 aria-pressed={device === mode}
                 onClick={() => D(mode)}
               >
-                <Icon />
+                <Icon
+                  style={
+                    mode === "landscape"
+                      ? { transform: "rotate(90deg)" }
+                      : undefined
+                  }
+                />
               </button>
             );
           })}
@@ -572,8 +597,9 @@ export default function Designer({
             title="Page canvas"
             sandbox="allow-same-origin"
             style={{
-              width:
-                device === "style" ? "100%" : device === "tablet" ? 768 : 390,
+              width: previewWidth,
+              minWidth: device === "style" ? limits.tablet + 1 : previewWidth,
+              maxWidth: "none",
             }}
             srcDoc={content}
             onLoad={(e) => {
@@ -833,7 +859,7 @@ export default function Designer({
                 <Interactions block={b} update={update} />
                 <Styles
                   key={b.id + device}
-                  value={b[device]}
+                  value={b[device] ?? {}}
                   patch={(key, value) => {
                     const style = { ...b[device], [key]: value };
                     if (value === undefined) delete style[key];
@@ -842,6 +868,51 @@ export default function Designer({
                 />
               </>
             )}
+            <details>
+              <summary>Responsive breakpoints</summary>
+              <p>
+                Maximum widths in pixels. Narrower layouts inherit wider
+                layouts. Keep tablet wider than landscape, and landscape wider
+                than phone.
+              </p>
+              {(["tablet", "landscape", "mobile"] as const).map((key) => (
+                <label key={key}>
+                  {key} width
+                  <input
+                    key={limits[key]}
+                    type="number"
+                    defaultValue={limits[key]}
+                    onBlur={(e) => {
+                      const next = breakpoints.safeParse({
+                        ...limits,
+                        [key]: e.currentTarget.valueAsNumber,
+                      });
+                      if (!next.success) {
+                        e.currentTarget.value = String(limits[key]);
+                        W(
+                          "Use tablet 600–1600, landscape 420–1100 and mobile 320–800 in descending order.",
+                        );
+                        return;
+                      }
+                      if (next.data[key] !== limits[key])
+                        edit((v) => {
+                          v.document.breakpoints = next.data;
+                        });
+                    }}
+                  />
+                </label>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  edit((v) => {
+                    delete v.document.breakpoints;
+                  })
+                }
+              >
+                Reset breakpoints
+              </button>
+            </details>
             <details open>
               <summary>Page & SEO</summary>
               <label>

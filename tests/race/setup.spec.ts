@@ -1,3 +1,5 @@
+import { simplePNG } from "../png";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
 import { element } from "../../packages/engine";
@@ -435,6 +437,31 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       alt: "Orchard",
       folder: "Garden",
     });
+    const source = untrusted(
+      await call(editor, "upload_asset", {
+        site: b,
+        name: "plain.png",
+        base64: simplePNG().toString("base64"),
+        ...write,
+      }),
+    ).id;
+    const optimize = { site: b, asset: source };
+    expect((await call(reader, "optimize_asset", optimize)).isError).toBe(true);
+    expect(
+      (await call(editor, "optimize_asset", { ...optimize, site: a })).isError,
+    ).toBe(true);
+    const variant = untrusted(await call(editor, "optimize_asset", optimize));
+    expect(variant.after).toBeLessThan(variant.before);
+    const imageURL = path + pub + "media/" + variant.id;
+    expect((await p.get(imageURL)).status()).toBe(404);
+    const compress = () =>
+      call(editor, "optimize_asset", { ...optimize, ...write });
+    for (const r of await Promise.all([compress(), compress()]))
+      expect(untrusted(r).id).toBe(variant.id);
+    expect((await p.get(imageURL)).status()).toBe(200);
+    expect(await (await p.get(path + pub + "media/" + source)).body()).toEqual(
+      simplePNG(),
+    );
     await modify("update_page", 8, { title: "Hours", slug: "hours" });
     const target = { site: b, page: pageCopy };
     expect(
@@ -791,5 +818,326 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         })
       ).status(),
     ).toBe(201);
+    await test.step("Review, accept and revoke site invitations for an existing account", async () => {
+      const ctx = await browser.newContext({ baseURL });
+      const reader = ctx.request;
+      const send = (url: string, data: unknown) =>
+        reader.post(path + url, { headers, data });
+      expect(
+        (
+          await send("login", {
+            email: "reader@example.org",
+            password: "test-example-reader",
+          })
+        ).ok(),
+      ).toBe(true);
+      const id = (await (await reader.get(path + "state")).json()).user.id;
+      const base = "sites/" + restoredSite.id + "/";
+      const invite = async () =>
+        (await (await post(base + "invite", { role: "viewer" })).json()).code;
+      const unused = await invite();
+      const refs = await get(base + "invitations");
+      expect(refs).toHaveLength(1);
+      expect(JSON.stringify(refs)).not.toContain(unused);
+      expect((await reader.get(path + base + "invitations")).status()).toBe(
+        404,
+      );
+      const revoke = () =>
+        post(base + "invitations/revoke", { id: refs[0].id });
+      expect(
+        (await Promise.all([revoke(), revoke()])).filter((r) => r.ok()),
+      ).toHaveLength(1);
+      expect(
+        (await send("invitation", { code: unused, accept: true })).status(),
+      ).toBe(409);
+      const code = await invite();
+      const review = await ctx.newPage();
+      await review.goto("/#join=" + code);
+      await expect(
+        review.getByRole("heading", { name: "Restored library" }),
+      ).toBeVisible();
+      const accept = () => send("invitation", { code, accept: true });
+      const claims = await Promise.all([accept(), accept()]);
+      expect(claims.map((r) => r.status()).sort()).toEqual([200, 409]);
+      expect((await get(base + "members"))[0].id).toBe(id);
+      expect(await get(base + "invitations")).toHaveLength(0);
+      const role = { previous: "viewer", role: "editor", user: id };
+      expect((await send(base + "members/role", role)).status()).toBe(404);
+      const change = () => post(base + "members/role", role);
+      expect(
+        (await Promise.all([change(), change()])).map((r) => r.status()).sort(),
+      ).toEqual([200, 409]);
+      expect((await get(base + "members"))[0].role).toBe("editor");
+      expect((await reader.get(path + base + "invitations")).status()).toBe(
+        404,
+      );
+      expect(
+        (await get(base + "history")).map((r: { action: string }) => r.action),
+      ).toContain("invitation.accepted.viewer");
+      await ctx.close();
+    });
+    await test.step("Request and approve private sites only within the granting workspace", async () => {
+      const grant = await newGrant("provision"),
+        bearer = await jwt("flow:read flow:provision");
+      const target = pub + "site-requests";
+      const before = (await get("state")).sites.length;
+      const settings = { ...claims[0].site, name: "New private site" };
+      const preview = { site: b, request: crypto.randomUUID(), settings };
+      expect((await call(reader, "create_site", preview)).isError).toBe(true);
+      expect(
+        (await call(bearer, "create_site", { ...preview, site: a })).isError,
+      ).toBe(true);
+      expect(untrusted(await call(bearer, "create_site", preview)).state).toBe(
+        "preview",
+      );
+      expect(await get(target)).toHaveLength(0);
+      const submit = { ...preview, dryRun: false, confirm: true };
+      const ids = await Promise.all(
+        [1, 2].map(
+          async () => untrusted(await call(bearer, "create_site", submit)).id,
+        ),
+      );
+      expect(ids[0]).toBe(ids[1]);
+      expect(
+        (
+          await call(bearer, "create_site", {
+            ...submit,
+            settings: { ...settings, name: "Changed" },
+          })
+        ).isError,
+      ).toBe(true);
+      expect((await get("state")).sites).toHaveLength(before);
+      const approve = (id: string) => post(target, { id, decision: "approve" });
+      const competing = await Promise.all(ids.map(approve));
+      expect(competing.map((r) => r.status()).sort()).toEqual([201, 409]);
+      const created = await competing.find((r) => r.ok())!.json();
+      expect(
+        (await get("sites/" + created.id + "/releases")).active,
+      ).toBeNull();
+      const copy = async () =>
+        untrusted(
+          await call(bearer, "clone_site", {
+            site: b,
+            name: "Copied private site",
+            request: crypto.randomUUID(),
+            dryRun: false,
+            confirm: true,
+          }),
+        ).id;
+      const denied = await copy();
+      expect(
+        (await post(target, { id: denied, decision: "reject" })).status(),
+      ).toBe(200);
+      expect((await approve(denied)).status()).toBe(409);
+      const clone = await copy();
+      expect((await get(target))[0].tool).toBe("clone_site");
+      const accepted = await approve(clone);
+      expect(accepted.status()).toBe(201);
+      const cloned = await accepted.json();
+      expect((await get("sites/" + cloned.id + "/releases")).active).toBeNull();
+      expect((await get("sites/" + cloned.id + "/pages")).length).toBe(
+        (await get(pub + "pages")).length,
+      );
+      expect(untrusted(await call(bearer, "list_sites", {}))).toEqual([
+        { id: b },
+      ]);
+      expect((await get("state")).sites).toHaveLength(before + 2);
+      const pending = await copy();
+      await removeGrant(grant);
+      expect((await approve(pending)).status()).toBe(409);
+    });
+    await test.step("Authorize one site through Flow and rotate and revoke credentials", async () => {
+      const discovery = await (
+        await p.get("/.well-known/oauth-authorization-server")
+      ).json();
+      expect(discovery.issuer).toBe(baseURL);
+      expect(discovery.code_challenge_methods_supported).toEqual(["S256"]);
+      const metadata = await (
+        await p.get("/.well-known/oauth-protected-resource/mcp")
+      ).json();
+      expect(metadata.authorization_servers).toContain(baseURL);
+      const redirect_uri = "http://127.0.0.1:4831/callback";
+      const code_verifier = "v".repeat(60);
+      const client_id = "fixture",
+        resource = baseURL + "/mcp";
+      const params = {
+        client_id,
+        redirect_uri,
+        resource,
+        state: "test-state",
+        code_challenge_method: "S256",
+        code_challenge: createHash("sha256")
+          .update(code_verifier)
+          .digest("base64url"),
+        scope: "flow:read flow:analytics",
+        response_type: "code",
+      };
+      const raw = new URLSearchParams(params).toString(),
+        endpoint = "/oauth/authorize?";
+      for (const bad of [
+        { client_id: "unknown" },
+        { redirect_uri: redirect_uri + "/other" },
+        { resource: baseURL + "/else" },
+        { code_challenge_method: "plain" },
+        { scope: "flow:read flow:edit" },
+      ]) {
+        const response = await p.get(
+          endpoint + new URLSearchParams({ ...params, ...bad }),
+          { maxRedirects: 0 },
+        );
+        expect([400, 403]).toContain(response.status());
+        expect(response.headers().location).toBeUndefined();
+      }
+      expect(
+        (
+          await p.get(endpoint + raw + "&state=duplicate", { maxRedirects: 0 })
+        ).status(),
+      ).toBe(400);
+      const consent = (site: string, request = raw) =>
+        post("oauth/consent", { request, decision: "allow", site });
+      expect((await consent(a)).status()).toBe(404);
+      const denied = await (
+        await post("oauth/consent", { request: raw, decision: "deny" })
+      ).json();
+      expect(new URL(denied.url).searchParams.get("error")).toBe(
+        "access_denied",
+      );
+      const ctx = await browser.newContext({ baseURL });
+      const consentPage = await ctx.newPage();
+      expect(
+        (
+          await ctx.request.post(path + "oauth/consent", {
+            headers,
+            data: { request: raw, decision: "allow", site: b },
+          })
+        ).status(),
+      ).toBe(401);
+      await ctx.addCookies((await p.storageState()).cookies);
+      await consentPage.route(redirect_uri + "**", (route) =>
+        route.fulfill({ body: "connected", contentType: "text/plain" }),
+      );
+      await consentPage.goto(endpoint + raw);
+      await expect(consentPage.getByText("Local assistant")).toBeVisible();
+      const allow = consentPage.getByRole("button", { name: "Allow access" });
+      await expect(allow).toBeDisabled();
+      await consentPage
+        .getByRole("combobox", { name: "Website", exact: true })
+        .selectOption(b);
+      await allow.click();
+      await consentPage.waitForURL(redirect_uri + "**");
+      const callback = new URL(consentPage.url());
+      expect(callback.searchParams.get("state")).toBe(params.state);
+      expect(callback.searchParams.get("iss")).toBe(baseURL);
+      const code = callback.searchParams.get("code")!;
+      await ctx.close();
+      expect((await consent(b)).status()).toBe(409);
+      const exchange = (form: Record<string, string>) =>
+        p.post("/oauth/token", { form: { client_id, resource, ...form } });
+      const original = {
+        grant_type: "authorization_code",
+        code_verifier,
+        code,
+        redirect_uri,
+      };
+      expect(
+        (
+          await exchange({ ...original, code_verifier: "x".repeat(60) })
+        ).status(),
+      ).toBe(400);
+      expect(
+        (
+          await exchange({
+            ...original,
+            redirect_uri: "https://invalid.example.org",
+          })
+        ).status(),
+      ).toBe(400);
+      const tokens = await (await exchange(original)).json();
+      expect(tokens.expires_in).toBe(900);
+      expect(
+        untrusted(await call(tokens.access_token, "list_sites", {})),
+      ).toEqual([{ id: b }]);
+      expect(
+        (await call(tokens.access_token, "get_site_usage", { site: a }))
+          .isError,
+      ).toBe(true);
+      expect(
+        (await call(tokens.access_token, "get_site_usage", { site: b }))
+          .isError,
+      ).toBeFalsy();
+      const refresh = {
+        grant_type: "refresh_token",
+        refresh_token: tokens.refresh_token,
+      };
+      expect(
+        (await exchange({ ...refresh, resource: baseURL + "/wrong" })).status(),
+      ).toBe(400);
+      expect(
+        (await exchange({ ...refresh, scope: "flow:read flow:edit" })).status(),
+      ).toBe(400);
+      const next = await (await exchange(refresh)).json();
+      expect(next.refresh_token).not.toBe(tokens.refresh_token);
+      const status = async (access: string) =>
+        (await rpc(access, "list_sites", {})).status();
+      expect(await status(tokens.access_token)).toBe(401);
+      expect(await status(next.access_token)).toBe(200);
+      expect((await exchange(refresh)).status()).toBe(400);
+      expect(await status(next.access_token)).toBe(401);
+      const make = async () => ({
+        ...original,
+        code: new URL(
+          (
+            await (
+              await consent(
+                b,
+                new URLSearchParams({
+                  ...params,
+                  state: crypto.randomUUID(),
+                }).toString(),
+              )
+            ).json()
+          ).url,
+        ).searchParams.get("code")!,
+      });
+      const race = await make();
+      const competing = await Promise.all([exchange(race), exchange(race)]);
+      expect(competing.map((r) => r.status()).sort()).toEqual([200, 400]);
+      expect(
+        await status(
+          (await competing.find((r) => r.ok())!.json()).access_token,
+        ),
+      ).toBe(401);
+      const fresh = await (await exchange(await make())).json();
+      const revoke = () =>
+        p.post("/oauth/revoke", {
+          form: { client_id, token: fresh.refresh_token },
+        });
+      expect((await revoke()).status()).toBe(200);
+      expect((await revoke()).status()).toBe(200);
+      expect(await status(fresh.access_token)).toBe(401);
+      const actions = (await get(pub + "history")).map(
+        (r: { action: string }) => r.action.split(".").slice(0, 2).join("."),
+      );
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          "oauth.issued",
+          "oauth.rotated",
+          "oauth.closed",
+        ]),
+      );
+      const rotate = await (await exchange(await make())).json();
+      const refreshAgain = () =>
+        exchange({ ...refresh, refresh_token: rotate.refresh_token });
+      const rotated = await Promise.all([refreshAgain(), refreshAgain()]);
+      expect(rotated.map((r) => r.status()).sort()).toEqual([200, 400]);
+      expect(
+        await status((await rotated.find((r) => r.ok())!.json()).access_token),
+      ).toBe(401);
+      expect(
+        (
+          await exchange({ ...refresh, refresh_token: fresh.refresh_token })
+        ).status(),
+      ).toBe(400);
+    });
   });
 });

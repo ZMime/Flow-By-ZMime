@@ -7,7 +7,7 @@
 5. Under Page & SEO enter the title and description. Save draft. Use Versions to load an older revision, then save to create a new version. Close the designer with the arrow.
 6. Blog → New post creates a draft under blog/. Add a link from another page using the internal path without an initial slash. Collections stores independent structured records. Use a collection element in the designer to publish selected fields.
 7. Choose Publish and review every saved draft. Publish website makes all active pages public. Use View live website to verify. Under Releases you can activate a previous copy or take the site offline. Archiving a website keeps its published copy online.
-8. People creates invitation links for new accounts. Viewers read drafts, editors can save drafts and publishers can activate releases. Only share links privately. These accounts can also create independent workspaces.
+8. People creates invitation links for existing or new accounts. Viewers read drafts, editors can save drafts and publishers can activate releases. Only share links privately. These accounts can also create independent workspaces.
 9. Keep independent copies of D1 and R2. Revisions and release rollback do not protect against losing your Cloudflare account. See [update policy](../UPDATE_POLICY.md).
 
 ![Visual designer with a heading selected](designer.png)
@@ -191,3 +191,13 @@ For organization sign-in, choose Sign in with your organization and complete the
 Add separate fields for the default text and each translation when creating a collection. Keep optional translations blank where needed. In the designer select the collection block and check only the default fields in Public fields. In Translate public fields, enter the page language code and choose a translation for each displayed value. For example, a page in fr-CA checks the fr-CA mapping, then fr, then the default field for each record. Zero and false are valid values. Selecting Use fallback removes a mapping. Removing a public field clears its mappings.
 
 Review every mapped field before publishing because mapped values may be visible to visitors. Existing untranslated blocks keep their original field selections.
+
+## Collaborators and unused invitations
+
+A signed-in recipient can review a link and accept with the current account. A signed-out recipient can choose Sign in with an existing account or create an account. Links expire in 24 hours and can be used only once. In People, review unused links, revoke an invitation, or select a new collaborator role and confirm. A stale role change requires refreshing the list. Site roles do not modify workspace membership.
+
+## Responsive layouts
+
+Choose Desktop, Tablet, Phone landscape or Phone in the designer toolbar. Set styles on wider layouts first. The default maximum widths are 900, 740 and 540 pixels. The portrait layout inherits landscape styles unless you override them. Change these widths under Responsive breakpoints for the current page or reset all three together. The preview uses width ranges, so a narrow browser may need horizontal scrolling in the desktop canvas.
+
+For fluid text, set a font size and a smaller fluid minimum in the same layout. Text scales between the minimum at 360 pixels and the selected size at 1200 pixels. Clear the minimum to return to a fixed size. Preview each layout before publishing.

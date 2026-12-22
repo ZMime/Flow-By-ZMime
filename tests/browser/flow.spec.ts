@@ -181,6 +181,26 @@ test("installation, recovery and tenant boundaries", async ({
     page.frameLocator("iframe").getByRole("heading", { name: "Orchid" }),
   ).toBeVisible();
   await button("Redo");
+  await button("Phone landscape");
+  await expect(page.locator('iframe[title="Page canvas"]')).toHaveCSS(
+    "width",
+    "667px",
+  );
+  await page.getByText("Responsive breakpoints", { exact: true }).click();
+  const width = page.getByLabel("landscape width");
+  await width.fill("640");
+  await width.blur();
+  await expect(page.locator('iframe[title="Page canvas"]')).toHaveCSS(
+    "width",
+    "640px",
+  );
+  const size = page.getByLabel("font size", { exact: true });
+  await size.fill("29");
+  await size.blur();
+  await expect(
+    page.frameLocator("iframe").getByRole("heading", { name: "Hello world" }),
+  ).toHaveCSS("font-size", "29px");
+  await button("Desktop");
   await button("Save draft");
   await expect(page.getByText("v3", { exact: true })).toBeVisible();
   await page.screenshot({ path: "output/playwright/designer.png" });
@@ -536,9 +556,15 @@ test("installation, recovery and tenant boundaries", async ({
       requestInit: { headers: { Authorization: "Bearer " + reader } },
     }),
   );
-  expect((await client.listTools()).tools.map((t) => t.name)).toContain(
-    "get_document",
+  const tools = (await client.listTools()).tools.map((t) => t.name);
+  expect(tools).toEqual(
+    expect.arrayContaining(
+      "list_workspaces list_sites get_site create_site clone_site get_site_usage export_site list_pages get_page create_page update_page duplicate_page archive_page get_page_history restore_page_version get_document create_element update_element move_element duplicate_element remove_element update_styles update_responsive_styles create_component update_component insert_component update_design_tokens apply_document_patch list_collections create_collection update_collection list_collection_items create_collection_item update_collection_item import_collection_items list_posts create_post update_post schedule_post manage_categories manage_tags audit_site_seo audit_page_seo get_seo_metadata update_seo_metadata inspect_internal_links suggest_redirects create_redirect validate_structured_data list_assets upload_asset update_asset_metadata optimize_asset find_unused_assets get_performance_report inspect_page_weight audit_performance suggest_optimizations create_preview validate_release publish_site publish_page list_releases rollback_release get_site_analytics get_page_analytics get_form_statistics list_domains get_domain_status diagnose_domain".split(
+        " ",
+      ),
+    ),
   );
+  expect(new Set(tools).size).toBe(72);
   const documentResult = await client.callTool({
     name: "get_document",
     arguments: { site: a, page: home.id },

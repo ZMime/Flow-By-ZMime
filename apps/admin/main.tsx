@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { Invitation } from "./Invitation";
+import { McpConsent } from "./McpConsent";
 import { Federated, callback } from "./Federated";
 import { Challenge } from "./AccountEmail";
 import { createRoot } from "react-dom/client";
@@ -66,9 +68,13 @@ function App() {
     );
   return (
     <Agency.Provider value={state.brand}>
-      {state.federated && callback ? (
+      {state.user && location.hash.startsWith("#mcp=") ? (
+        <McpConsent email={state.user.email} />
+      ) : state.federated && callback ? (
         <Federated />
-      ) : state.user && !location.hash.startsWith("#join=") ? (
+      ) : state.user && location.hash.startsWith("#join=") ? (
+        <Invitation email={state.user.email} />
+      ) : state.user ? (
         <Dashboard state={state} load={load} />
       ) : (
         <Access state={state} load={load} />
@@ -86,6 +92,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
     [workspace, W] = useState<string>(saved.workspace || ""),
     [site, S] = useState<typeof defaults>(saved.site || defaults),
     [otp, setOtp] = useState(""),
+    [existing, signIn] = useState(false),
     [recover, R] = useState(false),
     [byMail, mail] = useState(false),
     [notice, note] = useState(""),
@@ -100,7 +107,8 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
     }
   }
   const { busy, error, run } = useTask(),
-    join = location.hash.startsWith("#join="),
+    invited = location.hash.startsWith("#join="),
+    join = invited && !existing,
     setup = !state.installed;
   useEffect(() => {
     if (setup && step)
@@ -412,6 +420,22 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
               </button>
             )}
             {notice && <p role="status">{notice}</p>}
+            {invited && !recover && (
+              <button
+                type="button"
+                className="link"
+                disabled={busy}
+                onClick={() => {
+                  signIn(!existing);
+                  P("");
+                  setOtp("");
+                }}
+              >
+                {existing
+                  ? "Create a new account"
+                  : "Sign in with an existing account"}
+              </button>
+            )}
             {error}
             <div className="actions">
               {setup && step > 0 && (
@@ -443,7 +467,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                       : "Sign in"}
               </Submit>
             </div>
-            {!setup && !join && !recover && state.federated && (
+            {!setup && !invited && !recover && state.federated && (
               <button
                 type="button"
                 disabled={busy || (!!state.challengeKey && !challenge)}

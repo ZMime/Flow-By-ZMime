@@ -274,7 +274,7 @@ Never hardcode the following in deployments.
 - [ ] Assets panel.
 - [ ] Components panel.
 - [ ] Interactions panel.
-- [ ] Responsive breakpoint controls.
+- [x] Responsive breakpoint controls.
 - [ ] Preview mode.
 - [ ] Publish controls.
 - [x] Undo and redo.
@@ -440,18 +440,18 @@ Never hardcode the following in deployments.
 
 ### Responsive design
 
-- [ ] Desktop.
-- [ ] Tablet.
-- [ ] Mobile landscape.
-- [ ] Mobile portrait.
-- [ ] Custom breakpoints.
-- [ ] Breakpoint inheritance.
-- [ ] Breakpoint-specific styles.
-- [ ] Responsive visibility.
-- [ ] Fluid typography.
-- [ ] Responsive spacing.
-- [ ] Responsive images.
-- [ ] Device preview.
+- [x] Desktop.
+- [x] Tablet.
+- [x] Mobile landscape.
+- [x] Mobile portrait.
+- [x] Custom breakpoints.
+- [x] Breakpoint inheritance.
+- [x] Breakpoint-specific styles.
+- [x] Responsive visibility.
+- [x] Fluid typography.
+- [x] Responsive spacing.
+- [x] Responsive images.
+- [x] Device preview.
 
 ### Design system
 
@@ -748,33 +748,33 @@ Never hardcode the following in deployments.
 
 ### Authentication
 
-- [ ] OAuth discovery.
-- [ ] PKCE where applicable.
-- [ ] Scoped access tokens.
-- [ ] Token expiration.
-- [ ] Refresh token rotation.
-- [ ] Token revocation.
-- [ ] Client authorization.
-- [ ] Resource and audience validation.
-- [ ] Workspace permissions.
-- [ ] Site permissions.
-- [ ] Audit logs.
+- [x] OAuth discovery.
+- [x] PKCE where applicable.
+- [x] Scoped access tokens.
+- [ ] Token expiration. Expiry enforced, clock-boundary integration checks pending.
+- [x] Refresh token rotation.
+- [x] Token revocation.
+- [x] Client authorization.
+- [x] Resource and audience validation.
+- [x] Workspace permissions.
+- [x] Site permissions.
+- [x] Audit logs.
 
 ### MCP permission presets
 
-- [ ] Read content.
-- [ ] Inspect design.
-- [ ] Audit SEO.
-- [ ] Read performance reports.
-- [ ] Create drafts.
-- [ ] Modify pages.
-- [ ] Manage content.
-- [ ] Modify design.
-- [ ] Manage media.
-- [ ] Prepare SEO changes.
-- [ ] Publish authorized changes.
-- [ ] Schedule publishing.
-- [ ] Roll back website releases.
+- [x] Read content.
+- [x] Inspect design.
+- [x] Audit SEO.
+- [x] Read performance reports.
+- [x] Create drafts.
+- [x] Modify pages.
+- [x] Manage content.
+- [x] Modify design.
+- [x] Manage media.
+- [x] Prepare SEO changes.
+- [x] Publish authorized changes.
+- [x] Schedule publishing.
+- [x] Roll back website releases.
 
 ### MCP tools
 
@@ -784,8 +784,8 @@ Never hardcode the following in deployments.
 - [x] list_workspaces
 - [x] list_sites
 - [x] get_site
-- [ ] create_site
-- [ ] clone_site
+- [x] create_site
+- [x] clone_site
 - [x] get_site_usage
 - [x] export_site
 
@@ -851,7 +851,7 @@ Never hardcode the following in deployments.
 - [x] list_assets
 - [x] upload_asset
 - [x] update_asset_metadata
-- [ ] optimize_asset
+- [x] optimize_asset
 - [x] find_unused_assets
 
 **Performance**
@@ -1134,22 +1134,22 @@ Never hardcode the following in deployments.
 
 ## 32. Agency features
 
-- [ ] Multi-workspace dashboard.
-- [ ] Multi-website dashboard.
-- [ ] Website cloning.
-- [ ] Client invitations.
-- [ ] Client permissions.
+- [x] Multi-workspace dashboard.
+- [x] Multi-website dashboard.
+- [x] Website cloning.
+- [x] Client invitations.
+- [x] Client permissions.
 - [x] White labeling. Installation-wide name and monogram with source attribution retained.
-- [ ] Shared templates.
+- [x] Shared templates.
 - [ ] Shared component libraries.
 - [ ] Shared design systems.
 - [ ] Website ownership transfer.
-- [ ] Portable website exports.
+- [x] Portable website exports.
 - [x] Bulk SEO audits.
 - [x] Bulk publishing.
 - [x] Per-site usage reporting.
-- [ ] Independent website backups.
-- [ ] Client activity logs.
+- [x] Independent website backups.
+- [x] Client activity logs.
 
 ## 33. Analytics
 

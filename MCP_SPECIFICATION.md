@@ -1,11 +1,11 @@
 # Flow MCP · developer preview
 
-The Worker implements a stateless Streamable HTTP resource server at /mcp with the official TypeScript SDK. Configure an independent OAuth authorization server before use. No issuer is bundled or trusted by default. The protected resource metadata endpoint is /.well-known/oauth-protected-resource/mcp. The resource identifier and exact token audience are the claimed HTTPS administration origin followed by /mcp.
+The Worker implements a stateless Streamable HTTP resource server at /mcp with the official TypeScript SDK. Choose the optional Flow authorization server, an independent issuer, or both. MCP stays disabled until an issuer is configured. The protected resource metadata endpoint is /.well-known/oauth-protected-resource/mcp. The resource identifier and exact token audience are the claimed HTTPS administration origin followed by /mcp.
 
-## Operator setup
+## External issuer setup
 1. Choose an OAuth provider with discovery, resource indicators, PKCE, user consent and short-lived JWT access tokens. Configure refresh rotation and revocation there. Register each client and its exact redirect URIs with that provider. Do not send Cloudflare credentials to clients.
 2. Supply FLOW_MCP_ISSUER as the exact HTTPS issuer and FLOW_MCP_JWKS as its public verification key set encoded as JSON. Only include trusted public ES256 or RS256 keys. Pin and rotate keys manually in Worker settings. Never upload a private signing key.
-3. Require at+jwt access tokens with exp, iat, sub, client_id, scope, iss and aud. Maximum accepted age is 15 minutes. Identity and client claims must be provider-controlled. Require `flow:read`. Additional scopes are `flow:edit` for draft text, `flow:design` for styles, `flow:author` for authoring, `flow:export` for private site backups, `flow:analytics` for aggregate reports, `flow:editorial` for revisions, structure, redirects and media, `flow:collections` for records or `flow:library` for components and shared colors.
+3. Require at+jwt access tokens with exp, iat, sub, client_id, scope, iss and aud. Maximum accepted age is 15 minutes. Identity and client claims must be provider-controlled. Require `flow:read`. Additional scopes are `flow:edit` for draft text, `flow:design` for styles, `flow:author` for authoring, `flow:provision` for private site proposals, `flow:publication` for release proposals, `flow:export` for private site backups, `flow:analytics` for aggregate reports, `flow:editorial` for revisions, structure, redirects and media, `flow:collections` for records or `flow:library` for components and shared colors.
 4. Open a website → MCP. Verify the subject and registered client independently, then grant the needed capability. All grants include draft reading, including analytics grants. Select a single permission per client and subject on each site. Changing write permission requires revocation and a new grant. To disconnect, revoke the grant in Flow and revoke the provider token. Removal blocks subsequent requests.
 5. In a compatible remote client use the HTTPS resource URL and authenticate through the issuer. Browser-origin requests from other origins are denied. No compatibility claim for ChatGPT, Codex or Claude until full provider and client trials.
 
@@ -92,3 +92,37 @@ Migration 0027 adds an independent export grant. The read-only `list_workspaces`
 Grant **Read drafts and download all saved site backups including media** only to trusted clients. The `export_site` tool requires both flow:read and flow:export plus that site grant. Each request is audited. Start with the site UUID and optionally a backup UUID. Without a backup ID the newest saved snapshot is selected. This tool does not create a new backup.
 
 Decode each base64 chunk and append it at the returned byte offset. Repeat with the same site, returned backup ID and next offset until next is null. Verify the combined byte count and SHA-256 against bytes and sha256 before parsing the UTF-8 backup JSON. Chunks are at most 45,000 bytes. Resume after throttling with the same backup ID and offset. Treat the data as confidential and untrusted.
+
+## Flow authorization server
+
+For the built-in option, apply migrations through 0029 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
+
+```json
+[
+  {
+    "id": "desktop-editor",
+    "name": "Editorial desktop",
+    "redirect": "http://127.0.0.1:4831/callback",
+    "permissions": ["read", "editorial"]
+  }
+]
+```
+
+Use one unique ID per exact callback. Register only trusted clients. Use an HTTPS callback or a fixed HTTP loopback address, with no credentials, query or fragment. Include read and only the additional permissions needed. Allowed permission names match the suffixes of the advertised scopes. Dynamic registration, arbitrary loopback ports and confidential client authentication are outside this profile. Keep your independent issuer available for clients with other requirements.
+
+1. Start with the [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization) metadata advertised by /mcp. The Flow issuer is the installation origin. Its authorization server metadata is at /.well-known/oauth-authorization-server.
+2. Open /oauth/authorize with response_type=code, client_id, redirect_uri, state, resource, scope, code_challenge and code_challenge_method=S256. Use fresh random state and verifier values per request according to [OAuth security guidance](https://www.rfc-editor.org/rfc/rfc9700.html). The resource must match the installation origin followed by /mcp. Request flow:read and at most one additional scope.
+3. Sign in, verify the client, callback and requested capability, then choose an active site you manage. Declining returns access_denied. Verify state and iss before exchanging the code.
+4. Within two minutes POST a form to /oauth/token with grant_type=authorization_code, client_id, redirect_uri, resource, code and code_verifier. Send the returned access token in the Authorization Bearer header. Treat all credentials as secrets.
+5. To rotate, POST grant_type=refresh_token, client_id, resource and the latest refresh_token as form fields. Omit scope or repeat the original value exactly. Serialize refresh requests. Access lasts at most 15 minutes. The absolute grant lifetime is 30 days after exchange. Rotation invalidates the old access and refresh tokens. Reusing a code or spent refresh token revokes the whole grant, including a concurrent winner.
+6. To [revoke](https://www.rfc-editor.org/rfc/rfc7009), POST client_id and token as form fields to /oauth/revoke or use Revoke under the site's MCP connections. Changing a registration invalidates access while the registration differs. Revoke old grants before restoring previous settings. Account security epoch changes invalidate managed tokens. Expired grants are removed in limited batches on scheduled runs.
+
+## Private website proposals
+
+The provision permission and flow:provision scope allow create_site and clone_site requests anchored to one granted site. Both accept site and a unique request UUID. Supply settings with name, kind, template, locale and timezone for creation, or name for cloning. Start with the default dry run. Submit dryRun=false and confirm=true after review.
+
+A manager must approve in the site's MCP panel within 30 minutes. A clone is bound to a checksum of the reviewed content. Changed source data requires a new request. Both operations create an unpublished website in the source workspace. Credentials, domains, production releases, client grants and membership do not transfer. A client receives no automatic access to the result.
+
+## PNG optimization
+
+With editorial permission, call optimize_asset with site and asset to preview before and after byte counts. Send dryRun=false and confirm=true to save a smaller content-addressed copy. The tool accepts non-interlaced 8-bit PNGs up to 4 MiB of decoded scanlines. It preserves the original, all non-image chunks, existing references and the filtered pixel data. The original identifier is returned if compression would not reduce the size.

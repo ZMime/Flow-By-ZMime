@@ -581,3 +581,32 @@ backups.post("/clone", async (c) => {
     "site.cloned",
   );
 });
+
+export async function reviewCopy(c: C, site: Site) {
+  const json = await capture(c, site);
+  const data = validate(json, site.id);
+  return {
+    hash: checksum(json),
+    pages: data.pages.length,
+    images: data.images.length,
+    items: data.items.length,
+  };
+}
+export async function approvedCopy(
+  c: C,
+  site: Site,
+  label: string,
+  hash: string,
+) {
+  await authorizeWorkspace(c, site.workspace);
+  const json = await capture(c, site);
+  if (checksum(json) !== hash)
+    fail(409, "Saved content changed. Review a new clone request.");
+  return restore(
+    c,
+    site.workspace,
+    label,
+    validate(json, site.id),
+    "site.clone.approved",
+  );
+}

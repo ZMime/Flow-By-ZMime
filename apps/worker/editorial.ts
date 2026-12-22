@@ -1,3 +1,4 @@
+import { optimizePNG } from "./optimize";
 import { listAssets, editAsset, storeImage } from "./content";
 import { hashBytes } from "./releases";
 import { snapshot } from "./publishing";
@@ -373,6 +374,53 @@ export function editorialTools(
       },
     );
   }
+  server.registerTool(
+    "optimize_asset",
+    {
+      description:
+        "Losslessly recompress a saved 8-bit PNG. Preview first, then confirm to add the smaller variant. Draft links and the original remain unchanged.",
+      inputSchema: z.strictObject({ ...write, asset: mediaId }),
+    },
+    async (input) => {
+      const s = await permit(input.site, "optimize_asset", "editorial");
+      confirmUpload(input);
+      const row = await query(
+        c,
+        "SELECT name FROM assets WHERE site=? AND id=?",
+        s.id,
+        input.asset,
+      ).first<{ name: string }>();
+      if (!row) throw Error("Image unavailable.");
+      const object = await c.env.BUCKET.get(
+        "sites/" + s.id + "/media/" + input.asset,
+      );
+      if (!object || object.size > 172500) throw Error("Image unavailable.");
+      const bytes = Buffer.from(await object.arrayBuffer());
+      if (hashBytes(bytes) !== input.asset)
+        throw Error("Asset integrity check failed.");
+      const result = optimizePNG(bytes);
+      const changed = result.length < bytes.length;
+      const id = changed
+        ? await storeImage(
+            c,
+            s,
+            {
+              name:
+                row.name.replace(/\.png$/i, "").slice(0, 66) + "-optimized.png",
+              base64: result.toString("base64"),
+            },
+            input.dryRun,
+          )
+        : input.asset;
+      return output({
+        id,
+        original: input.asset,
+        before: bytes.length,
+        after: result.length,
+        saved: changed && !input.dryRun,
+      });
+    },
+  );
   server.registerTool(
     "upload_asset",
     {

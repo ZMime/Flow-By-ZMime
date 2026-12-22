@@ -18,7 +18,7 @@ Test hostname confusion, session replay, bootstrap races, malicious markup, stal
 ## Preview realization
 The same renderer generates the sandboxed designer iframe and standalone pages. The admin sets only validated style properties and the renderer escapes all user text. Manual publication stages files under the site release ID. R2 conditional writes guard one pointer and the edge cache keys isolate host, site, release and file. Cache reads do not require D1. Admin requests bind to the original setup origin. FLOW_DOMAINS is a manual operator trust boundary, not proof of domain ownership.
 
-The MCP resource server accepts only externally signed access tokens. Individual D1 grants bind issuer, subject, client, granting account and site. Changing a draft uses the same version check and document service as the editor. Role, release and infrastructure management are omitted from the MCP surface.
+The MCP resource server accepts independently verified external JWTs and optionally opaque Flow tokens bound to a registered client and one site. Individual D1 grants bind issuer, subject, client, granting account and site. Changing a draft uses the same version check and document service as the editor. Role, release and infrastructure management are omitted from the MCP surface.
 
 Backups batch reads of current pages, media descriptors, collections and items, then copy content-addressed image bytes into a versioned JSON envelope. Verify before recording success and again before restoration. Write images into a new site prefix before committing a new private site and its content in one database batch. No activation follows a restore.
 
@@ -42,3 +42,9 @@ Owner-only update notices use a pinned public key. The Worker revalidates cached
 Email challenges bind a digest to one user, purpose, address, expiry and account epoch. A successful email reset advances the epoch in a conditional write. Organization login uses a separate code exchange and a single-use D1 record bound to a browser cookie and provider configuration. The login issuer cannot grant MCP permissions. The optional Turnstile check is independent of password and local factor checks.
 
 MCP export requires both a dedicated grant and scope. Each call resolves authorization for the current site, audits access and reads a bounded range from a saved backup. The caller verifies the assembled bytes against the snapshot checksum. This interface never creates or publishes a site.
+
+## Managed MCP authorization
+
+An optional operator registry defines public MCP clients, exact redirects and permission ceilings. Browser consent creates one connection and one short-lived code in a D1 batch. Access and refresh credentials are random opaque values stored as digests. Token exchange and rotation use conditional writes. A trigger retains spent refresh digests until the connection is removed. A replay removes that connection and cascades to dependent grants and requests. The resource endpoint checks registration, audience, account epoch, expiry and workspace membership. It also limits a managed identity to the exact granting connection. External JWT grants use the independent configured issuer.
+
+Provisioning requests require an explicit grant, matching scope and a manager's one-time decision. A clone compares an immutable content digest before copying. Private site creation shares the normal dashboard creation path. Authorization and administrative review never activate a public release.

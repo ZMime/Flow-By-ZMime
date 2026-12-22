@@ -1,3 +1,4 @@
+import { activeApproval, approvalBindings } from "./oauth";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -149,7 +150,7 @@ SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM publication_requests WHERE connecti
   }
 }
 export const approvals = new Hono<App>();
-const pending = `FROM publication_requests r JOIN mcp_connections m ON m.id=r.connection WHERE m.site=? AND r.state='pending' AND r.created>?`;
+const pending = `FROM publication_requests r JOIN mcp_connections m ON m.id=r.connection WHERE m.site=? AND r.state='pending' AND r.created>? AND ${activeApproval}`;
 approvals.get("/approvals", async (c) => {
   const s = await access(c, "manage");
   const list = await query(
@@ -159,6 +160,7 @@ approvals.get("/approvals", async (c) => {
       " ORDER BY r.created LIMIT 25",
     s.id,
     Date.now() - ttl,
+    ...approvalBindings(c),
   ).all<{
     id: string;
     payload: string;
@@ -186,6 +188,7 @@ approvals.post("/approvals", async (c) => {
     decision === "reject" ? "rejected" : "processing",
     s.id,
     Date.now() - ttl,
+    ...approvalBindings(c),
     id,
   ).first<{ payload: string }>();
   if (!row) fail(409, "Request expired or already reviewed.");

@@ -1,5 +1,5 @@
 import { stylesFor, type Library } from "./design";
-import type { Draft, Page, Style } from "./index";
+import { devices, type Draft, type Page, type Style } from "./index";
 import { escape } from "./render";
 export type Redirect = { from: string; to: string; status: 301 | 302 };
 export function redirects(pages: Draft[]) {
@@ -35,7 +35,7 @@ export function contrast(a: string, b: string) {
 export function contrastIssues(page: Draft, lib: Library) {
   const issues = new Set<string>(),
     styles = new Map<string, Style>();
-  for (const mode of ["style", "tablet", "mobile"] as const) {
+  for (const mode of devices) {
     const inherited = new Map<string, Style>();
     for (const b of page.document.blocks) {
       const own = { ...styles.get(b.id), ...stylesFor(b, mode, lib) };
@@ -56,9 +56,12 @@ export function contrastIssues(page: Draft, lib: Library) {
       )
         continue;
       const ratio = contrast(computed.color, computed.backgroundColor);
+      const size = Math.min(
+        computed.fontSize,
+        computed.fluidMin ?? computed.fontSize,
+      );
       const large =
-        computed.fontSize >= 24 ||
-        (computed.fontSize >= 18.667 && Number(computed.fontWeight) >= 700);
+        size >= 24 || (size >= 18.667 && Number(computed.fontWeight) >= 700);
       if (ratio < (large ? 3 : 4.5))
         issues.add(
           "Check contrast for " +

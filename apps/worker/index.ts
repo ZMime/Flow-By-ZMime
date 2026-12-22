@@ -18,10 +18,13 @@ import { expireSubmissions } from "./retention";
 import { submissions } from "./forms";
 import { designs } from "./design";
 import { backups, importSite, exportWorkspace } from "./backups";
+import { team } from "./team";
+import { oauth, consent } from "./oauth";
 import { connections, mcp, discovery } from "./mcp";
 import { publishing, publicRoute } from "./publishing";
-import { content, insertPage } from "./content";
-import { starter } from "../../packages/engine";
+import { content } from "./content";
+import { site } from "./createSite";
+import { proposals } from "./provision";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie } from "hono/cookie";
@@ -52,7 +55,6 @@ import {
   password,
   setup,
   siteInput,
-  type SiteInput,
   type User,
 } from "../../packages/core";
 const app = new Hono<App>();
@@ -95,24 +97,6 @@ function workspace(c: C, id: string, label: string, user: string) {
     query(c, "INSERT INTO workspaces VALUES(?,?)", id, label),
     query(c, "INSERT INTO workspace_members VALUES(?,?,'owner')", id, user),
     audit(c, "workspace.created", id, null, user),
-  ];
-}
-function site(c: C, w: string, id: string, s: SiteInput, user: string) {
-  return [
-    query(
-      c,
-      "INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,created) VALUES(?,?,?,?,?,?,?,?)",
-      id,
-      w,
-      s.name,
-      s.kind,
-      s.template,
-      s.locale,
-      s.timezone,
-      Date.now(),
-    ),
-    audit(c, "site.created", w, id, user),
-    insertPage(c, id, starter(s), user),
   ];
 }
 async function storage(c: C) {
@@ -589,7 +573,7 @@ api.post("/join", async (c) => {
   if (
     !(await query(
       c,
-      "SELECT site FROM invitations WHERE digest=? AND claimed IS NULL AND expires>?",
+      "SELECT site FROM invitations WHERE digest=? AND claimed IS NULL AND expires>? AND site IN (SELECT id FROM sites WHERE archived=0)",
       invite,
       Date.now(),
     ).first())
@@ -601,7 +585,7 @@ api.post("/join", async (c) => {
     newUser(c, user, data),
     query(
       c,
-      "UPDATE invitations SET claimed=? WHERE digest=? AND claimed IS NULL AND expires>?",
+      "UPDATE invitations SET claimed=? WHERE digest=? AND claimed IS NULL AND expires>? AND site IN (SELECT id FROM sites WHERE archived=0)",
       user,
       invite,
       Date.now(),
@@ -653,6 +637,9 @@ api.get("/sites/:id/history", async (c) => {
     ).results,
   );
 });
+app.route("/", oauth);
+api.route("/", consent);
+api.route("/", team);
 app.get("/.well-known/oauth-protected-resource/mcp", discovery);
 app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
   await throttle(c, "mcp", 120);
@@ -671,6 +658,7 @@ api.route("/sites/:id", connections);
 api.route("/sites/:id", designs);
 api.route("/sites/:id", backups);
 api.route("/sites/:id", approvals);
+api.route("/sites/:id", proposals);
 api.route("/sites/:id", resources);
 api.route("/sites/:id", layouts);
 api.route("/sites/:id", content);
@@ -685,6 +673,15 @@ export default {
   scheduled: async (event: ScheduledController, env: Bindings) => {
     await Promise.all([
       runScheduled(env),
+      ...(env.FLOW_MCP_CLIENTS
+        ? [
+            env.DB.prepare(
+              "DELETE FROM mcp_connections WHERE id IN (SELECT connection FROM oauth_sessions WHERE expires<=? LIMIT 100)",
+            )
+              .bind(Date.now())
+              .run(),
+          ]
+        : []),
       env.DB.prepare(expireSubmissions)
         .bind(Date.now())
         .run()

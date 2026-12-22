@@ -259,7 +259,14 @@ export function LibraryPanel({
           <button onClick={() => open("Shared style")}>+ Save style</button>
           {!!block.classes?.length && (
             <button
-              onClick={() => patch({ style: {}, tablet: {}, mobile: {} })}
+              onClick={() =>
+                patch({
+                  style: {},
+                  tablet: {},
+                  landscape: undefined,
+                  mobile: {},
+                })
+              }
             >
               Clear local overrides
             </button>
@@ -301,6 +308,7 @@ export function LibraryPanel({
                     name,
                     style: source.style,
                     tablet: source.tablet,
+                    landscape: source.landscape,
                     mobile: source.mobile,
                     colorToken: String(f.get("colorToken")) || undefined,
                     backgroundToken:
@@ -317,6 +325,7 @@ export function LibraryPanel({
                       classes: [...(block.classes ?? []), key],
                       style: {},
                       tablet: {},
+                      landscape: undefined,
                       mobile: {},
                     });
                 } else if (block) {

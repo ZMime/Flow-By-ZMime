@@ -1,3 +1,4 @@
+import { provision } from "./provision";
 import { domainStatus } from "./domains";
 import { publicationTools } from "./publicationTools";
 import { editorialTools } from "./editorial";
@@ -20,6 +21,7 @@ import {
 import { query, login, type C } from "./service";
 export type Capability =
   | "export"
+  | "provision"
   | "publication"
   | "editorial"
   | "collections"
@@ -43,6 +45,7 @@ export function workflows(
   permit: Permit,
   output: Output,
 ) {
+  provision(c, server, permit, output);
   publicationTools(c, server, permit, output);
   editorialTools(c, server, permit, output);
   collectionTools(c, server, permit, output);

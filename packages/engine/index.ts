@@ -24,11 +24,24 @@ export const tags = [
 export const containers: readonly string[] = tags.slice(0, 8);
 const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 const size = z.number().int().min(0).max(240);
+export const devices = ["style", "tablet", "landscape", "mobile"] as const;
+export const defaultBreakpoints = { tablet: 900, landscape: 740, mobile: 540 };
+export const breakpoints = z
+  .strictObject({
+    tablet: z.number().int().min(600).max(1600),
+    landscape: z.number().int().min(420).max(1100),
+    mobile: z.number().int().min(320).max(800),
+  })
+  .refine(
+    (v) => v.tablet > v.landscape && v.landscape > v.mobile,
+    "Use descending tablet, landscape and phone widths.",
+  );
 export const style = z
   .strictObject({
     color: hex,
     backgroundColor: hex,
     fontSize: size.min(10),
+    fluidMin: size.min(10),
     padding: size,
     gap: size,
     margin: size,
@@ -195,12 +208,14 @@ export const block = z.strictObject({
     .optional(),
   style,
   tablet: style,
+  landscape: style.optional(),
   mobile: style,
 });
 export type Block = z.infer<typeof block>;
 export const doc = z
   .strictObject({
     schema: z.literal(1),
+    breakpoints: breakpoints.optional(),
     language: z
       .string()
       .regex(/^[a-z]{2}(-[A-Z]{2})?$/)

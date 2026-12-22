@@ -163,7 +163,11 @@ export default function Dashboard({ state, load }: Props) {
                       site={current.id}
                     />
                     <Keys key={"keys" + current.id} site={current.id} />
-                    <Connections site={current.id} />
+                    <Connections
+                      key={current.id}
+                      site={current.id}
+                      load={load}
+                    />
                     <button onClick={() => M("Collaborators")}>
                       <Users />
                       People
@@ -321,6 +325,9 @@ function Manage({
   const [workspace, W] = useState(w || state.workspaces[0]?.id),
     [value, S] = useState(defaults),
     [code, C] = useState(""),
+    [invitations, links] = useState<
+      { id: string; role: string; expires: number }[]
+    >([]),
     [members, U] = useState<(User & { role: string })[]>([]),
     [logs, L] = useState<
       { id: number; name: string; action: string; created: number }[]
@@ -329,6 +336,7 @@ function Manage({
     base = "sites/" + s?.id + "/";
   async function refresh() {
     U(await api(base + "members"));
+    links(await api(base + "invitations"));
   }
   useEffect(() => {
     if (title === "Account")
@@ -356,6 +364,7 @@ function Manage({
                   "/#join=" +
                   (await api<{ code: string }>(base + "invite", form)).code,
               );
+              await refresh();
               return;
             }
             if (title === "Account") {
@@ -549,11 +558,50 @@ function Manage({
           <>
             {members.map((m) => (
               <div className="spread" key={m.id}>
-                {m.email} · {m.role}
+                <label>
+                  {m.email}
+                  <select
+                    aria-label={"Role for " + m.email}
+                    disabled={busy}
+                    value={m.role}
+                    onChange={(e) => {
+                      const role = e.target.value;
+                      if (
+                        !confirm(
+                          "Change " +
+                            m.email +
+                            " from " +
+                            m.role +
+                            " to " +
+                            role +
+                            "?",
+                        )
+                      )
+                        return;
+                      void run(async () => {
+                        try {
+                          await api(base + "members/role", {
+                            user: m.id,
+                            previous: m.role,
+                            role,
+                          });
+                        } finally {
+                          await refresh();
+                        }
+                      });
+                    }}
+                  >
+                    <option value="viewer">Viewer</option>
+                    <option value="editor">Editor</option>
+                    <option value="publisher">Publisher</option>
+                  </select>
+                </label>
                 <button
                   type="button"
                   onClick={() =>
                     run(async () => {
+                      if (!confirm("Remove " + m.email + " from this website?"))
+                        return;
                       await api(base + "remove", { user: m.id });
                       await refresh();
                     })
@@ -563,9 +611,37 @@ function Manage({
                 </button>
               </div>
             ))}
+            {invitations.length > 0 && (
+              <details>
+                <summary>Unused invitations ({invitations.length})</summary>
+                {invitations.map((link) => (
+                  <div key={link.id} className="spread">
+                    <p>
+                      {link.role} · Expires{" "}
+                      {new Date(link.expires).toLocaleString()}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await api(base + "invitations/revoke", {
+                            id: link.id,
+                          });
+                          C("");
+                          await refresh();
+                        })
+                      }
+                    >
+                      Revoke link
+                    </button>
+                  </div>
+                ))}
+              </details>
+            )}
             <p>
-              Send the link privately. It grants one new account access to{" "}
-              {s?.name} and expires in 24 hours.
+              Send the link privately. It grants one account access to {s?.name}{" "}
+              and expires in 24 hours.
             </p>
             <label>
               Invitation role

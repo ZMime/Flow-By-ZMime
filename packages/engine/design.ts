@@ -2,6 +2,7 @@ import { z } from "zod";
 import { name } from "../core";
 import {
   doc,
+  devices,
   style,
   tree,
   element,
@@ -27,6 +28,7 @@ export const library = z
           ...identity,
           style,
           tablet: style,
+          landscape: style.optional(),
           mobile: style,
           colorToken: z.uuid().optional(),
           backgroundToken: z.uuid().optional(),
@@ -117,7 +119,7 @@ export type RecordsByCollection = Record<string, { data: unknown[] }[]>;
 export type Context = { library: Library; records: RecordsByCollection };
 export function stylesFor(
   b: Block,
-  mode: "style" | "tablet" | "mobile",
+  mode: (typeof devices)[number],
   lib: Library,
 ) {
   const merged: Style = {};
@@ -209,7 +211,7 @@ function expandBlocks(blocks: Block[], components: Definition[]) {
       }
       if (editableText(src)) next.text = overrides?.[src.id] ?? src.text;
       if (root) {
-        for (const key of ["style", "tablet", "mobile"] as const)
+        for (const key of devices)
           next[key] = {
             ...src[key],
             ...(key === "style"

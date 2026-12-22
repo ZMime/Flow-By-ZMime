@@ -1,9 +1,9 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0027 for account verification, federated sign-in and MCP backup grants. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 69 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0029 for MCP authorization and workspace site proposals. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 72 MCP tools. The owner retains Cloudflare deployment and testing.
 
-[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, remote WordPress media retrieval, managed MCP authorization, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, remote WordPress media retrieval, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
@@ -205,3 +205,12 @@ Ran three local Lighthouse checks for each of 13 static starters on e273c06. All
 
 ## Collection translations and installation controls
 Added explicit language-specific field mappings with regional, base-language and default fallbacks. Tests cover escaping, private fields, invalid mappings and preserving zero and false. Added optional agency branding and owner-only D1 size and recorded storage budget warnings. Verified a custom installation name and budget warning in the second installation and checked guest denial and concurrent owner reads. The complete strict check, 69 unit tests, four update-manager tests, production build, Worker dry run and both local browser installations passed.
+
+## Managed MCP authorization and workspace proposals
+Migrations 0028 and 0029 add registered client consent, rotating credentials and a dedicated private website proposal capability. Exercised the consent screen with a loopback test client and verified invalid redirects, wrong PKCE verifier, audience and scope denial, single-site access, duplicate consent, simultaneous code and refresh exchanges, replay invalidation, revocation and audit events. Tests cover concurrent creation requests and approvals, rejection, revocation and private clone isolation. External issuers remain supported. Named third-party clients still require live compatibility tests.
+
+## Media and collaboration
+Added optimize_asset with bounded lossless PNG recompression, preview and content-addressed writes. Two unit cases check malformed input, dimensions, exact scanlines and unchanged output. Local Worker tests cover missing scope, foreign site, concurrent saves and original bytes. Existing users can review site invitations. Simultaneous acceptance, revocation and role changes produced one winner, with guest denials checked.
+
+## Responsive design
+The page schema, linked styles, designer, MCP style tool, contrast audit and renderer support a landscape layout between tablet and phone. Added descending custom page breakpoints and bounded fluid text. Browser checks cover the resized landscape canvas and actual computed font size. The SDK returned all 70 required tool names and 72 distinct tools. Strict checks, 72 unit tests, four installer cases, production build, dry run and both isolated browser installations passed.

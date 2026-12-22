@@ -60,3 +60,27 @@ it("renders responsive alternatives with intrinsic dimensions and a fallback", (
     'src="/media/' + image + '" alt="Garden" width="640" height="320"',
   );
 });
+
+it("renders descending page breakpoints, bounded type and landscape overrides", () => {
+  const page = starter({
+    name: "Type",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+    kind: "Business",
+  });
+  const block = page.document.blocks[0];
+  block.style = { fontSize: 48, fluidMin: 18 };
+  block.tablet = { padding: 20 };
+  block.landscape = { padding: 14 };
+  block.mobile = { display: "none" };
+  page.document.breakpoints = { tablet: 1024, landscape: 720, mobile: 430 };
+  const html = () => render(page, "en", "/", "/", []);
+  expect(html()).toContain("font-size:clamp(18px,calc(");
+  expect(html()).not.toContain("fluid-min");
+  expect(html()).toMatch(
+    /@media\(max-width:1024px\).*padding:20px.*@media\(max-width:720px\).*padding:14px.*@media\(max-width:430px\).*display:none/,
+  );
+  page.document.breakpoints.landscape = 420;
+  expect(html).toThrow();
+});

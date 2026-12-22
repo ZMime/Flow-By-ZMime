@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 69 unit tests and four update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 72 unit tests and four update-manager tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -26,3 +26,5 @@ Report fixtures exercise OAuth refresh, site isolation, missing data, GraphQL fa
 Account tests use in-memory SQLite, synthetic mail, local signing keys and simulated identity and challenge endpoints. The maintainer distribution test uses a local repository and a simulated GitHub CLI. Test the chosen mail service, identity client, Turnstile widget and protected release process in their own environments before enabling them. No external credentials are used in these fixtures.
 
 After pnpm performance finishes collecting reports, run `node scripts/performance-summary.mjs` to print the per-metric medians for all generated starters. The summary requires a complete collection for every fixture and leaves the Lighthouse assertions unchanged.
+
+The isolated owner fixture registers a public OAuth client with a fixed intercepted loopback callback. It exercises consent, token exchange, site isolation, concurrent refresh, replay, revocation, approval races, collaborator races and PNG recompression. The main fixture compares the SDK tool list with the master inventory and exercises the landscape canvas. These checks do not establish compatibility with specific hosted MCP clients.

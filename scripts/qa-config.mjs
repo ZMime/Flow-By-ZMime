@@ -6,7 +6,20 @@ writeFileSync(
   JSON.stringify({
     ...read("config/wrangler.template"),
     ...(process.env.RACE
-      ? { vars: { FLOW_BRAND: "Orchid Studio", FLOW_DATABASE_BUDGET: "1000" } }
+      ? {
+          vars: {
+            FLOW_BRAND: "Orchid Studio",
+            FLOW_MCP_CLIENTS: JSON.stringify([
+              {
+                name: "Local assistant",
+                id: "fixture",
+                redirect: "http://127.0.0.1:4831/callback",
+                permissions: ["read", "analytics"],
+              },
+            ]),
+            FLOW_DATABASE_BUDGET: "1000",
+          },
+        }
       : {
           ...read("config/analytics.json"),
           vars: {

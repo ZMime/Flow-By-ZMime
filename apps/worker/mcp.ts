@@ -1,3 +1,5 @@
+import { grantStatements } from "./grants";
+import { localIdentity, clients, scopesSupported } from "./oauth";
 import { backupChunk } from "./backups";
 import { workflows, type Capability } from "./workflows";
 import { Hono } from "hono";
@@ -8,7 +10,6 @@ import { z } from "zod";
 import {
   access,
   audit,
-  login,
   fail,
   query,
   sitesFor,
@@ -22,18 +23,23 @@ import { can } from "../../packages/core";
 export const connections = new Hono<App>();
 function issuer(c: C) {
   if (!c.env.FLOW_MCP_ISSUER || !c.env.FLOW_MCP_JWKS) return null;
-  return z.url({ protocol: /^https$/ }).parse(c.env.FLOW_MCP_ISSUER);
+  const external = z.url({ protocol: /^https$/ }).parse(c.env.FLOW_MCP_ISSUER);
+  return external === c.get("origin") ? null : external;
 }
 connections.get("/connections", async (c) => {
   const s = await access(c, "manage");
   const list = (
     await query(
       c,
-      "SELECT id,subject,client,COALESCE(f.capability,CASE WHEN ex.connection IS NOT NULL THEN 'export' WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m LEFT JOIN mcp_export_grants ex ON ex.connection=m.id LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE m.site=?",
+      "SELECT id,subject,client,COALESCE(f.capability,CASE WHEN pv.connection IS NOT NULL THEN 'provision' WHEN ex.connection IS NOT NULL THEN 'export' WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m LEFT JOIN mcp_provision_grants pv ON pv.connection=m.id LEFT JOIN mcp_export_grants ex ON ex.connection=m.id LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE m.site=?",
       s.id,
     ).all()
   ).results;
-  return c.json({ issuer: issuer(c), list });
+  return c.json({
+    issuer: issuer(c),
+    managed: clients(c).map((x) => ({ name: x.name, id: x.id })),
+    list,
+  });
 });
 connections.post("/connections", async (c) => {
   const s = await access(c, "manage"),
@@ -50,6 +56,7 @@ connections.post("/connections", async (c) => {
         "author",
         "analytics",
         "export",
+        "provision",
         "publication",
         "editorial",
         "collections",
@@ -58,48 +65,7 @@ connections.post("/connections", async (c) => {
     })
     .parse(await c.req.json());
   const id = crypto.randomUUID();
-  await c.env.DB.batch([
-    query(
-      c,
-      "INSERT INTO mcp_connections VALUES(?,?,?,?,?,?,?)",
-      id,
-      s.id,
-      login(c).id,
-      url,
-      data.subject,
-      data.client,
-      data.permission === "edit" ? "edit" : "read",
-    ),
-    ...(data.permission === "export"
-      ? [query(c, "INSERT INTO mcp_export_grants VALUES(?)", id)]
-      : []),
-    ...(data.permission === "publication"
-      ? [query(c, "INSERT INTO mcp_publication_grants VALUES(?)", id)]
-      : []),
-    ...(data.permission === "editorial"
-      ? [query(c, "INSERT INTO mcp_editorial_grants VALUES(?)", id)]
-      : []),
-    ...(data.permission === "collections"
-      ? [query(c, "INSERT INTO mcp_collection_grants VALUES(?)", id)]
-      : []),
-    ...(data.permission === "library"
-      ? [query(c, "INSERT INTO mcp_library_grants VALUES(?)", id)]
-      : []),
-    ...(data.permission === "design"
-      ? [query(c, "INSERT INTO mcp_design_grants VALUES(?)", id)]
-      : []),
-    ...(["analytics", "author"].includes(data.permission)
-      ? [
-          query(
-            c,
-            "INSERT INTO mcp_workflow_grants VALUES(?,?)",
-            id,
-            data.permission,
-          ),
-        ]
-      : []),
-    audit(c, "mcp.granted." + id, s.workspace, s.id),
-  ]);
+  await c.env.DB.batch(grantStatements(c, s, id, url, data));
   return c.json({ id }, 201);
 });
 connections.post("/connections/revoke", async (c) => {
@@ -112,23 +78,17 @@ connections.post("/connections/revoke", async (c) => {
   return c.json({ ok: true });
 });
 export function discovery(c: C) {
-  const auth = issuer(c);
-  if (!auth || !c.get("origin")) return c.notFound();
+  const auth = issuer(c),
+    origin = c.get("origin");
+  const servers = [
+    ...(clients(c).length && origin ? [origin] : []),
+    ...(auth ? [auth] : []),
+  ];
+  if (!origin || !servers.length) return c.notFound();
   return c.json({
-    resource: c.get("origin") + "/mcp",
-    authorization_servers: [auth],
-    scopes_supported: [
-      "flow:read",
-      "flow:edit",
-      "flow:design",
-      "flow:author",
-      "flow:analytics",
-      "flow:publication",
-      "flow:editorial",
-      "flow:collections",
-      "flow:library",
-      "flow:export",
-    ],
+    resource: origin + "/mcp",
+    authorization_servers: servers,
+    scopes_supported: scopesSupported,
     bearer_methods_supported: ["header"],
   });
 }
@@ -146,9 +106,9 @@ function output(data: unknown) {
   return { content: [{ type: "text" as const, text }] };
 }
 export async function mcp(c: C) {
-  const auth = issuer(c),
+  const external = issuer(c),
     origin = c.get("origin");
-  if (!auth || !origin) return c.notFound();
+  if (!origin || (!external && !clients(c).length)) return c.notFound();
   if (c.req.header("Origin") && c.req.header("Origin") !== origin)
     return c.body(null, 403);
   const token = c.req
@@ -162,18 +122,23 @@ export async function mcp(c: C) {
         '/.well-known/oauth-protected-resource/mcp"',
     });
   if (!token) return denied();
-  const verified = await jwtVerify(
-    token,
-    createLocalJWKSet(JSON.parse(c.env.FLOW_MCP_JWKS!)),
-    {
-      issuer: auth,
-      audience: origin + "/mcp",
-      algorithms: ["ES256", "RS256"],
-      typ: "at+jwt",
-      requiredClaims: ["exp", "iat", "sub", "client_id", "scope"],
-      maxTokenAge: "15m",
-    },
-  ).catch(() => null);
+  const managed = token.startsWith("flow_mcp_");
+  const auth = managed ? origin : external;
+  if (!auth) return denied();
+  const verified = managed
+    ? await localIdentity(c, token)
+    : await jwtVerify(
+        token,
+        createLocalJWKSet(JSON.parse(c.env.FLOW_MCP_JWKS!)),
+        {
+          issuer: auth,
+          audience: origin + "/mcp",
+          algorithms: ["ES256", "RS256"],
+          typ: "at+jwt",
+          requiredClaims: ["exp", "iat", "sub", "client_id", "scope"],
+          maxTokenAge: "15m",
+        },
+      ).catch(() => null);
   if (!verified) return denied();
   const { sub, client_id, scope } = verified.payload;
   if (
@@ -187,12 +152,13 @@ export async function mcp(c: C) {
   const grants = (
     await query(
       c,
-      "SELECT s.workspace,m.id,m.site,m.user,COALESCE(f.capability,CASE WHEN ex.connection IS NOT NULL THEN 'export' WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m JOIN sites s ON s.id=m.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user LEFT JOIN mcp_export_grants ex ON ex.connection=m.id LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE issuer=? AND subject=? AND client=? AND s.archived=0 AND w.role IN ('owner','admin') LIMIT 51",
+      "SELECT s.workspace,m.id,m.site,m.user,COALESCE(f.capability,CASE WHEN pv.connection IS NOT NULL THEN 'provision' WHEN ex.connection IS NOT NULL THEN 'export' WHEN pg.connection IS NOT NULL THEN 'publication' WHEN eg.connection IS NOT NULL THEN 'editorial' WHEN cg.connection IS NOT NULL THEN 'collections' WHEN l.connection IS NOT NULL THEN 'library' WHEN d.connection IS NOT NULL THEN 'design' ELSE m.permission END) AS permission FROM mcp_connections m JOIN sites s ON s.id=m.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user LEFT JOIN mcp_provision_grants pv ON pv.connection=m.id LEFT JOIN mcp_export_grants ex ON ex.connection=m.id LEFT JOIN mcp_design_grants d ON d.connection=m.id LEFT JOIN mcp_workflow_grants f ON f.connection=m.id LEFT JOIN mcp_publication_grants pg ON pg.connection=m.id LEFT JOIN mcp_editorial_grants eg ON eg.connection=m.id LEFT JOIN mcp_collection_grants cg ON cg.connection=m.id LEFT JOIN mcp_library_grants l ON l.connection=m.id WHERE issuer=? AND subject=? AND client=? AND s.archived=0 AND w.role IN ('owner','admin') LIMIT 51",
       auth,
       sub,
       client_id,
     ).all<Grant>()
   ).results;
+  if (managed && (grants.length !== 1 || grants[0].id !== sub)) return denied();
   if (!grants.length || grants.length > 50) return c.body(null, 403);
   if (c.req.method !== "POST") return c.body(null, 405, { Allow: "POST" });
   const server = new McpServer(
@@ -417,7 +383,7 @@ export async function mcp(c: C) {
       name,
       {
         description: responsive
-          ? "Merge validated tablet or mobile styles into a draft element. Previews by default."
+          ? "Merge validated tablet, phone landscape or phone portrait styles into a draft element. Previews by default."
           : "Merge validated base styles into a draft element. Previews by default.",
         inputSchema: {
           site,
@@ -425,7 +391,7 @@ export async function mcp(c: C) {
           element: z.uuid(),
           version: z.number().int().positive(),
           breakpoint: responsive
-            ? z.enum(["tablet", "mobile"])
+            ? z.enum(["tablet", "landscape", "mobile"])
             : z.literal("style").default("style"),
           patch: style,
           dryRun: z.boolean().default(true),
@@ -439,7 +405,7 @@ export async function mcp(c: C) {
         const block = p.document.blocks.find((b) => b.id === element);
         if (!block || !Object.keys(patch).length)
           throw Error("Choose an element and at least one style.");
-        const previous = block[breakpoint];
+        const previous = block[breakpoint] ?? {};
         const next = style.parse({ ...previous, ...patch });
         if (dryRun) return output({ version, breakpoint, previous, next });
         block[breakpoint] = next;

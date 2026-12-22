@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Migrations 0028 and 0029 add optional managed MCP authorization and manager-reviewed website creation and cloning. Added lossless PNG optimization, existing-account invitations, role changes, invitation revocation, landscape layouts, custom breakpoints and fluid type.
+
 - Added local WordPress and HTML media matching, featured images, description import and optional old-path redirects.
 - Added email verification, emailed password resets, Turnstile and mapped OpenID Connect login. All are opt-in.
 - Added scoped MCP backup export and workspace discovery, plus maintainer commands for verifying and distributing signed releases. Apply migrations through 0027.
