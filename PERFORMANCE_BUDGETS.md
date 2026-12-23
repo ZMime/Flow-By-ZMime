@@ -113,3 +113,23 @@ All 13 static fixtures passed byte and script checks. Three Lighthouse loads per
 | SaaS | 3,016 | 1.5 ms | 0–47 ms |
 
 The browser integration suite and local upgrade rehearsal finished before collection. Lighthouse labeled every long task associated with positive blocking time as unattributable. This includes all three loads of the script-free Blank page. The cause remains unresolved. The zero threshold is unchanged. The separate GitHub Verify workflow does not run Lighthouse.
+
+## Local lab run on 918cecd
+
+The local Lighthouse CI suite produced 39 reports with Lighthouse 13.9.0 and HeadlessChrome 159. Three cold mobile runs per starter used the compiler fixtures on localhost. Every median performance score was 100 and every median layout shift was zero. Eight starters exceeded the strict zero blocking time target, so the assertion step failed. No script requests appeared in the network reports. Lighthouse listed 31 long tasks, variously unattributed or associated with a local HTML document. These data do not identify a single cause. No thresholds were changed.
+
+|Starter|Performance|FCP (ms)|LCP (ms)|CLS|TBT (ms)|
+|---|---:|---:|---:|---:|---:|
+|agency|100|651.28|651.28|0|0|
+|blank|100|603.23|603.23|0|5|
+|blog|100|602.57|602.57|0|0|
+|business|100|631.66|631.66|0|8.5|
+|journal|100|614.2|614.2|0|14.5|
+|local|100|602.22|602.22|0|0|
+|news|100|601.34|601.34|0|0.5|
+|portfolio|100|601.15|601.15|0|13|
+|product|100|601.36|601.36|0|13|
+|saas|100|601.38|601.38|0|0|
+|services|100|601.27|601.27|0|51|
+|soon|100|601.12|601.12|0|37|
+|studio|100|600.89|600.89|0|0|
