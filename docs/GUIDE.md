@@ -166,7 +166,7 @@ In the designer, choose a full image and then Choose small image. Use the same p
 Flow can import basic SVG artwork up to 150 KB with a viewBox, solid colors and basic paths or shapes. It rebuilds allowed geometry and uploads only the rasterized PNG. Export complex artwork to PNG before uploading.
 
 ## Hosted fonts and document downloads
-Open Media → Fonts, documents and clips. Add up to 12 WOFF2, PDF, MP4 or UTF-8 text files per site, totaling up to 2.1 MB. MP4 clips may be up to 1 MB. The dashboard accepts other files up to 170 KB each. Upload trusted files only. Format checks do not scan for malware. Check that the font license permits web hosting and redistribution before sharing backups or static exports.
+Open Media → Fonts, documents and clips. Add up to 12 WOFF2, PDF, MP4, WAV or UTF-8 text files per site, totaling up to 2.1 MB. MP4 and WAV clips may be up to 1 MB each. The dashboard accepts other files up to 170 KB each. Upload trusted files only. Format checks do not scan for malware. Check that the font license permits web hosting and redistribution before sharing backups or static exports.
 
 Choose Hosted font on an element to override its family. The browser displays fallback text while the font loads. To attach a document, select a link and choose Download document. Use descriptive link text that identifies the type and purpose of the file. Select Internal page to return to page navigation.
 
@@ -332,3 +332,9 @@ Open Workspace analytics to see daily views, accepted forms and a previous perio
 ## Add a video to a page
 
 Upload the MP4 under Media. In the designer choose **video** in Element type and add the element. Select a hosted clip and provide a descriptive video name. An optional transcript appears in an expandable section under the player. Include synchronized captions in the source video when necessary. Save and preview before publication. To keep a video out of a release, remove its placements from the pages and collection lists in that release.
+
+## Add audio, lists and tables
+
+- Upload an uncompressed WAV in Media. Select **audio** in Element type, add the element, choose the recording and enter a descriptive name. Provide a transcript for speech. The player uses browser controls. Flow accepts mono or stereo PCM WAV with 8-bit or 16-bit samples at 8–192 kHz, up to 1 MB. Audio shares storage with videos, fonts and documents.
+- Choose **Bulleted list** or **Numbered list**. Enter one item per line. Blank lines are skipped. The published list uses native list markup.
+- Choose **table** and add a short caption. Enter meaningful names in Headings, then fill in each row. Add up to eight columns and 30 body rows. The published table has column headers and a keyboard-focusable scrolling area for narrow screens. Publication requires a caption and nonempty column headings.

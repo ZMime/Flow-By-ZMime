@@ -18,30 +18,33 @@ export function Files({
   useEffect(() => {
     void run(refresh);
   }, [base]);
+  const used = items.reduce((n, item) => n + item.bytes, 0);
   return (
     <details open={!!focus}>
       <summary>Fonts, documents and clips ({items.length}/12)</summary>
       <p>
         Upload licensed WOFF2 fonts, trusted PDF or UTF-8 text files up to 170
-        KB, or MP4 clips up to 1 MB. Files share 2.1 MB per website. Use a video
-        element or a Hosted video field in Collections. Include captions or a
-        transcript for spoken content. Select a hosted font on an element or a
-        download on a link. Only referenced files go live. Uploading a
-        replacement keeps the original for earlier revisions.
+        KB, or MP4 and PCM WAV clips up to 1 MB. Files share 2.1 MB per website.
+        Use an audio or video element or a Hosted video field in Collections.
+        Include captions or a transcript for spoken content. Select a hosted
+        font on an element or a download on a link. Only referenced files go
+        live. Uploading a replacement keeps the original for earlier revisions.
       </p>
+      <meter aria-label="File space used" min={0} max={2100000} value={used} />
+      <small>{(2100000 - used).toLocaleString()} bytes available</small>
       {edit && (
         <label>
           Add font, document or clip
           <input
             type="file"
-            accept=".woff2,.pdf,.txt,.mp4"
+            accept=".woff2,.pdf,.txt,.mp4,.wav"
             disabled={busy}
             onChange={(e) => {
               const file = e.currentTarget.files?.[0];
               e.currentTarget.value = "";
               if (file)
                 void run(async () => {
-                  if (/\.mp4$/i.test(file.name)) {
+                  if (/\.(wav|mp4)$/i.test(file.name)) {
                     if (file.size > 1000000)
                       throw Error("Choose a clip up to 1 MB.");
                   } else if (file.size > 170000)

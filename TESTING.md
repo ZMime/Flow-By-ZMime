@@ -58,3 +58,7 @@ Run the isolated collections test after the build with `FLOW_CMS_TEST=1 pnpm exe
 Run `pnpm check`, `pnpm test`, `pnpm build`, `pnpm dry`, `pnpm exec vitest run tests/performance`, `pnpm e2e` and `pnpm verify:upgrade` with Node 24. The main scenario checks the dashboard with Axe, workspace traffic totals and CSV permissions, operational notification counts, and opening the affected site. The collections scenario checks search isolation, keyboard navigation, a second MCP client, hosted video editing, shared file capacity and simultaneous writes. The fixture adds an MP4 free-space box to exercise larger uploads without checking in video data.
 
 Installer tests reject wrong approval digests, changed patches, expired manifests, mismatched public pins, duplicated outputs and operator-only upgrades. The local upgrade rehearsal uses ephemeral keys and verifies the prepared files before applying them. Production signing and hosted release publication are outside this test.
+
+## Structured elements
+
+The unit suite validates PCM headers, alignment and lengths, rejects mismatched clip formats and uneven table rows, and checks list escaping. The collections browser scenario generates a one-second WAV in memory, checks viewer denial and simultaneous uploads, reads the duration in Chromium and verifies the exported bytes. It exercises table editing, column headers, list markup and audio selection in the designer. The local suite passed with all six browser scenarios.

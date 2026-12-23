@@ -110,3 +110,9 @@ Search checks active site membership inside the database query. Results include 
 Workspace analytics aggregates the same UTC window across up to ten active sites per page. A date mismatch across reports requires a refresh. CSV downloads are manager-only and audited. No visitor identity or tracking script is added.
 
 Video elements reference site-owned MP4 IDs and can include a plain-text transcript. Only the site files endpoint accepts the larger upload envelope. The 1,000,000-byte clip limit and aggregate 2,100,000-byte file budget are checked on upload and recovery. The insert checks count and bytes in one statement. Protected releases continue to reject media.
+
+## Structured elements and recordings
+
+Audio and video share storage, transcript rendering, range handling and release accounting. The document validator matches each media tag to its file type. PCM WAV inspection checks RIFF size, format, sample rates, frame alignment, chunk boundaries and data presence. The Worker serves audio with audio/wav. Static exports rewrite audio sources and retain fallback download links.
+
+Lists use one plain-text entry per line. Table cells are bounded rectangular arrays containing a header and one or more body rows. The shared renderer escapes all labels and values, emits scoped column headers and uses native markup without client JavaScript.

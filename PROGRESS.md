@@ -316,3 +316,9 @@ A clean checkout can prepare a candidate and record its manifest digest without 
 The additional plain HTTP MCP client runs in a separate local installation to keep both clients within the unchanged request budget. Verified initialization, ping, discovery, authorized reads and cross-site denials. Hosted vendor client compatibility remains open.
 
 Local verification passed strict TypeScript, 117 unit tests, ten installer and recovery tests, production build, Worker dry run, 13 static starter checks, and six browser scenarios. The production dependency audit reported no known vulnerabilities. The earlier Lighthouse blocking-time finding, production release approvals, independent review and live account testing remain open.
+
+## Audio, lists and tables
+
+Added a site-owned PCM WAV player with an optional transcript, bulleted and numbered lists, and editable data tables. Required captions and column headings are checked before publication. The Media panel reports remaining space in the shared file budget. The editor and export use the same renderer.
+
+Verified 119 unit tests, ten installer and recovery tests, strict TypeScript, production build, Worker dry run, 13 static starter checks, all six browser scenarios and a new offline signing, installation and rollback rehearsal. The earlier dashboard, video and reporting commit passed GitHub Verify. No new bindings, migrations or remote operations were needed for the element tests. Audio is limited to PCM WAV and uses the existing 1 MB clip cap.

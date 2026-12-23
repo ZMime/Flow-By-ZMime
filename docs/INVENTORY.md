@@ -320,9 +320,9 @@ Never hardcode the following in deployments.
 - [ ] Images.
 - [ ] Picture elements.
 - [x] Videos. Hosted MP4 with an optional transcript.
-- [ ] Audio.
-- [ ] Lists.
-- [ ] Tables.
+- [x] Audio.
+- [x] Lists.
+- [x] Tables.
 - [ ] Forms.
 - [ ] Inputs.
 - [ ] Textareas.

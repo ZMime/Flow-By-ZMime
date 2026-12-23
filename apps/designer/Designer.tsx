@@ -1,3 +1,4 @@
+import { TableEditor } from "./TableEditor";
 import {
   pattern,
   patterns,
@@ -512,7 +513,13 @@ export default function Designer({
                 {tags
                   .filter((t) => t !== "instance")
                   .map((t) => (
-                    <option key={t}>{t}</option>
+                    <option value={t} key={t}>
+                      {t === "ul"
+                        ? "Bulleted list"
+                        : t === "ol"
+                          ? "Numbered list"
+                          : t}
+                    </option>
                   ))}
               </select>
               <button
@@ -527,6 +534,10 @@ export default function Designer({
                           [
                             "img",
                             "video",
+                            "audio",
+                            "ul",
+                            "ol",
+                            "table",
                             "rich",
                             "collection",
                             "form",
@@ -832,11 +843,17 @@ export default function Designer({
                   <label>
                     {b.tag === "details"
                       ? "Summary"
-                      : b.tag === "video"
-                        ? "Video name"
-                        : b.tag === "img"
-                          ? "Alternative text"
-                          : "Text"}
+                      : b.tag === "table"
+                        ? "Table caption"
+                        : b.tag === "ol" || b.tag === "ul"
+                          ? "List items (one per line)"
+                          : b.tag === "audio"
+                            ? "Audio name"
+                            : b.tag === "video"
+                              ? "Video name"
+                              : b.tag === "img"
+                                ? "Alternative text"
+                                : "Text"}
                     <textarea
                       maxLength={20000}
                       value={b.text}
@@ -845,7 +862,13 @@ export default function Designer({
                     />
                   </label>
                 )}
-                {b.tag === "video" && (
+                {b.cells && (
+                  <TableEditor
+                    rows={b.cells}
+                    change={(cells) => update({ cells })}
+                  />
+                )}
+                {(b.tag === "video" || b.tag === "audio") && (
                   <>
                     <label>
                       Hosted clip
@@ -855,9 +878,13 @@ export default function Designer({
                           update({ clip: e.target.value || undefined })
                         }
                       >
-                        <option value="">Choose an MP4</option>
+                        <option value="">
+                          {b.tag === "audio" ? "Choose a WAV" : "Choose an MP4"}
+                        </option>
                         {resources
-                          .filter((r) => r.id.endsWith(".mp4"))
+                          .filter((r) =>
+                            r.id.endsWith(b.tag === "audio" ? ".wav" : ".mp4"),
+                          )
                           .map((r) => (
                             <option key={r.id} value={r.id}>
                               {r.name} · {r.id.slice(0, 8)}
@@ -866,8 +893,8 @@ export default function Designer({
                       </select>
                     </label>
                     <small>
-                      Upload a clip in Media. Include captions in the video for
-                      spoken content.
+                      Upload a clip in Media. Provide a transcript for speech
+                      and captions for video.
                     </small>
                     <label>
                       Transcript

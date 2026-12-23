@@ -133,7 +133,7 @@ export async function publicRoute(c: C) {
     return c.redirect(target.href, redirect.status);
   }
   const dir = prefix(id, value.id);
-  const resource = /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2|mp4)$/.test(path);
+  const resource = /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2|mp4|wav)$/.test(path);
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
   const xml =
       /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(path) ||
@@ -204,7 +204,11 @@ export async function publicRoute(c: C) {
     measure(c, id, path, started);
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-cache");
-  if (resource && path.endsWith(".mp4") && c.req.method === "GET")
+  if (
+    resource &&
+    (path.endsWith(".mp4") || path.endsWith(".wav")) &&
+    c.req.method === "GET"
+  )
     return clipResponse(
       new Uint8Array(await response.arrayBuffer()),
       headers,
@@ -375,7 +379,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     (
       await query(
         c,
-        "SELECT id,length(data) bytes FROM site_resources WHERE site=? AND id LIKE '%.mp4'",
+        "SELECT id,length(data) bytes FROM site_resources WHERE site=? AND (id LIKE '%.mp4' OR id LIKE '%.wav')",
         s.id,
       ).all<{ id: string; bytes: number }>()
     ).results.map((r) => [r.id, r.bytes]),
@@ -423,11 +427,24 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     for (const block of p.document.blocks) {
       if (block.tag === "collection" && !block.binding)
         fail(400, "Select a collection on " + p.title + " before publishing.");
-      if (block.tag === "video" && (!block.clip || !block.text.trim()))
+      if (
+        ["video", "audio"].includes(block.tag) &&
+        (!block.clip || !block.text.trim())
+      )
         fail(
           400,
-          "Choose a video and add a descriptive name on " + p.title + ".",
+          "Choose a clip and add a descriptive name on " + p.title + ".",
         );
+      if (
+        block.cells &&
+        (!block.text.trim() || block.cells[0].some((cell) => !cell.trim()))
+      )
+        fail(
+          400,
+          "Add a table caption and name every column on " + p.title + ".",
+        );
+      if (["ol", "ul"].includes(block.tag) && !block.text.trim())
+        fail(400, "Add at least one list item on " + p.title + ".");
       if (block.tag === "img") {
         if (!block.image || !assets.some((a) => a.id === block.image))
           fail(

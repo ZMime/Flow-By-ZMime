@@ -1,4 +1,4 @@
-import { checkClip, clipResponse } from "./clips";
+import { checkWave, checkClip, clipResponse } from "./clips";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createHash } from "node:crypto";
@@ -6,21 +6,23 @@ import { name } from "../../packages/core";
 import type { Block } from "../../packages/engine";
 import { access, audit, query, fail, type App, type C } from "./service";
 export const resources = new Hono<App>();
-const id = z.string().regex(/^[a-f0-9]{64}\.(woff2|pdf|txt|mp4)$/);
+const id = z.string().regex(/^[a-f0-9]{64}\.(woff2|pdf|txt|mp4|wav)$/);
 export const resourceLimit = 2100000;
 const file = z.strictObject({
   name,
   data: z.base64().min(4).max(1333336),
-  format: z.enum(["woff2", "pdf", "txt", "mp4"]),
+  format: z.enum(["woff2", "pdf", "txt", "mp4", "wav"]),
 });
 export const resourceBackup = file.extend({ id });
 export function inspectResource(input: z.infer<typeof file>) {
-  if (input.format !== "mp4" && input.data.length > 230000)
+  const playable = input.format === "mp4" || input.format === "wav";
+  if (!playable && input.data.length > 230000)
     fail(400, "Choose a document or font up to 170 KB.");
   const bytes = Buffer.from(input.data, "base64");
-  if (input.format === "mp4" && bytes.length > 1000000)
+  if (playable && bytes.length > 1000000)
     fail(400, "Choose a clip up to 1 MB.");
-  if (input.format === "mp4") checkClip(bytes);
+  if (input.format === "wav") checkWave(bytes);
+  else if (input.format === "mp4") checkClip(bytes);
   else if (input.format === "woff2") {
     if (
       bytes.length < 48 ||
@@ -80,6 +82,8 @@ export function resourceHeaders(
   key: string,
   live = false,
 ): Record<string, string> {
+  if (key.endsWith(".wav"))
+    return { "Content-Type": "audio/wav", "Accept-Ranges": "bytes" };
   if (key.endsWith(".mp4"))
     return { "Content-Type": "video/mp4", "Accept-Ranges": "bytes" };
   return key.endsWith(".woff2")
@@ -121,7 +125,7 @@ resources.get("/files/:file", async (c) => {
     "X-Content-Type-Options": "nosniff",
   };
   const bytes = new Uint8Array(row.data);
-  return key.endsWith(".mp4")
+  return key.endsWith(".mp4") || key.endsWith(".wav")
     ? clipResponse(bytes, new Headers(headers), c.req.header("Range"))
     : c.body(bytes, 200, headers);
 });

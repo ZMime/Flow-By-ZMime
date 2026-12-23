@@ -1,3 +1,4 @@
+import { wave } from "../wave";
 import { SignJWT, importJWK } from "jose";
 import { simplePNG } from "../png";
 import { element } from "../../packages/engine";
@@ -294,6 +295,18 @@ test("CMS relationships, display fields and isolated recovery", async ({
   ]);
   expect(clips.map((x) => x.status()).sort()).toEqual([200, 201]);
   const clip = (await clips[0].json()).id;
+  const sound = {
+    name: "Field recording",
+    format: "wav",
+    data: wave().toString("base64"),
+  };
+  expect((await g(base + "files", sound)).status()).toBe(404);
+  const audioUploads = await Promise.all([
+    post(base + "files", sound),
+    post(base + "files", sound),
+  ]);
+  expect(audioUploads.map((r) => r.status()).sort()).toEqual([200, 201]);
+  const recording = (await audioUploads[0].json()).id;
   const catalog = {
     name: "Guides",
     fields: ["image", "images", "rich", "file", "file", "clip"].map(
@@ -701,7 +714,23 @@ test("CMS relationships, display fields and isolated recovery", async ({
       title: "Duplicate guide",
       document: {
         ...document,
-        blocks: [...document.blocks, tour],
+        blocks: [
+          ...document.blocks,
+          tour,
+          {
+            ...element("audio", "Orchard"),
+            clip: recording,
+            transcript: "Quiet garden.",
+          },
+          element("ul", "Orchid\nIris"),
+          {
+            ...element("table", "Garden hours"),
+            cells: [
+              ["Day", "Time"],
+              ["Friday", "9 am"],
+            ],
+          },
+        ],
         search: { canonical: "गाइड", nofollow: true, nosnippet: true },
       },
     };
@@ -764,6 +793,23 @@ test("CMS relationships, display fields and isolated recovery", async ({
     await expect
       .poll(() => video.evaluate((v) => (v as HTMLVideoElement).videoWidth))
       .toBe(64);
+    await cinema.goto(publicRoot + "duplicate-guide");
+    await expect(
+      cinema.getByRole("table", { name: "Garden hours" }),
+    ).toBeVisible();
+    await expect(
+      cinema.getByRole("columnheader", { name: "Time" }),
+    ).toBeVisible();
+    await expect(
+      cinema.getByRole("listitem").filter({ hasText: "Iris" }),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        cinema
+          .locator("audio")
+          .evaluate((a) => (a as HTMLAudioElement).duration),
+      )
+      .toBe(1);
     await cinema.close();
     const absent = await visitor.request.get(publicRoot + "no/such/page");
     expect(absent.status()).toBe(404);
@@ -829,6 +875,10 @@ test("CMS relationships, display fields and isolated recovery", async ({
     expect(strFromU8(zip["404.html"])).toContain("Try another address");
     expect(zip["sitemap-index.xml"]).toBeDefined();
     expect(strFromU8(zip["duplicate-guide/index.html"])).toContain(
+      'src="../_files/' + recording + '"',
+    );
+    expect(Buffer.from(zip["_files/" + recording])).toEqual(wave());
+    expect(strFromU8(zip["duplicate-guide/index.html"])).toContain(
       'src="../_files/' + clip + '"',
     );
     const html = strFromU8(zip["गाइड/index.html"]);
@@ -879,6 +929,19 @@ test("CMS relationships, display fields and isolated recovery", async ({
     const block = (await get(base + "pages/" + entry.id)).document.blocks[0];
     expect(block.text).toBe(text.text);
     expect(block.id).not.toBe(text.id);
+    await page.getByLabel("Element type").selectOption("table");
+    await button("Add element");
+    await page.getByLabel("Table caption").fill("Hours");
+    await page.getByLabel("Heading 1", { exact: true }).fill("Weekday");
+    await page.getByLabel("Weekday", { exact: true }).fill("Monday");
+    await button("Add row");
+    await page.getByLabel("Element type").selectOption("ol");
+    await button("Add element");
+    await page.getByLabel("List items (one per line)").fill("First\nSecond");
+    await page.getByLabel("Element type").selectOption("audio");
+    await button("Add element");
+    await page.getByLabel("Hosted clip").selectOption(recording);
+    await page.getByLabel("Audio name").fill("Test sound");
     await page.getByLabel("Element type").selectOption("video");
     await button("Add element");
     await page.getByLabel("Hosted clip").selectOption(clip);

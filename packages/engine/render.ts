@@ -268,12 +268,16 @@ export function render(
       .map(html)
       .join("");
   }
-  function movie(id: string, text: string) {
+  function player(id: string, text: string) {
+    const tag = id.endsWith(".wav") ? "audio" : "video";
     context.recordFiles?.add(id);
     const src = escape(resourceBase + id),
       label = escape(text);
     return (
-      '<video controls playsinline preload="metadata" style="max-width:100%" aria-label="' +
+      "<" +
+      tag +
+      (tag === "video" ? " controls playsinline" : " controls") +
+      ' preload="metadata" style="max-width:100%" aria-label="' +
       label +
       '" src="' +
       src +
@@ -281,7 +285,9 @@ export function render(
       src +
       '">' +
       label +
-      "</a></video>"
+      "</a></" +
+      tag +
+      ">"
     );
   }
   function html(b: Block): string {
@@ -412,7 +418,7 @@ export function render(
                   typeof value.id === "string" &&
                   /^[a-f0-9]{64}\.mp4$/.test(value.id)
                 ) {
-                  return movie(value.id, String(value.name));
+                  return player(value.id, String(value.name));
                 }
                 if (
                   value.kind === "file" &&
@@ -471,13 +477,66 @@ export function render(
         "</div>"
       );
     }
-    if (tag === "video") {
+    if (tag === "ol" || tag === "ul") {
+      const items = b.text
+        .split(/\r?\n/)
+        .map((v) => v.trim())
+        .filter(Boolean);
+      return (
+        "<" +
+        tag +
+        attrs +
+        ">" +
+        items.map((t) => "<li>" + escape(t) + "</li>").join("") +
+        "</" +
+        tag +
+        ">"
+      );
+    }
+    if (tag === "table" && b.cells) {
+      const [headers, ...rows] = b.cells;
+      return (
+        "<div" +
+        attrs +
+        ' role="region" tabindex="0" aria-label="' +
+        escape(b.text || "Table") +
+        '" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><caption>' +
+        escape(b.text) +
+        "</caption><thead><tr>" +
+        headers
+          .map(
+            (h) =>
+              '<th scope="col" style="padding:.5em;text-align:start;border-bottom:2px solid">' +
+              escape(h) +
+              "</th>",
+          )
+          .join("") +
+        "</tr></thead><tbody>" +
+        rows
+          .map(
+            (row) =>
+              "<tr>" +
+              row
+                .map(
+                  (v) =>
+                    '<td style="padding:.5em;border-bottom:1px solid">' +
+                    escape(v) +
+                    "</td>",
+                )
+                .join("") +
+              "</tr>",
+          )
+          .join("") +
+        "</tbody></table></div>"
+      );
+    }
+    if (tag === "video" || tag === "audio") {
       const transcript = b.transcript?.trim();
       return (
         "<figure" +
         attrs +
         ">" +
-        (b.clip ? movie(b.clip, b.text) : "Choose a hosted video") +
+        (b.clip ? player(b.clip, b.text) : "Choose a hosted " + tag) +
         (b.text ? "<figcaption>" + escape(b.text) + "</figcaption>" : "") +
         (transcript
           ? '<details><summary>Transcript</summary><p style="white-space:pre-wrap">' +

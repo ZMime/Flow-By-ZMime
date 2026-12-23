@@ -65,3 +65,53 @@ export function clipResponse(
   headers.set("Content-Length", String(size));
   return new Response(bytes.slice(), { headers });
 }
+
+// Support uncompressed, interleaved PCM. Reject incomplete chunks and mismatched sample sizes.
+export function checkWave(bytes: Buffer) {
+  const invalid = (): never =>
+    fail(
+      400,
+      "Choose a mono or stereo PCM WAV file with 8-bit or 16-bit samples.",
+    );
+  if (
+    bytes.length < 44 ||
+    bytes.toString("latin1", 0, 4) !== "RIFF" ||
+    bytes.readUInt32LE(4) !== bytes.length - 8 ||
+    bytes.toString("latin1", 8, 12) !== "WAVE"
+  )
+    invalid();
+  let frame = 0,
+    found = false,
+    chunks = 0;
+  for (let at = 12; at < bytes.length;) {
+    if (++chunks > 256 || bytes.length - at < 8) invalid();
+    const type = bytes.toString("latin1", at, at + 4),
+      length = bytes.readUInt32LE(at + 4),
+      start = at + 8;
+    at = start + length + (length % 2);
+    if (at > bytes.length) invalid();
+    if (type === "fmt ") {
+      if (frame || length < 16 || bytes.readUInt16LE(start) !== 1) invalid();
+      const channels = bytes.readUInt16LE(start + 2),
+        rate = bytes.readUInt32LE(start + 4),
+        bits = bytes.readUInt16LE(start + 14);
+      if (
+        ![1, 2].includes(channels) ||
+        ![8, 16].includes(bits) ||
+        rate < 8000 ||
+        rate > 192000
+      )
+        invalid();
+      frame = (channels * bits) / 8;
+      if (
+        bytes.readUInt32LE(start + 8) !== rate * frame ||
+        bytes.readUInt16LE(start + 12) !== frame
+      )
+        invalid();
+    } else if (type === "data") {
+      if (found || !frame || !length || length % frame) invalid();
+      found = true;
+    }
+  }
+  if (!found) invalid();
+}

@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Added PCM WAV players, transcripts, bulleted and numbered lists, and editable tables with captions and column headers. Media shows remaining file space.
+
 - Search across websites and open pages, posts, collections and media from the dashboard. Review operational notifications and download workspace traffic summaries.
 - Add hosted video elements with transcripts. The clip limit is now 1 MB with a shared site file budget of 2.1 MB.
 - Prepare a release without a signing key, approve its digest and sign it in a separate offline environment. No new database migration or binding is required.

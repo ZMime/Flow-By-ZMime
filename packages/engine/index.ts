@@ -19,6 +19,10 @@ export const tags = [
   "a",
   "img",
   "video",
+  "audio",
+  "ol",
+  "ul",
+  "table",
   "rich",
   "collection",
   "form",
@@ -177,9 +181,15 @@ export const block = z.strictObject({
     .optional(),
   text: z.string().max(20000),
   href: path.optional(),
+  cells: z
+    .array(z.array(z.string().max(500)).min(1).max(8))
+    .min(2)
+    .max(31)
+    .refine((rows) => rows.every((r) => r.length === rows[0].length))
+    .optional(),
   clip: z
     .string()
-    .regex(/^[a-f0-9]{64}\.mp4$/)
+    .regex(/^[a-f0-9]{64}\.(mp4|wav)$/)
     .optional(),
   transcript: z.string().max(20000).optional(),
   download: z
@@ -336,9 +346,13 @@ export const doc = z
         return false;
       if (
         (b.clip !== undefined || b.transcript !== undefined) &&
-        b.tag !== "video"
+        b.tag !== "video" &&
+        b.tag !== "audio"
       )
         return false;
+      if (b.clip && !b.clip.endsWith(b.tag === "audio" ? ".wav" : ".mp4"))
+        return false;
+      if ((b.tag === "table") !== !!b.cells) return false;
       if (b.widget && !["section", "div"].includes(b.tag)) return false;
       if (b.download && (b.tag !== "a" || b.href !== undefined)) return false;
       if ((b.tag === "instance") !== !!b.instance) return false;
@@ -383,6 +397,14 @@ export function element(
     id: crypto.randomUUID(),
     parent,
     tag,
+    ...(tag === "table"
+      ? {
+          cells: [
+            ["Column 1", "Column 2"],
+            ["", ""],
+          ],
+        }
+      : {}),
     ...(tag === "form"
       ? {
           form: contact.parse({
@@ -635,8 +657,12 @@ export function audit(page: Draft) {
     issues.push("Check alternative text for images.");
   if (blocks.some((b) => b.tag === "img" && !b.image))
     issues.push("Choose an image for each image block.");
-  if (blocks.some((b) => b.tag === "video" && (!b.clip || !b.text.trim())))
-    issues.push("Choose a hosted clip and name each video.");
+  if (
+    blocks.some(
+      (b) => ["video", "audio"].includes(b.tag) && (!b.clip || !b.text.trim()),
+    )
+  )
+    issues.push("Choose a hosted clip and name each video or audio element.");
   if (blocks.length > 100) issues.push("Consider simplifying the page layout.");
   return issues;
 }
