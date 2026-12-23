@@ -166,7 +166,7 @@ In the designer, choose a full image and then Choose small image. Use the same p
 Flow can import basic SVG artwork up to 150 KB with a viewBox, solid colors and basic paths or shapes. It rebuilds allowed geometry and uploads only the rasterized PNG. Export complex artwork to PNG before uploading.
 
 ## Hosted fonts and document downloads
-Open Media → Fonts and documents. Add up to 12 WOFF2, PDF or UTF-8 text files per site, each up to 170 KB. Upload trusted files only. Format checks do not scan for malware. Check that the font license permits web hosting and redistribution before sharing backups or static exports.
+Open Media → Fonts, documents and clips. Add up to 12 WOFF2, PDF, MP4 or UTF-8 text files per site, each up to 170 KB. Upload trusted files only. Format checks do not scan for malware. Check that the font license permits web hosting and redistribution before sharing backups or static exports.
 
 Choose Hosted font on an element to override its family. The browser displays fallback text while the font loads. To attach a document, select a link and choose Download document. Use descriptive link text that identifies the type and purpose of the file. Select Internal page to return to page navigation.
 
@@ -302,3 +302,19 @@ Use text and layout blocks. Remove images, custom fonts, downloads, forms and me
 ## Collection media and formatted text
 
 Upload PNG images and PDF or text documents under Media. Add a Rich text, Image, Image gallery or Document field to a collection. Galleries support up to 12 distinct images per record. Set the default alt text in Media before publishing. Rich text supports paragraphs and inline formatting. Publishing a collection element includes the attachments in its selected fields and rendered rows. Keep private files out of public fields.
+
+## Create pages from records
+
+In Collections, select records on one results page and choose **Create draft pages**. Choose fields for the title and the variable part of the address. A pattern such as `services/{slug}/details` places each draft under a common path. Include up to six plain fields as labeled paragraphs. Review the full set before creating drafts.
+
+The drafts are copies. Future record edits leave their addresses and content unchanged. Review the new pages in Pages and add links before publishing. If a path is already taken, a selected version changed or the site would exceed 25 active pages, refresh and adjust your selection. No drafts from that batch will have been added by the failed request.
+
+## Hosted clips
+
+Upload a trusted MP4 under Media → Fonts, documents and clips. Choose **Hosted video (MP4)** when defining a collection and select the clip in the record editor. Give it a meaningful label and supply captions in the video or a transcript alongside it. Add the field to a collection list to include the clip in a public release. Playback depends on browser codec support. The editor accepts small clips up to 170 KB. There is no transcoding or streaming service. The size report counts each selected clip once per page at full size, even if the browser fetches only part of it.
+
+## Addresses and search
+
+Use **Use title** for a lowercase address or choose Latin transliteration to simplify common accented Latin characters. Other scripts remain intact. Separate nested levels with a slash. Revision history shows earlier paths. Under Redirects, review available former paths and select one to add a permanent redirect. Save and publish for the route to take effect.
+
+Use Search and sharing to designate a different canonical page when publishing duplicate content. Choose an indexable page on the same site. Flow checks the destination when compiling the release and omits duplicate addresses from sitemaps and feeds. The nofollow, nosnippet and noimageindex directives are requests to crawlers. Use page access controls to restrict readers.

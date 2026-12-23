@@ -12,19 +12,20 @@ export function Files({ base, edit }: { base: string; edit: boolean }) {
   }, [base]);
   return (
     <details>
-      <summary>Fonts and documents ({items.length}/12)</summary>
+      <summary>Fonts, documents and clips ({items.length}/12)</summary>
       <p>
-        Use a licensed WOFF2 font or a trusted PDF or UTF-8 text file up to 170
-        KB. Select a hosted font on an element or a download on a link. Only
-        referenced files go live. Uploading a replacement keeps the original for
-        earlier revisions.
+        Use a licensed WOFF2 font or a trusted PDF, MP4 clip or UTF-8 text file
+        up to 170 KB. Use a Hosted video field in Collections for clips. Include
+        captions or a transcript for spoken content. Select a hosted font on an
+        element or a download on a link. Only referenced files go live.
+        Uploading a replacement keeps the original for earlier revisions.
       </p>
       {edit && (
         <label>
-          Add font or document
+          Add font, document or clip
           <input
             type="file"
-            accept=".woff2,.pdf,.txt"
+            accept=".woff2,.pdf,.txt,.mp4"
             disabled={busy}
             onChange={(e) => {
               const file = e.currentTarget.files?.[0];

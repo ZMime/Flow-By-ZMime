@@ -1,14 +1,17 @@
+import { pagePath } from "../../packages/engine/paths";
 import { useState } from "react";
 import type { Asset, Draft } from "../../packages/engine";
 export function PageOptions({
   page,
   assets,
   original,
+  former,
   edit,
 }: {
   page: Draft;
   assets: Asset[];
   original: string;
+  former: { slug: string }[];
   edit: (fn: (d: Draft) => void) => void;
 }) {
   const article = page.document.article ?? {},
@@ -16,7 +19,8 @@ export function PageOptions({
   const [from, setPath] = useState(""),
     [status, setStatus] = useState<301 | 302>(301);
   const valid =
-    /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/.test(from) &&
+    from.length > 0 &&
+    pagePath.safeParse(from).success &&
     from !== page.slug &&
     !redirects.some((r) => r.from === from);
   function add(source: string, code: 301 | 302) {
@@ -124,10 +128,29 @@ export function PageOptions({
         {original &&
           original !== page.slug &&
           !redirects.some((r) => r.from === original) && (
-            <button onClick={() => add(original, 301)}>
+            <button
+              disabled={redirects.length >= 10}
+              onClick={() => add(original, 301)}
+            >
               Keep links from /{original}
             </button>
           )}
+        {former
+          .filter(
+            ({ slug }) =>
+              slug !== original &&
+              slug !== page.slug &&
+              !redirects.some((r) => r.from === slug),
+          )
+          .map(({ slug }) => (
+            <button
+              key={slug}
+              disabled={redirects.length >= 10}
+              onClick={() => add(slug, 301)}
+            >
+              Redirect former path /{slug}
+            </button>
+          ))}
         {redirects.map((r) => (
           <div className="spread" key={r.from}>
             <span>

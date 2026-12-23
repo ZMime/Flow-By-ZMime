@@ -1,3 +1,4 @@
+import { slugSegment } from "../../packages/engine/paths";
 import { z } from "zod";
 import { choices } from "../../packages/sdk/extensions";
 import { name } from "../../packages/core";
@@ -10,7 +11,7 @@ const gallery = z
   .min(1)
   .max(12)
   .refine((v) => new Set(v).size === v.length);
-const mediaTypes = ["image", "images", "file"];
+const mediaTypes = ["image", "images", "file", "clip"];
 const structured = ["rich", "multiple", ...mediaTypes];
 function encoded(schema: z.ZodType, max: number) {
   return z
@@ -35,6 +36,7 @@ const definition = z
           "image",
           "images",
           "file",
+          "clip",
           "number",
           "email",
           "url",
@@ -120,6 +122,7 @@ function cell(f: Shape[number], value: unknown) {
     image: imageId,
     images: encoded(gallery, 1000),
     file: fileId,
+    clip: z.string().regex(/^[a-f0-9]{64}\.mp4$/),
     rich: encoded(rich, 20000).refine((text) => {
       try {
         return rich
@@ -133,10 +136,7 @@ function cell(f: Shape[number], value: unknown) {
       .datetime({ local: true, precision: -1 })
       .refine((v) => !v.endsWith("Z")),
     color: z.string().regex(/^#[a-f0-9]{6}$/i),
-    slug: z
-      .string()
-      .max(120)
-      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    slug: slugSegment,
     video: z.url({ protocol: /^https$/ }).max(3000),
     json: z
       .string()
@@ -258,7 +258,7 @@ async function loadAttachments(
   ).all<Attachment>();
   for (const item of found.results) result.set(item.id, item);
   if (result.size !== ids.size)
-    fail(400, "Choose images and documents from this website.");
+    fail(400, "Choose images, clips and documents from this website.");
   return result;
 }
 export async function checkReferences(
@@ -329,8 +329,8 @@ export async function displayRows(
           media.get(id)!,
         );
         if (summary) return entries.map((x) => x.name).join(", ");
-        return type === "file"
-          ? { kind: "file", id: entries[0].id, name: entries[0].name }
+        return type === "file" || type === "clip"
+          ? { kind: type, id: entries[0].id, name: entries[0].name }
           : {
               kind: "images",
               images: entries.map(({ id, alt }) => ({ id, alt })),

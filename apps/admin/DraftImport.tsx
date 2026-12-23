@@ -1,3 +1,4 @@
+import { suggestPath, readPath } from "../../packages/engine/paths";
 import { RemoteImages } from "./RemoteImages";
 import { useState } from "react";
 import { uploadImage } from "./imageTools";
@@ -115,7 +116,8 @@ function wordpress(text: string, post: boolean): Source[] {
     let oldPath = "";
     try {
       const link = new URL(read("link"));
-      if (!link.search) oldPath = link.pathname.replace(/^\/|\/$/g, "");
+      if (!link.search)
+        oldPath = readPath(link.pathname.replace(/^\/|\/$/g, "")) ?? "";
     } catch {}
     result.push({
       oldPath: doc.shape.redirects.safeParse([{ from: oldPath, status: 301 }])
@@ -229,10 +231,7 @@ function convert(source: Source): Imported {
     throw Error(
       "Split this entry into fewer than 149 paragraphs of up to 20,000 characters each.",
     );
-  const slug = (source.slug || title)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+  const slug = suggestPath(source.slug || title);
   return {
     title: title.slice(0, 80),
     slug,

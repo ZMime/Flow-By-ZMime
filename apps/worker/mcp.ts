@@ -377,7 +377,7 @@ export async function mcp(c: C) {
     "get_page_history",
     {
       description:
-        "List revision numbers and timestamps, newest first. Use before to fetch older revisions.",
+        "List revision numbers, paths and timestamps, newest first. Use before to fetch older revisions.",
       inputSchema: {
         site,
         page,
@@ -391,7 +391,7 @@ export async function mcp(c: C) {
         (
           await query(
             c,
-            "SELECT version,created FROM page_versions WHERE site=? AND page=? AND version<? ORDER BY version DESC LIMIT 25",
+            "SELECT version,created,slug FROM page_versions WHERE site=? AND page=? AND version<? ORDER BY version DESC LIMIT 25",
             site,
             page,
             before,

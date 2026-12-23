@@ -25,6 +25,7 @@ type Report = {
     html: number;
     images: number;
     fonts: number;
+    clips: number;
     total: number;
     recommendation: string;
   }[];
@@ -172,8 +173,9 @@ export default function Publish({ site }: { site: Site }) {
           <details>
             <summary>Page sizes</summary>
             <p>
-              Uncompressed HTML, hosted fonts and unique images per page. The
-              target is 200,000 bytes. Network and device speed are unmeasured.
+              Uncompressed HTML, hosted fonts, full clips and unique images per
+              page. The target is 200,000 bytes. Network and device speed are
+              unmeasured.
             </p>
             {report.weights.map((w) => (
               <div key={w.page} className="listing">
@@ -182,7 +184,8 @@ export default function Publish({ site }: { site: Site }) {
                 </strong>
                 <p>
                   HTML {w.html.toLocaleString()} · Images{" "}
-                  {w.images.toLocaleString()} · Fonts {w.fonts.toLocaleString()}
+                  {w.images.toLocaleString()} · Fonts {w.fonts.toLocaleString()}{" "}
+                  · Clips {w.clips.toLocaleString()}
                 </p>
                 <small>{w.recommendation}</small>
               </div>

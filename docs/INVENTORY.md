@@ -574,7 +574,7 @@ Never hardcode the following in deployments.
 - [x] Image.
 - [x] Multiple images.
 - [x] File.
-- [ ] Video. HTTPS links only.
+- [x] Video. HTTPS links and hosted MP4 collection fields up to 170 KB.
 - [x] Select.
 - [x] Multi-select.
 - [x] Reference.
@@ -646,23 +646,23 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [ ] /category/category-name
 - [ ] /author/author-name
 - [ ] /products/product-name
-- [ ] Human-readable slugs.
-- [ ] Unicode slugs.
-- [ ] Optional transliteration.
-- [ ] Lowercase normalization where appropriate.
-- [ ] Hyphen separation.
-- [ ] Duplicate slug prevention.
-- [ ] Reserved route protection.
-- [ ] Nested URL paths.
-- [ ] Slug history.
-- [ ] Automatic redirect suggestions.
-- [ ] Custom collection URL patterns.
+- [x] Human-readable slugs.
+- [x] Unicode slugs.
+- [x] Optional transliteration for common Latin characters.
+- [x] Lowercase normalization where appropriate.
+- [x] Hyphen separation.
+- [x] Duplicate slug prevention.
+- [x] Reserved route protection.
+- [x] Nested URL paths.
+- [x] Slug history.
+- [x] Automatic redirect suggestions.
+- [x] Custom collection URL patterns for generated draft copies.
 
 ### SEO audit
 
 - [ ] Missing metadata.
 - [ ] Duplicate metadata.
-- [ ] Invalid canonical URLs.
+- [x] Invalid canonical URLs.
 - [ ] Broken links.
 - [ ] Missing image alt text.
 - [ ] Heading structure.

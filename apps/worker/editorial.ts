@@ -8,7 +8,7 @@ import { z } from "zod";
 import { name } from "../../packages/core";
 import { draft, element, tree, type Draft } from "../../packages/engine";
 import { componentTree, instantiate } from "../../packages/engine/design";
-import { checkAssets, readPage, savePage } from "./content";
+import { formerPaths, checkAssets, readPage, savePage } from "./content";
 import { login, query, type C } from "./service";
 import type { Permit, Output } from "./workflows";
 
@@ -493,16 +493,10 @@ export function editorialTools(
       await permit(input.site, "suggest_redirects", "read");
       const current = await readPage(c, input.site, input.page);
       if (current.archived) throw Error("Choose an active page.");
-      const rows = await query(
-        c,
-        `SELECT DISTINCT v.slug FROM page_versions v WHERE v.site=? AND v.page=? AND v.slug<>'' AND NOT EXISTS (SELECT 1 FROM pages p LEFT JOIN json_each(p.document,'$.redirects') r ON 1=1 WHERE p.site=v.site AND p.archived=0 AND (p.slug=v.slug OR json_extract(r.value,'$.from')=v.slug)) LIMIT 30`,
-        input.site,
-        input.page,
-      ).all();
       return output({
         version: current.version,
         to: current.slug,
-        suggestions: rows.results,
+        suggestions: await formerPaths(c, input.site, input.page),
       });
     },
   );

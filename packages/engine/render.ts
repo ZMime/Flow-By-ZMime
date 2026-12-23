@@ -157,12 +157,16 @@ export function render(
   const siblings = translations.map((p) => ({
     lang: p.document.language ?? locale,
     url: escape(base + p.slug),
-    indexed: !p.document.noindex,
+    indexed:
+      !p.document.noindex &&
+      (p.document.search?.canonical ?? p.slug) === p.slug,
   }));
   const alternate = (code: string, url: string) =>
     '<link rel="alternate" hreflang="' + escape(code) + '" href="' + url + '">';
   const links =
-    siblings.length < 2 || page.document.noindex
+    siblings.length < 2 ||
+    page.document.noindex ||
+    (page.document.search?.canonical ?? page.slug) !== page.slug
       ? ""
       : siblings
           .filter((x) => x.indexed)
@@ -386,6 +390,28 @@ export function render(
                 if (value.kind === "rich" && "doc" in value)
                   return richHTML(value.doc as Block["rich"]);
                 if (
+                  value.kind === "clip" &&
+                  "id" in value &&
+                  "name" in value &&
+                  typeof value.id === "string" &&
+                  /^[a-f0-9]{64}\.mp4$/.test(value.id)
+                ) {
+                  context.recordFiles?.add(value.id);
+                  const src = escape(resourceBase + value.id),
+                    label = escape(String(value.name));
+                  return (
+                    '<video controls playsinline preload="metadata" style="max-width:100%" aria-label="' +
+                    label +
+                    '" src="' +
+                    src +
+                    '"><a href="' +
+                    src +
+                    '">' +
+                    label +
+                    "</a></video>"
+                  );
+                }
+                if (
                   value.kind === "file" &&
                   "id" in value &&
                   "name" in value &&
@@ -502,7 +528,7 @@ export function render(
       ">"
     );
   }
-  const url = base + page.slug;
+  const url = base + (page.document.search?.canonical ?? page.slug);
   const article = page.document.article;
   const words = blocks
     .flatMap((b) => [
@@ -664,7 +690,10 @@ export function render(
     escape(description) +
     '"><meta name="robots" content="' +
     (noindex ? "noindex" : "index") +
-    ',follow"><link rel="canonical" href="' +
+    (search?.nofollow ? ",nofollow" : ",follow") +
+    (search?.nosnippet ? ",nosnippet" : "") +
+    (search?.noimageindex ? ",noimageindex" : "") +
+    '"><link rel="canonical" href="' +
     escape(url) +
     '"><meta property="og:title" content="' +
     escape(socialTitle) +

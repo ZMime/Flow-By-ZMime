@@ -1,3 +1,4 @@
+import { checkClip, clipResponse } from "./clips";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createHash } from "node:crypto";
@@ -5,16 +6,17 @@ import { name } from "../../packages/core";
 import type { Block } from "../../packages/engine";
 import { access, audit, query, fail, type App, type C } from "./service";
 export const resources = new Hono<App>();
-const id = z.string().regex(/^[a-f0-9]{64}\.(woff2|pdf|txt)$/);
+const id = z.string().regex(/^[a-f0-9]{64}\.(woff2|pdf|txt|mp4)$/);
 const file = z.strictObject({
   name,
   data: z.base64().min(4).max(230000),
-  format: z.enum(["woff2", "pdf", "txt"]),
+  format: z.enum(["woff2", "pdf", "txt", "mp4"]),
 });
 export const resourceBackup = file.extend({ id });
 export function inspectResource(input: z.infer<typeof file>) {
   const bytes = Buffer.from(input.data, "base64");
-  if (input.format === "woff2") {
+  if (input.format === "mp4") checkClip(bytes);
+  else if (input.format === "woff2") {
     if (
       bytes.length < 48 ||
       bytes.toString("ascii", 0, 4) !== "wOF2" ||
@@ -72,6 +74,8 @@ export function resourceHeaders(
   key: string,
   live = false,
 ): Record<string, string> {
+  if (key.endsWith(".mp4"))
+    return { "Content-Type": "video/mp4", "Accept-Ranges": "bytes" };
   return key.endsWith(".woff2")
     ? {
         "Content-Type": "font/woff2",
@@ -104,12 +108,16 @@ resources.get("/files/:file", async (c) => {
     key,
   ).first<{ data: number[] }>();
   if (!row) return c.notFound();
-  return c.body(new Uint8Array(row.data), 200, {
+  const headers = {
     ...resourceHeaders(key),
     "Content-Security-Policy": "sandbox; default-src 'none'",
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
-  });
+  };
+  const bytes = new Uint8Array(row.data);
+  return key.endsWith(".mp4")
+    ? clipResponse(bytes, new Headers(headers), c.req.header("Range"))
+    : c.body(bytes, 200, headers);
 });
 resources.post("/files", async (c) => {
   const s = await access(c, "edit"),

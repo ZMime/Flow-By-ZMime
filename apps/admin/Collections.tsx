@@ -1,3 +1,4 @@
+import { segmentPattern } from "../../packages/engine/paths";
 import type { Registry } from "../../packages/sdk/extensions";
 import { readRecords } from "../../packages/core/records";
 import { useEffect, useState, lazy, Suspense } from "react";
@@ -199,10 +200,10 @@ export default function Collections({
     if (current?.id !== c.id) {
       if (c.fields.some((f) => f.type === "image" || f.type === "images"))
         setImages(await api(base + "media"));
-      if (c.fields.some((f) => f.type === "file"))
+      if (c.fields.some((f) => f.type === "file" || f.type === "clip"))
         setFiles(
           (await api<LibraryItem[]>(base + "files")).filter((x) =>
-            /\.(pdf|txt)$/.test(x.id),
+            /\.(pdf|txt|mp4)$/.test(x.id),
           ),
         );
     }
@@ -371,7 +372,6 @@ export default function Collections({
                   </button>
                 </>
               )}
-              {notice && <p role="status">{notice}</p>}
             </details>
           )}
           <form
@@ -420,6 +420,7 @@ export default function Collections({
             </label>
             <button disabled={busy}>Apply filters</button>
           </form>
+          {notice && <p role="status">{notice}</p>}
           {items.length === 0 && <p>No matching records.</p>}
           {edit && items.length > 0 && (
             <div className="row">
@@ -442,6 +443,12 @@ export default function Collections({
                 onClick={() => M("Edit selected records")}
               >
                 Edit selected ({marked.length})
+              </button>
+              <button
+                disabled={busy || !marked.length}
+                onClick={() => M("Create draft pages")}
+              >
+                Create draft pages
               </button>
             </div>
           )}
@@ -495,7 +502,19 @@ export default function Collections({
           </div>
         </>
       )}
-      {modal === "Edit selected records" && current ? (
+      {modal === "Create draft pages" && current ? (
+        <RecordPages
+          current={current}
+          items={items.filter((i) => marked.includes(i.id))}
+          url={url + "/" + current.id + "/pages"}
+          close={() => M("")}
+          saved={() => {
+            M("");
+            mark([]);
+            N("Drafts created. Review them in Pages.");
+          }}
+        />
+      ) : modal === "Edit selected records" && current ? (
         <BulkRecords
           collection={current}
           url={url + "/" + current.id + "/bulk"}
@@ -576,7 +595,7 @@ export default function Collections({
                       name={String(i)}
                       value={item?.data[i]}
                     />
-                  ) : ["image", "images", "file"].includes(type) ? (
+                  ) : ["image", "images", "file", "clip"].includes(type) ? (
                     <label key={i}>
                       {label}
                       <select
@@ -591,19 +610,31 @@ export default function Collections({
                       >
                         {type !== "images" && (
                           <option value="">
-                            Choose {type === "file" ? "a document" : "an image"}
+                            Choose{" "}
+                            {type === "clip"
+                              ? "a video"
+                              : type === "file"
+                                ? "a document"
+                                : "an image"}
                           </option>
                         )}
-                        {(type === "file" ? files : images).map((x) => (
+                        {(type === "clip"
+                          ? files.filter((x) => x.id.endsWith(".mp4"))
+                          : type === "file"
+                            ? files.filter((x) => !x.id.endsWith(".mp4"))
+                            : images
+                        ).map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.name} · {x.id.slice(0, 8)}
                           </option>
                         ))}
                       </select>
                       <small>
-                        {type === "file"
-                          ? "Upload PDF or text documents in Media."
-                          : "Set image descriptions in Media."}
+                        {type === "clip"
+                          ? "Upload MP4 clips in Media."
+                          : type === "file"
+                            ? "Upload PDF or text documents in Media."
+                            : "Set image descriptions in Media."}
                         {type === "images" ? " Select up to 12 images." : ""}
                       </small>
                     </label>
@@ -667,7 +698,7 @@ export default function Collections({
                           type === "color"
                             ? "#[a-fA-F0-9]{6}"
                             : type === "slug"
-                              ? "[a-z0-9]+(-[a-z0-9]+)*"
+                              ? segmentPattern
                               : type === "video"
                                 ? "https://.*"
                                 : undefined
@@ -749,6 +780,7 @@ export default function Collections({
                           <option value="image">Image</option>
                           <option value="images">Image gallery</option>
                           <option value="file">Document</option>
+                          <option value="clip">Hosted video (MP4)</option>
                           <option value="reference">Reference</option>
                           <option value="references">Multi-reference</option>
                           <option value="choice">Select</option>
@@ -798,6 +830,7 @@ export default function Collections({
                                     "json",
                                     "multiple",
                                     "file",
+                                    "clip",
                                     "image",
                                     "images",
                                     "rich",
@@ -890,6 +923,7 @@ export default function Collections({
                           "reference",
                           "references",
                           "file",
+                          "clip",
                           "image",
                           "images",
                           "rich",
@@ -1095,7 +1129,7 @@ function BulkRecords({
               record for the visual editor.
             </p>
           )}
-          {["image", "file"].includes(field.type) && (
+          {["image", "file", "clip"].includes(field.type) && (
             <p>Enter the library ID from the record export.</p>
           )}
           {field.type === "images" && (
@@ -1109,6 +1143,131 @@ function BulkRecords({
             </p>
           )}
           <Submit busy={busy}>Review changes</Submit>
+        </form>
+      )}
+      {error}
+    </Modal>
+  );
+}
+
+function RecordPages({
+  current,
+  items,
+  url,
+  close,
+  saved,
+}: {
+  current: Collection;
+  items: Item[];
+  url: string;
+  close: () => void;
+  saved: () => void;
+}) {
+  const { run, busy, error } = useTask();
+  const [review, setReview] = useState<{
+    pages: { title: string; slug: string; details: string[] }[];
+    input: object;
+  }>();
+  const choices = current.fields.flatMap((field, i) =>
+    ["text", "slug", "number", "choice", "datetime-local"].includes(field.type)
+      ? [{ ...field, i }]
+      : [],
+  );
+  return (
+    <Modal title="Create draft pages" close={close}>
+      <p>
+        Copy the selected records into independent drafts. Later record edits
+        will leave these drafts unchanged. Only include fields intended for
+        publication.
+      </p>
+      {review ? (
+        <>
+          <h3>Review drafts</h3>
+          {review.pages.map((p) => (
+            <section key={p.slug}>
+              <strong>
+                {p.title} · /{p.slug}
+              </strong>
+              {p.details.map((text, i) => (
+                <p key={i}>{text}</p>
+              ))}
+            </section>
+          ))}
+          <button disabled={busy} onClick={() => setReview(undefined)}>
+            Change fields
+          </button>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api(url, { ...review.input, preview: false });
+                saved();
+              })
+            }
+          >
+            Create {items.length} drafts
+          </button>
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            const input = {
+              items: items.map(({ id, version }) => ({ id, version })),
+              pattern: data.get("pattern"),
+              title: Number(data.get("title")),
+              slug: Number(data.get("slug")),
+              body: data.getAll("body").map(Number),
+            };
+            void run(async () => {
+              const { pages } = await api<{
+                pages: { title: string; slug: string; details: string[] }[];
+              }>(url, input);
+              setReview({ input, pages });
+            });
+          }}
+        >
+          <label>
+            Address pattern
+            <input
+              required
+              name="pattern"
+              maxLength={160}
+              defaultValue="products/{slug}"
+            />
+          </label>
+          <p>Include {"{slug}"} once. Leave off the leading slash.</p>
+          {["title", "slug"].map((key) => (
+            <label key={key}>
+              {key === "title" ? "Page title field" : "Address field"}
+              <select
+                name={key}
+                required
+                defaultValue={
+                  choices.find(
+                    (f) => f.type === (key === "title" ? "text" : "slug"),
+                  )?.i
+                }
+              >
+                {choices.map((f) => (
+                  <option key={f.i} value={f.i}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <fieldset>
+            <legend>Include up to six details</legend>
+            {choices.map((f) => (
+              <label key={f.i}>
+                <input type="checkbox" name="body" value={f.i} />
+                {f.label}
+              </label>
+            ))}
+          </fieldset>
+          <Submit busy={busy}>Review drafts</Submit>
         </form>
       )}
       {error}

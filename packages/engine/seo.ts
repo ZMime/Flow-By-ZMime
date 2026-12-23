@@ -78,8 +78,29 @@ export function contrastIssues(page: Draft, lib: Library) {
   }
   return [...issues];
 }
+export function primaryPage(p: Draft) {
+  return (p.document.search?.canonical ?? p.slug) === p.slug;
+}
+export function canonicalIssues(pages: Draft[]) {
+  return pages.flatMap((p) => {
+    if (primaryPage(p)) return [];
+    const target = pages.find((t) => t.slug === p.document.search?.canonical);
+    if (
+      !target ||
+      target.document.noindex ||
+      target.document.notFound ||
+      !primaryPage(target)
+    )
+      return [
+        "/" +
+          p.slug +
+          " · Choose a public, indexable canonical page with no canonical override.",
+      ];
+    return [];
+  });
+}
 export function siteIssues(pages: Draft[]) {
-  const issues: string[] = [],
+  const issues: string[] = canonicalIssues(pages),
     linked = new Set<string>();
   for (const p of pages)
     for (const b of p.document.blocks)
@@ -104,7 +125,7 @@ export function siteIssues(pages: Draft[]) {
 }
 export function feed(name: string, base: string, pages: Page[]) {
   const posts = pages
-    .filter((p) => p.kind === "post" && !p.document.noindex)
+    .filter((p) => p.kind === "post" && !p.document.noindex && primaryPage(p))
     .sort((a, b) => b.updated - a.updated);
   return (
     '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>' +

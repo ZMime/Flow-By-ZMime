@@ -1,3 +1,4 @@
+import { pagePath as path } from "./paths";
 import { advanced, dimension } from "./advanced";
 import { motion } from "./motion";
 import { z } from "zod";
@@ -72,10 +73,6 @@ export const style = z
   })
   .partial();
 export type Style = z.infer<typeof style>;
-const path = z
-  .string()
-  .max(160)
-  .regex(/^([a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*)?$/);
 export const rich = z.strictObject({
   type: z.literal("doc"),
   content: z
@@ -268,6 +265,10 @@ export const doc = z
         socialTitle: z.string().trim().min(1).max(120).optional(),
         socialDescription: z.string().trim().min(1).max(320).optional(),
         breadcrumbs: z.boolean().optional(),
+        canonical: path.optional(),
+        nofollow: z.boolean().optional(),
+        nosnippet: z.boolean().optional(),
+        noimageindex: z.boolean().optional(),
         icon: z
           .string()
           .regex(/^[a-f0-9]{64}$/)

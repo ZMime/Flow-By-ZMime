@@ -167,7 +167,7 @@ export async function exportRelease(c: C) {
       // Keep canonical and social references pointing at the public website.
       const relative = html
         .replaceAll('url("' + base + "_files/", 'url("' + root + "_files/")
-        .replace(/<(a|img|link)\b[^>]*>/g, (tag) => {
+        .replace(/<(a|img|link|video)\b[^>]*>/g, (tag) => {
           if (
             tag.startsWith("<link") &&
             !tag.includes('rel="icon"') &&

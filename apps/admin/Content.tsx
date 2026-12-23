@@ -1,3 +1,4 @@
+import { pathPattern, suggestPath } from "../../packages/engine/paths";
 import { copyLayout } from "../../packages/engine/template";
 import { materialize, DraftImport, type Imported } from "./DraftImport";
 import { translationStatus } from "../../packages/engine/coverage";
@@ -102,7 +103,10 @@ export default function Content({ site }: { site: Site }) {
             <button
               key={name}
               aria-pressed={tab === name}
-              onClick={() => T(name)}
+              onClick={() => {
+                T(name);
+                if (name === "Pages" || name === "Blog") void run(refresh);
+              }}
             >
               <Icon />
               {name}
@@ -364,10 +368,37 @@ export default function Content({ site }: { site: Site }) {
                       required
                       defaultValue={imported?.slug}
                       placeholder="my-story"
-                      pattern="[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*"
+                      pattern={pathPattern}
+                      maxLength={post ? 155 : 160}
+                      onChange={(e) => {
+                        e.currentTarget.value = e.currentTarget.value
+                          .toLowerCase()
+                          .normalize("NFC");
+                      }}
+                      title="Use letters, numbers and hyphens, with / between levels."
                     />
                   </label>
                 </div>
+                {["Use title", "Use title with Latin transliteration"].map(
+                  (label, i) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={(e) => {
+                        const form = e.currentTarget.form!;
+                        const input = form.elements.namedItem(
+                          "slug",
+                        ) as HTMLInputElement;
+                        input.value = suggestPath(
+                          String(new FormData(form).get("title") || ""),
+                          i === 1,
+                        );
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ),
+                )}
                 {error}
                 <Submit busy={busy || downloading || imported === null}>
                   Create draft

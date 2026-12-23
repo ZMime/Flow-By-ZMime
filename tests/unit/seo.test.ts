@@ -197,3 +197,22 @@ it("uses disclosure paragraphs for FAQ markup and displays event facts", () => {
   expect(compile()).toContain('datetime="2028-02-29"');
   expect(compile()).toContain("Hall &amp; Garden");
 });
+it("rejects missing, chained, private and cyclic canonical destinations", () => {
+  const root = home(),
+    alias = { ...home(), slug: "copy" },
+    other = { ...home(), slug: "other" };
+  const issues = () =>
+    siteIssues([root, alias, other]).filter((x) => x.includes("canonical"));
+  alias.document.search = { canonical: "" };
+  expect(issues()).toEqual([]);
+  root.document.noindex = true;
+  expect(issues()).toHaveLength(1);
+  root.document.noindex = false;
+  alias.document.search.canonical = "missing";
+  expect(issues()).toHaveLength(1);
+  alias.document.search.canonical = "other";
+  other.document.search = { canonical: "" };
+  expect(issues()).toHaveLength(1);
+  other.document.search.canonical = "copy";
+  expect(issues()).toHaveLength(2);
+});

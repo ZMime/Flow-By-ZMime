@@ -1,3 +1,4 @@
+import { recordPages } from "./recordPages";
 import { copyPageAccess } from "./pageAccess";
 import {
   fields,
@@ -86,6 +87,7 @@ export function decode(
   });
   return page;
 }
+content.post("/collections/:collection/pages", recordPages);
 content.get("/pages", async (c) => {
   const s = await access(c);
   return c.json(
@@ -201,7 +203,7 @@ content.get("/pages/:page/versions", async (c) => {
     (
       await query(
         c,
-        "SELECT version,created,title FROM page_versions WHERE site=? AND page=? AND version<? ORDER BY version DESC LIMIT 30",
+        "SELECT version,created,title,slug FROM page_versions WHERE site=? AND page=? AND version<? ORDER BY version DESC LIMIT 30",
         s.id,
         c.req.param("page"),
         before,
@@ -586,3 +588,17 @@ export async function storeImage(
   ]);
   return id;
 }
+
+export async function formerPaths(c: C, site: string, page: string) {
+  const rows = await query(
+    c,
+    `SELECT v.slug FROM page_versions v WHERE v.site=? AND v.page=? AND v.slug<>'' AND NOT EXISTS (SELECT 1 FROM pages p LEFT JOIN json_each(p.document,'$.redirects') r ON 1=1 WHERE p.site=v.site AND p.archived=0 AND (p.slug=v.slug OR json_extract(r.value,'$.from')=v.slug)) GROUP BY v.slug ORDER BY max(v.version) DESC LIMIT 30`,
+    site,
+    page,
+  ).all<{ slug: string }>();
+  return rows.results;
+}
+content.get("/pages/:page/paths", async (c) => {
+  const s = await access(c);
+  return c.json(await formerPaths(c, s.id, c.req.param("page")));
+});

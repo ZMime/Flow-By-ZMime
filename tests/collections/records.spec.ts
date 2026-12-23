@@ -98,6 +98,56 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).ok(),
   ).toBeTruthy();
   expect((await g(linkedPath, { data: linkedCells })).status()).toBe(404);
+  const makePages = importPath + "/pages";
+  const batchPages = {
+    items: [small, large].map(({ id, version }) => ({ id, version })),
+    title: 0,
+    slug: 0,
+    body: [0],
+    pattern: "数量/{slug}",
+  };
+  expect((await g(makePages, batchPages)).status()).toBe(404);
+  expect(
+    (
+      await post(makePages, {
+        ...batchPages,
+        items: [{ id: small.id, version: 42 }],
+      })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (await post(makePages, { ...batchPages, pattern: "../{slug}" })).status(),
+  ).toBe(400);
+  const previewPages = await (await post(makePages, batchPages)).json();
+  expect(
+    previewPages.pages.map((p: { slug: string }) => p.slug).sort(),
+  ).toEqual(["数量/25", "数量/30"]);
+  const generate = () => post(makePages, { ...batchPages, preview: false });
+  const race = await Promise.all([generate(), generate()]);
+  expect(race.map((r) => r.status()).sort()).toEqual([201, 409]);
+  const createdPath =
+    base + "pages/" + (await race.find((r) => r.ok())!.json()).ids[0];
+  const {
+    title,
+    document: copy,
+    slug: prior,
+    kind,
+    version,
+  } = await get(createdPath);
+  expect(
+    (
+      await post(createdPath, {
+        title,
+        document: copy,
+        slug: "new-address",
+        kind,
+        version,
+        archived: false,
+      })
+    ).ok(),
+  ).toBeTruthy();
+  expect(await get(createdPath + "/paths")).toEqual([{ slug: prior }]);
+  expect((await get(createdPath + "/versions"))[1].slug).toBe(prior);
   const linkedItem = (
     await (await post(linkedPath, { data: linkedCells })).json()
   ).id;
@@ -203,13 +253,51 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).id;
   const visible = await upload("Opening hours"),
     hidden = await upload("Private notes");
+  const movie = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d")!;
+    const stream = canvas.captureStream(10);
+    const recorder = new MediaRecorder(stream, {
+      mimeType: "video/mp4;codecs=vp9",
+    });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    const stopped = new Promise<void>(
+      (done) => (recorder.onstop = () => done()),
+    );
+    recorder.start();
+    for (const color of ["red", "green", "blue"]) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 64, 64);
+      await new Promise((done) => setTimeout(done, 180));
+    }
+    recorder.stop();
+    await stopped;
+    stream.getTracks().forEach((t) => t.stop());
+    return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+  });
+  const clipUpload = {
+    format: "mp4",
+    name: "Garden tour",
+    data: Buffer.from(movie).toString("base64"),
+  };
+  expect((await g(base + "files", clipUpload)).status()).toBe(404);
+  const clips = await Promise.all([
+    post(base + "files", clipUpload),
+    post(base + "files", clipUpload),
+  ]);
+  expect(clips.map((x) => x.status()).sort()).toEqual([200, 201]);
+  const clip = (await clips[0].json()).id;
   const catalog = {
     name: "Guides",
-    fields: ["image", "images", "rich", "file", "file"].map((type, i) => ({
-      type,
-      label: ["Cover", "Photos", "Description", "Guide", "Notes"][i],
-      required: true,
-    })),
+    fields: ["image", "images", "rich", "file", "file", "clip"].map(
+      (type, i) => ({
+        type,
+        label: ["Cover", "Photos", "Description", "Guide", "Notes", "Film"][i],
+        required: true,
+      }),
+    ),
   };
   const guideId = (await (await post(base + "collections", catalog)).json()).id;
   const guides = base + "collections/" + guideId;
@@ -226,7 +314,14 @@ test("CMS relationships, display fields and isolated recovery", async ({
       },
     ],
   });
-  const data = [asset, JSON.stringify([asset]), formatted, visible, hidden];
+  const data = [
+    asset,
+    JSON.stringify([asset]),
+    formatted,
+    visible,
+    hidden,
+    clip,
+  ];
   expect((await post(foreign, { data })).status()).toBe(400);
   expect((await g(guides, { data })).status()).toBe(404);
   const item = (await (await post(guides, { data })).json()).id;
@@ -353,6 +448,7 @@ test("CMS relationships, display fields and isolated recovery", async ({
   await page.getByRole("dialog").getByLabel("Photos").selectOption([asset]);
   await page.getByRole("combobox", { name: /Guide/ }).selectOption(visible);
   await page.getByRole("combobox", { name: /^Notes/ }).selectOption(hidden);
+  await page.getByRole("combobox", { name: /^Film/ }).selectOption(clip);
   await page.locator(".ProseMirror").click();
   await page.keyboard.type("New entry");
   await button("Save");
@@ -401,6 +497,15 @@ test("CMS relationships, display fields and isolated recovery", async ({
   await button("Apply filters");
   await expect(page.getByText("Quantity · 30")).toBeVisible();
   await button("Select this page");
+  await button("Create draft pages");
+  await page.getByLabel("Address pattern").fill("inventory/{slug}");
+  await button("Review drafts");
+  await expect(page.getByText("25 · /inventory/25")).toBeVisible();
+  await button("Create 2 drafts");
+  await expect(
+    page.getByText("Drafts created. Review them in Pages."),
+  ).toBeVisible();
+  await button("Select this page");
   await button("Edit selected (2)");
   await page.getByLabel("Replacement value").fill("42");
   await button("Review changes");
@@ -438,16 +543,17 @@ test("CMS relationships, display fields and isolated recovery", async ({
     }
     const card = {
       ...element("collection"),
-      binding: { collection: guideId, fields: [0, 1, 2, 3], limit: 2 },
+      binding: { collection: guideId, fields: [0, 1, 2, 3, 5], limit: 2 },
     };
     expect(
       (
         await post(base + "pages", {
           kind: "page",
-          slug: "guides",
+          slug: "गाइड",
           title: "Guides",
           document: {
             ...document,
+            redirects: [{ from: "ancien/été", status: 301 }],
             search: {
               icon: asset,
               schema: "Event",
@@ -470,7 +576,20 @@ test("CMS relationships, display fields and isolated recovery", async ({
       },
     });
     expect(missing.status()).toBe(201);
-    const { versions } = await get(base + "report");
+    const duplicatePage = {
+      kind: "page",
+      slug: "duplicate-guide",
+      title: "Duplicate guide",
+      document: {
+        ...document,
+        search: { canonical: "गाइड", nofollow: true, nosnippet: true },
+      },
+    };
+    expect((await post(base + "pages", duplicatePage)).status()).toBe(201);
+    const { versions, weights } = await get(base + "report");
+    expect(weights.find((w: { slug: string }) => w.slug === "गाइड").clips).toBe(
+      movie.length,
+    );
     const release = await post(base + "publish", {
       versions,
       etag: null,
@@ -481,6 +600,45 @@ test("CMS relationships, display fields and isolated recovery", async ({
     const publicRoot = "/s/" + source.id + "/";
     const visitor = await browser.newContext({ baseURL });
     expect((await visitor.request.get(draftPreview)).status()).toBe(401);
+    const location = publicRoot + "गाइड";
+    const copyHTML = await (
+      await visitor.request.get(publicRoot + "duplicate-guide")
+    ).text();
+    expect(copyHTML).toContain(
+      'rel="canonical" href="' +
+        new URL(location, baseURL).origin +
+        location +
+        '"',
+    );
+    expect(copyHTML).toContain('content="index,nofollow,nosnippet"');
+    expect(
+      await (await visitor.request.get(publicRoot + "sitemap.xml")).text(),
+    ).not.toContain("duplicate-guide");
+    expect((await p.get(path + base + "preview/गाइड")).status()).toBe(200);
+    const redirect = await visitor.request.get(publicRoot + "ancien/été", {
+      maxRedirects: 0,
+    });
+    expect(redirect.status()).toBe(301);
+    expect(decodeURI(new URL(redirect.headers().location).pathname)).toBe(
+      location,
+    );
+    const moviePath = publicRoot + "_files/" + clip;
+    const slice = await visitor.request.get(moviePath, {
+      headers: { Range: "bytes=4-7" },
+    });
+    expect(slice.status()).toBe(206);
+    expect(await slice.text()).toBe("ftyp");
+    expect(await (await visitor.request.get(moviePath)).body()).toEqual(
+      Buffer.from(movie),
+    );
+    const cinema = await visitor.newPage();
+    await cinema.goto(location);
+    const video = cinema.locator("video").first();
+    await expect(video).toBeVisible();
+    await expect
+      .poll(() => video.evaluate((v) => (v as HTMLVideoElement).videoWidth))
+      .toBe(64);
+    await cinema.close();
     const absent = await visitor.request.get(publicRoot + "no/such/page");
     expect(absent.status()).toBe(404);
     expect(await absent.text()).toContain("Try another address");
@@ -543,7 +701,7 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).toBe(true);
     expect(strFromU8(zip["404.html"])).toContain("Try another address");
     expect(zip["sitemap-index.xml"]).toBeDefined();
-    const html = strFromU8(zip["guides/index.html"]);
+    const html = strFromU8(zip["गाइड/index.html"]);
     expect(html).toContain(
       '<link rel="icon" href="../_media/' + asset + '.png">',
     );
@@ -553,6 +711,8 @@ test("CMS relationships, display fields and isolated recovery", async ({
     expect(html).toContain('alt="Blue iris"');
     expect(html).toContain("../_media/" + asset + ".png");
     expect(html).toContain("../_files/" + visible);
+    expect(html).toContain('src="../_files/' + clip + '"');
+    expect(Buffer.from(zip["_files/" + clip])).toEqual(Buffer.from(movie));
     expect(zip["_media/" + asset + ".png"]).toBeDefined();
     expect(zip["_files/" + visible]).toBeDefined();
     expect(zip["_files/" + hidden]).toBeUndefined();

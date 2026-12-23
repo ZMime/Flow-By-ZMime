@@ -94,3 +94,11 @@ Collection records retain scalar cells. The Worker validates rich document JSON 
 Migration 0035 stores page access separately from editable documents. Versioned changes require the current workspace manager. Restores, duplicates and workspace transfers retain a locked state with no usable verifier. The new manager must set a password. The release fingerprint includes protection versions. Activation checks the site's current protected page IDs against the release manifest before replacing the R2 pointer. D1 changes and R2 pointer replacement remain separate operations.
 
 Protected HTML is a private release object. Only the generic prompt is served through the public page cache. The unlock endpoint checks the active release and current verifier before returning uncached content. Original recovery archives are private. Ordinary static ZIPs omit protected bodies. Custom 404 responses use a separate release object and missing media requests never receive the HTML fallback.
+
+## Addresses, record drafts and clips
+
+Draft paths are lowercase NFC text with Unicode letters, marks and decimal digits. Each segment is bounded by 250 UTF-8 bytes for static export. The Worker accepts UTF-8 escapes once and rejects escaped ASCII separators. Public keys remain scoped by site and release. Canonical overrides refer to another active path within the same publication. Compilation rejects missing targets, chains, cycles and non-indexable targets.
+
+The collection page generator copies selected scalar values to regular drafts. A single insert checks all record versions, remaining capacity, redirects and existing paths. The database enforces unique paths and stores initial page revisions. RETURNING counts inserted pages independently of history trigger writes. The audit entry is in the same batch.
+
+Hosted MP4 clips reuse site_resources and the existing site, release and backup limits. Container checks require a supported file brand, video handler and media data. They cannot establish codec compatibility or file safety. The release cache holds whole objects. A single byte range is sliced after cache lookup. Private requests require site membership. Release reports count full clip sizes.

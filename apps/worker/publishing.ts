@@ -1,3 +1,5 @@
+import { clipResponse } from "./clips";
+import { readPath, pagePath } from "../../packages/engine/paths";
 import { passwordForm, protectedPages, unlock } from "./pageAccess";
 import { settings } from "./providers";
 import { checkResources, resourceHeaders } from "./resources";
@@ -33,6 +35,8 @@ import {
   feed,
   redirects,
   siteIssues,
+  canonicalIssues,
+  primaryPage,
   contrastIssues,
   type Redirect,
 } from "../../packages/engine/seo";
@@ -69,7 +73,8 @@ export async function publicRoute(c: C) {
   const match = url.pathname.match(/^\/s\/([a-f0-9-]{36})\/(.*)$/);
   if (!mapped && !match) return null;
   const id = mapped ?? match![1],
-    path = mapped ? url.pathname.slice(1) : match![2];
+    path = readPath(mapped ? url.pathname.slice(1) : match![2]);
+  if (path === null) return c.notFound();
   if (
     !uuid.safeParse(id).success ||
     !["GET", "HEAD", "POST"].includes(c.req.method)
@@ -128,7 +133,7 @@ export async function publicRoute(c: C) {
     return c.redirect(target.href, redirect.status);
   }
   const dir = prefix(id, value.id);
-  const resource = /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2)$/.test(path);
+  const resource = /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2|mp4)$/.test(path);
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
   const xml =
       /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(path) ||
@@ -142,7 +147,7 @@ export async function publicRoute(c: C) {
     !png &&
     !xml &&
     !txt &&
-    !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(path)
+    !pagePath.safeParse(path).success
   )
     return c.notFound();
   const file =
@@ -169,7 +174,7 @@ export async function publicRoute(c: C) {
           "Cache-Control": "no-store",
           "Referrer-Policy": "no-referrer",
           "Content-Security-Policy":
-            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; font-src https: http:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; font-src https: http:; media-src https: http:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         },
       });
     }
@@ -186,9 +191,9 @@ export async function publicRoute(c: C) {
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy":
           obj.customMetadata?.forms === "yes"
-            ? "sandbox allow-forms allow-downloads; font-src https: http:; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action " +
+            ? "sandbox allow-forms allow-downloads; font-src https: http:; media-src https: http:; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action " +
               new URL(obj.customMetadata.base).origin
-            : "sandbox allow-downloads; font-src https: http:; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            : "sandbox allow-downloads; font-src https: http:; media-src https: http:; default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         ...(resource ? resourceHeaders(path.slice(7), true) : {}),
         "Referrer-Policy": "no-referrer",
       },
@@ -199,6 +204,12 @@ export async function publicRoute(c: C) {
     measure(c, id, path, started);
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-cache");
+  if (resource && path.endsWith(".mp4") && c.req.method === "GET")
+    return clipResponse(
+      new Uint8Array(await response.arrayBuffer()),
+      headers,
+      c.req.header("Range"),
+    );
   return new Response(c.req.method === "HEAD" ? null : response.body, {
     headers,
   });
@@ -288,6 +299,8 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       fail(400, "Choose a public page other than Home for the 404 response.");
     missing.document.noindex = true;
   }
+  const invalidCanonical = canonicalIssues(pages);
+  if (invalidCanonical.length) fail(400, invalidCanonical.join(" "));
   const directory = pages
     .filter((p) => !locked.includes(p.id) && !p.document.notFound)
     .map(({ slug, title }) => ({ slug, title }));
@@ -358,12 +371,22 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   const resources = await checkResources(c, s.id, blocks);
   const downloads = new Set<string>();
   const records = await getRecords(c, s.id, blocks);
+  const clipSizes = new Map(
+    (
+      await query(
+        c,
+        "SELECT id,length(data) bytes FROM site_resources WHERE site=? AND id LIKE '%.mp4'",
+        s.id,
+      ).all<{ id: string; bytes: number }>()
+    ).results.map((r) => [r.id, r.bytes]),
+  );
   const weights: {
     page: string;
     slug: string;
     html: number;
     images: number;
     fonts: number;
+    clips: number;
     total: number;
     overBudget: boolean;
     recommendation: string;
@@ -374,7 +397,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   } catch {
     fail(409, "Check site reporting settings before publishing.");
   }
-  const blog = blogIndex(pages);
+  const blog = blogIndex(pages.filter(primaryPage));
   const media = new Set<string>();
   const base = previewBase ?? siteURL(c, s.id),
     checks = pages.flatMap((p) => publicationIssues(plugins, p)),
@@ -512,7 +535,12 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     const fonts = resources
       .filter((x) => p.document.blocks.some((b) => b.fontFile === x.id))
       .reduce((n, x) => n + x.bytes, 0);
+    const clips = [...recordFiles].reduce(
+      (n, key) => n + (clipSizes.get(key) ?? 0),
+      0,
+    );
     const pageBytes =
+      clips +
       fonts +
       htmlBytes +
       assets
@@ -525,25 +553,28 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
             ),
         )
         .reduce((sum, a) => sum + a.bytes, 0);
-    const images = pageBytes - htmlBytes - fonts;
+    const images = pageBytes - htmlBytes - fonts - clips;
     weights.push({
       page: p.id,
       slug: p.slug,
       html: htmlBytes,
       images,
       fonts,
+      clips,
       total: pageBytes,
       overBudget: pageBytes > 200000,
       recommendation:
         pageBytes <= 200000
           ? "Within the static byte budget."
-          : images >= htmlBytes
-            ? "Resize large images or remove unused placements."
-            : "Reduce repeated sections or collection items.",
+          : clips > 0 && clips >= images && clips >= htmlBytes
+            ? "Shorten clips or reduce their resolution."
+            : images >= htmlBytes
+              ? "Resize large images or remove unused placements."
+              : "Reduce repeated sections or collection items.",
     });
     if (pageBytes > 200000)
       warnings.push(
-        p.title + " · Initial HTML, fonts and images exceed 200 KB.",
+        p.title + " · HTML, fonts, clips and images exceed 200 KB.",
       );
     if (locked.includes(p.id) && !previewBase) {
       add("private/" + p.id + ".html", html);
@@ -564,7 +595,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   const sitemap = (entries: Page[]) =>
     '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     entries
-      .filter((p) => !p.document.noindex)
+      .filter((p) => !p.document.noindex && primaryPage(p))
       .map((p) => "<url><loc>" + escape(base + p.slug) + "</loc></url>")
       .join("") +
     "</urlset>";
@@ -572,7 +603,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   if (languages.size > 1)
     for (const code of languages) {
       const entries = pages.filter(
-        (p) => language(p) === code && !p.document.noindex,
+        (p) => language(p) === code && !p.document.noindex && primaryPage(p),
       );
       if (entries.length) add("sitemap-" + code + ".xml", sitemap(entries));
     }
@@ -694,10 +725,11 @@ publishing.get("/preview/*", async (c) => {
   const site = await access(c);
   const root = "/api/v1/sites/" + site.id + "/preview/";
   const url = new URL(c.req.url);
-  const slug = url.pathname.slice(root.length);
+  const slug = readPath(url.pathname.slice(root.length));
+  if (slug === null) return c.notFound();
   if (
     !url.pathname.startsWith(root) ||
-    (!archivePattern.test(slug) && !/^([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(slug))
+    (!archivePattern.test(slug) && !pagePath.safeParse(slug).success)
   )
     return c.notFound();
   const base = url.origin + root;
@@ -706,7 +738,7 @@ publishing.get("/preview/*", async (c) => {
   if (!page) return c.notFound();
   c.header(
     "Content-Security-Policy",
-    "sandbox allow-same-origin; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "sandbox allow-same-origin; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'self'; media-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
   );
   c.header("X-Robots-Tag", "noindex, nofollow");
   c.header("Cache-Control", "private,no-store");

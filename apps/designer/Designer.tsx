@@ -227,7 +227,7 @@ export default function Designer({
     [modal, M] = useState(""),
     [assets, A] = useState<Asset[]>([]),
     [versions, H] = useState<
-      { version: number; title: string; created: number }[]
+      { version: number; title: string; slug: string; created: number }[]
     >([]),
     [warning, W] = useState(""),
     [tag, T] = useState<Block["tag"]>("p");
@@ -244,6 +244,7 @@ export default function Designer({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const [former, setFormer] = useState<{ slug: string }[]>([]);
   const [directory, setDirectory] = useState<{ slug: string; title: string }[]>(
     [],
   );
@@ -267,6 +268,7 @@ export default function Designer({
           : undefined,
         refresh(),
         api<typeof resources>(base + "files").then(setResources),
+        api<typeof former>(path + "/paths").then(setFormer),
       ]);
       setDesign(lib);
       setCollections(options);
@@ -892,7 +894,7 @@ export default function Designer({
                     >
                       <option value="">Internal page</option>
                       {resources
-                        .filter((x) => !x.id.endsWith(".woff2"))
+                        .filter((x) => /\.(pdf|txt)$/.test(x.id))
                         .map((x) => (
                           <option value={x.id} key={x.id}>
                             {x.name}
@@ -1094,7 +1096,7 @@ export default function Designer({
                     defaultValue={d.slug}
                     onBlur={(e) =>
                       edit((v) => {
-                        v.slug = e.target.value;
+                        v.slug = e.target.value.toLowerCase().normalize("NFC");
                       })
                     }
                   />
@@ -1114,6 +1116,76 @@ export default function Designer({
               </label>
               <details>
                 <summary>Search and sharing</summary>
+                <label>
+                  Canonical page
+                  <select
+                    value={
+                      d.document.search?.canonical === undefined
+                        ? ""
+                        : "/" + d.document.search.canonical
+                    }
+                    onChange={(e) => {
+                      const path = e.currentTarget.value;
+                      edit((v) => {
+                        v.document.search = {
+                          ...v.document.search,
+                          canonical: path ? path.slice(1) : undefined,
+                        };
+                      });
+                    }}
+                  >
+                    <option value="">This page</option>
+                    {directory
+                      .filter((p) => p.slug !== d.slug && p.slug !== page.slug)
+                      .map((p) => (
+                        <option value={"/" + p.slug} key={p.slug}>
+                          {p.title} · /{p.slug}
+                        </option>
+                      ))}
+                    {d.document.search?.canonical !== undefined &&
+                      (!directory.some(
+                        (p) => p.slug === d.document.search?.canonical,
+                      ) ||
+                        [page.slug, d.slug].includes(
+                          d.document.search.canonical,
+                        )) && (
+                        <option value={"/" + d.document.search.canonical}>
+                          Review /{d.document.search.canonical}
+                        </option>
+                      )}
+                  </select>
+                </label>
+                <small>
+                  Choose another page only for duplicate content. Flow omits
+                  duplicates from sitemaps and feeds.
+                </small>
+                {(["nofollow", "nosnippet", "noimageindex"] as const).map(
+                  (key) => (
+                    <label key={key}>
+                      <input
+                        type="checkbox"
+                        checked={!!d.document.search?.[key]}
+                        onChange={(e) => {
+                          const checked = e.currentTarget.checked;
+                          edit((v) => {
+                            v.document.search = {
+                              ...v.document.search,
+                              [key]: checked,
+                            };
+                          });
+                        }}
+                      />
+                      {
+                        {
+                          nofollow: "Ask crawlers to skip links",
+                          nosnippet: "Hide search snippets",
+                          noimageindex: "Exclude images from search",
+                        }[key]
+                      }{" "}
+                      ({key})
+                    </label>
+                  ),
+                )}
                 {(["title", "socialTitle", "socialDescription"] as const).map(
                   (key) => (
                     <label key={key}>
@@ -1314,6 +1386,7 @@ export default function Designer({
               assets={assets}
               page={d}
               original={page.slug}
+              former={former}
               edit={edit}
             />
           </aside>
@@ -1369,7 +1442,7 @@ export default function Designer({
                     })
                   }
                 >
-                  Load v{v.version} · {v.title} ·{" "}
+                  Load v{v.version} · {v.title} · /{v.slug} ·{" "}
                   {new Date(v.created).toLocaleString()}
                 </button>
               ))}

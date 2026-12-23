@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Added multilingual paths, Latin transliteration, former path suggestions, same-site canonical selection and crawler directives.
+- Generate independent drafts from collection records with a configurable address pattern and atomic version checks.
+- Host short MP4 clips in collection lists with range responses, private previews, page weights and static exports. No new migration or binding is required.
+
 - Migration 0035 adds versioned page passwords. Team preview links open current drafts. New drafts can start from built-in templates or saved workspace layouts.
 - Collection fields now support rich text, PNG images, galleries and document downloads. Only rendered attachments enter public releases.
 - Added independent search and social titles, social descriptions, breadcrumbs, structured data options, sitemap indexes and a configurable 404 response.

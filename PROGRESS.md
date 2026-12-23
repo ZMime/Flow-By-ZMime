@@ -290,3 +290,13 @@ Migration 0035 adds manager-only page access settings, hashed passwords, version
 Added optional search and social overrides, breadcrumb navigation, structured data, PNG favicons, sitemap indexes and custom 404 responses. MCP can read, update and validate the new metadata. The first browser run passed custom 404 and sitemap checks. The extended run includes favicon and event markup in static exports.
 
 Final local verification passed strict TypeScript, 112 unit tests, five installer tests, three recovery tests, production build, Worker dry run, four standard browser scenarios, the isolated concurrency scenario and the isolated CMS scenario. All 13 static starter checks passed. The production dependency audit found no known vulnerabilities. The prior Lighthouse blocking time finding remains open.
+
+## Multilingual paths, crawler controls and collection pages
+
+Added Unicode path validation, optional Latin transliteration, revision paths, former address suggestions, direct same-site canonical selection and additional robots directives. Draft creation from selected records supports reviewed URL patterns and independent page copies. It requires edit access and current record versions. A race initially reported two conflicts because trigger writes affected the count. Counting returned page IDs fixed the result. The repeated test produced one success and one conflict.
+
+## Hosted collection video
+
+MP4 clips use existing site resources and migration 0035 remains current. CMS validation, backups, range responses, publication, static export and page weight reporting support short hosted clips. Clips share the 12-file limit and the dashboard's 170 KB cap. Browser codec support varies. No video transcoder or automatic captioning is included.
+
+Local verification passed strict TypeScript, 116 unit tests, 8 installer and recovery tests, production build, dry run, 13 static starter checks and all six browser scenarios. The production dependency audit reported no known vulnerabilities. Live Cloudflare behavior, external client trials, official signing operations, field performance and independent review remain open. The strict Lighthouse blocking time finding was not retested.

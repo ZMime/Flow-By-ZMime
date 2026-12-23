@@ -183,7 +183,8 @@ export function workflows(
         if (!entries.length) throw Error("Active draft unavailable.");
         const over = entries.filter((w) => w.overBudget);
         return output({
-          basis: "Uncompressed HTML and unique images per page",
+          basis:
+            "Uncompressed HTML and unique images, hosted fonts and full clips per page",
           budget: 200000,
           fieldMetrics: null,
           checked: entries.length,
