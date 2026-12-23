@@ -44,7 +44,9 @@ export function validateForm(f: Contact, data: URLSearchParams) {
     if (
       value &&
       ((field.type === "email" && !z.email().safeParse(value).success) ||
-        (field.type === "checkbox" && value !== "on"))
+        (field.type === "checkbox" && value !== "on") ||
+        ((field.type === "radio" || field.type === "select") &&
+          !field.options?.some((o) => o.trim() === value)))
     )
       return null;
     answers.push(value);
@@ -57,6 +59,7 @@ export async function receive(
   release: string,
   page: string,
   block: string,
+  canMeasure: boolean,
 ) {
   if (
     c.req.header("content-type")?.split(";")[0].trim().toLowerCase() !==
@@ -117,7 +120,7 @@ export async function receive(
     ),
     ...enqueue(c.env, site, submission, now),
   ]);
-  measure(c, site, row.slug);
+  if (canMeasure) measure(c, site, row.slug);
   if (f.redirect !== undefined)
     return c.redirect(new URL("../../../" + f.redirect, c.req.url).href, 303);
   return reply(f.success, 200);

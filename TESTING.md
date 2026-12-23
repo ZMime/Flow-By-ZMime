@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 112 unit tests, five update-manager tests and three recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 123 unit tests and ten update-manager and recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -62,3 +62,9 @@ Installer tests reject wrong approval digests, changed patches, expired manifest
 ## Structured elements
 
 The unit suite validates PCM headers, alignment and lengths, rejects mismatched clip formats and uneven table rows, and checks list escaping. The collections browser scenario generates a one-second WAV in memory, checks viewer denial and simultaneous uploads, reads the duration in Chromium and verifies the exported bytes. It exercises table editing, column headers, list markup and audio selection in the designer. The local suite passed with all six browser scenarios.
+
+## Designer, form and consent regression coverage
+
+The browser suite exercises canvas zoom and width, right-click commands, a denied delete while locked, keyboard visibility changes, grouping, copy, cut, paste and undo. Published HTML tests use arrow keys on independent comparison controls and Enter and Escape on popovers. JavaScript-disabled form tests reject an unlisted value and verify the accepted choice labels and values in the inbox. Unit tests cover duplicate and conditional answers and restricted embed markup.
+
+The isolated CMS run publishes a two-image comparison inside a figure and checks a mobile crop in the browser and relative source URLs in the ZIP. It checks permission changes, invalid and foreign-origin submissions, scoped HttpOnly cookie deletion, and page and accepted-form counts before, during and after permission. The consent API uses browser-local state. The existing page version race and role checks protect edits to these blocks.

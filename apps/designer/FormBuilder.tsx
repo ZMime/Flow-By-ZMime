@@ -84,15 +84,42 @@ export function FormBuilder({
             Type
             <select
               value={field.type}
-              onChange={(e) =>
-                patch(i, { type: e.target.value as typeof field.type })
-              }
+              onChange={(e) => {
+                const type = e.target.value as typeof field.type;
+                patch(i, {
+                  type,
+                  options:
+                    type === "select" || type === "radio"
+                      ? (field.options ?? ["First", "Second"])
+                      : undefined,
+                });
+              }}
             >
               {fieldTypes.map((t) => (
                 <option key={t}>{t}</option>
               ))}
             </select>
           </label>
+          {field.options && (
+            <label>
+              Choices (one per line)
+              <textarea
+                rows={4}
+                value={field.options.join("\n")}
+                onChange={(e) =>
+                  patch(i, {
+                    options: e.target.value
+                      .split("\n")
+                      .slice(0, 12)
+                      .map((v) => v.slice(0, 80)),
+                  })
+                }
+              />
+              <small>
+                Use 2 to 12 distinct choices of up to 80 characters each.
+              </small>
+            </label>
+          )}
           <label>
             <input
               type="checkbox"
@@ -216,8 +243,8 @@ export function FormBuilder({
       </small>
       {!formReady(form) && (
         <p role="alert">
-          Fill in all settings and give each field a unique label before
-          publishing.
+          Fill in all settings and give each field a unique label and distinct
+          choices where applicable before publishing.
         </p>
       )}
       <small>

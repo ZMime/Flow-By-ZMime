@@ -708,6 +708,19 @@ test("CMS relationships, display fields and isolated recovery", async ({
       clip,
       transcript: "Look at <blue> flowers.",
     };
+    const crop = (
+      await (
+        await post(base + "media", {
+          name: "Mobile garden",
+          base64: simplePNG(16, 16).toString("base64"),
+        })
+      ).json()
+    ).id;
+    const figure = element("figure", "Garden in spring");
+    const comparison = {
+      ...element("div", "", {}, figure.id),
+      widget: "slider",
+    };
     const duplicatePage = {
       kind: "page",
       slug: "duplicate-guide",
@@ -717,6 +730,18 @@ test("CMS relationships, display fields and isolated recovery", async ({
         blocks: [
           ...document.blocks,
           tour,
+          element("consent"),
+          element("form"),
+          figure,
+          comparison,
+          {
+            ...element("img", "Morning", {}, comparison.id),
+            image: asset,
+            smallImage: crop,
+            mobileCrop: true,
+          },
+          { ...element("img", "Afternoon", {}, comparison.id), image: crop },
+          { ...element("svg", "Verified"), icon: "check" },
           {
             ...element("audio", "Orchard"),
             clip: recording,
@@ -810,6 +835,94 @@ test("CMS relationships, display fields and isolated recovery", async ({
           .evaluate((a) => (a as HTMLAudioElement).duration),
       )
       .toBe(1);
+    await expect(
+      cinema
+        .getByRole("figure", { name: "Garden in spring" })
+        .locator("figcaption"),
+    ).toHaveText("Garden in spring");
+    await expect(cinema.getByRole("img", { name: "Verified" })).toBeVisible();
+    await cinema.setViewportSize({ width: 390, height: 810 });
+    await expect
+      .poll(() =>
+        cinema
+          .locator("picture img")
+          .evaluate((el: HTMLImageElement) => el.currentSrc),
+      )
+      .toContain("_media/" + crop);
+    const after = cinema.getByRole("img", { name: "Afternoon" });
+    await expect(after).toHaveCSS("clip-path", "inset(0px 50% 0px 0px)");
+    await cinema.getByRole("radio", { name: "75%" }).check();
+    await expect(after).toHaveCSS("clip-path", "inset(0px 25% 0px 0px)");
+    const stats = base + "analytics";
+    expect((await post(stats, { version: 0, enabled: true })).status()).toBe(
+      200,
+    );
+    const headersForVisitor = { "User-Agent": "Mozilla Desktop" };
+    const countVisit = () =>
+      visitor.request.get(publicRoot, { headers: headersForVisitor });
+    expect(await (await countVisit()).text()).toContain("Privacy choices");
+    const submitURL = (await cinema.locator("form").getAttribute("action"))!;
+    const submitVisit = () =>
+      visitor.request.post(submitURL, {
+        headers: headersForVisitor,
+        form: {
+          f0: "Guest",
+          f1: "guest@example.org",
+          f2: "Hello",
+          consent: "on",
+        },
+      });
+    expect((await submitVisit()).status()).toBe(200);
+    const privacy = cinema.getByRole("link", { name: "Privacy choices" });
+    const preferenceURL = (await privacy.getAttribute("href"))!;
+    expect(
+      (
+        await visitor.request.post(preferenceURL, {
+          headers: { Origin: "https://example.org" },
+          form: { analytics: "yes" },
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await visitor.request.post(preferenceURL, {
+          headers,
+          form: { analytics: "maybe" },
+        })
+      ).status(),
+    ).toBe(400);
+    await privacy.click();
+    await expect(
+      cinema.getByText("Analytics permission is off."),
+    ).toBeVisible();
+    await cinema.getByRole("button", { name: "Allow analytics" }).click();
+    await expect(cinema).toHaveURL(
+      new URL(publicRoot + "duplicate-guide", baseURL).href,
+    );
+    const preference = (await visitor.cookies()).find(
+      (x) => x.name === "flow_analytics_" + source.id,
+    );
+    expect(preference).toMatchObject({
+      value: "yes",
+      path: publicRoot,
+      httpOnly: true,
+    });
+    await countVisit();
+    expect((await submitVisit()).status()).toBe(200);
+    await expect.poll(async () => (await get(stats)).views).toBe(1);
+    await expect.poll(async () => (await get(stats)).forms).toBe(1);
+    await privacy.click();
+    await expect(cinema.getByText("Analytics permission is on.")).toBeVisible();
+    await cinema.getByRole("button", { name: "Decline analytics" }).click();
+    await expect(privacy).toBeVisible();
+    expect(
+      (await visitor.cookies()).some(
+        (x) => x.name === "flow_analytics_" + source.id,
+      ),
+    ).toBe(false);
+    await countVisit();
+    expect((await submitVisit()).status()).toBe(200);
+    expect(await get(stats)).toMatchObject({ views: 1, forms: 1 });
     await cinema.close();
     const absent = await visitor.request.get(publicRoot + "no/such/page");
     expect(absent.status()).toBe(404);
@@ -873,6 +986,9 @@ test("CMS relationships, display fields and isolated recovery", async ({
       ),
     ).toBe(true);
     expect(strFromU8(zip["404.html"])).toContain("Try another address");
+    expect(strFromU8(zip["duplicate-guide/index.html"])).toContain(
+      'srcset="../_media/' + crop + '.png 32w"',
+    );
     expect(zip["sitemap-index.xml"]).toBeDefined();
     expect(strFromU8(zip["duplicate-guide/index.html"])).toContain(
       'src="../_files/' + recording + '"',

@@ -5,6 +5,7 @@ import { motionCSS } from "./motion";
 import { resolveDocument, stylesFor, initial, type Context } from "./design";
 import {
   defaultBreakpoints,
+  iconPaths,
   faqEntries,
   devices,
   draft,
@@ -138,6 +139,61 @@ function richHTML(doc: Block["rich"]) {
     )
     .join("");
 }
+export const embedTags = [
+  "div",
+  "p",
+  "blockquote",
+  "cite",
+  "pre",
+  "code",
+  "strong",
+  "em",
+  "small",
+  "mark",
+  "kbd",
+  "samp",
+  "sup",
+  "sub",
+  "span",
+  "br",
+  "hr",
+];
+// Rebuild only known literal tokens. Never pass attributes or raw text to the browser.
+export function staticEmbed(source: string) {
+  const stack: string[] = [];
+  const [first, ...parts] = source.split("<");
+  if (parts.length > 400 || !source.trim()) return null;
+  let result = escape(first);
+  for (const part of parts) {
+    const end = part.indexOf(">");
+    if (end < 1) return null;
+    const closing = part.startsWith("/");
+    const tag = part.slice(closing ? 1 : 0, end);
+    if (!embedTags.includes(tag)) return null;
+    if (closing) {
+      if (stack.pop() !== tag) return null;
+    } else if (tag !== "br" && tag !== "hr" && stack.push(tag) > 12)
+      return null;
+    result +=
+      "<" + (closing ? "/" : "") + tag + ">" + escape(part.slice(end + 1));
+  }
+  return stack.length ? null : result;
+}
+export function privacyNotice(url?: string, text = "", attrs = "") {
+  return (
+    "<aside" +
+    attrs +
+    "><p>" +
+    escape(
+      text.trim() || "Optional analytics stay off until you give permission.",
+    ) +
+    "</p>" +
+    (url
+      ? '<a href="' + escape(url) + '">Privacy choices</a>'
+      : "Privacy choices are available on the live site.") +
+    "</aside>"
+  );
+}
 export function render(
   input: Draft,
   locale: string,
@@ -219,7 +275,7 @@ export function render(
   }
   if (blocks.some((b) => b.tag === "form"))
     css +=
-      "form{max-width:36rem}form label{display:block;margin:.8rem 0}form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form input:not([type=checkbox]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
+      "form{max-width:36rem}form label{display:block;margin:.8rem 0}form select,form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form select,form input:not([type=checkbox]):not([type=radio]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
   for (const key of devices) {
     const styles = blocks
       .map((b) => ({ id: b.id, style: stylesFor(b, key, context.library) }))
@@ -297,6 +353,57 @@ export function render(
       const widget = widgetHTML(b, blocks, attrs, html, escape);
       if (widget) return widget;
     }
+    if (tag === "consent")
+      return privacyNotice(context.preferences, b.text, attrs);
+    if (tag === "embed")
+      return (
+        "<div" +
+        attrs +
+        ">" +
+        (staticEmbed(b.text) ?? escape(b.text)) +
+        "</div>"
+      );
+    if (tag === "button") {
+      const target = "panel-" + b.id;
+      return (
+        '<button type="button"' +
+        attrs +
+        ' popovertarget="' +
+        target +
+        '">' +
+        escape(b.text.trim() || "More information") +
+        '</button><div id="' +
+        target +
+        '"' +
+        (selected === undefined ? ' popover="auto"' : "") +
+        ">" +
+        children(b.id) +
+        "</div>"
+      );
+    }
+    if (tag === "figure")
+      return (
+        "<figure" +
+        attrs +
+        ">" +
+        children(b.id) +
+        (b.text.trim()
+          ? "<figcaption>" + escape(b.text) + "</figcaption>"
+          : "") +
+        "</figure>"
+      );
+    if (tag === "svg")
+      return (
+        "<svg" +
+        attrs +
+        ' viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
+        (b.text.trim()
+          ? 'role="img" aria-label="' + escape(b.text) + '"'
+          : 'aria-hidden="true"') +
+        '><path d="' +
+        iconPaths[b.icon ?? "check"] +
+        '"/></svg>'
+      );
     if (tag === "details") {
       const grouped =
         selected === undefined &&
@@ -318,7 +425,7 @@ export function render(
     if (tag === "form" && b.form) {
       const f = b.form;
       const fields = f.fields
-        .map(({ label, type, required, whenChecked }, i) => {
+        .map(({ label, type, required, whenChecked, options }, i) => {
           const conditional = whenChecked !== undefined;
           if (conditional)
             css +=
@@ -338,16 +445,52 @@ export function render(
                 ? ' aria-required="true"'
                 : " required"
               : "");
+          const choices = options?.map((o) => escape(o.trim())) ?? [];
+          if (type === "radio")
+            return (
+              "<fieldset" +
+              (conditional ? ' class="conditional-' + i + '"' : "") +
+              "><legend>" +
+              escape(label) +
+              (required ? " *" : "") +
+              "</legend>" +
+              choices
+                .map(
+                  (o) =>
+                    '<label><input type="radio"' +
+                    attr +
+                    ' value="' +
+                    o +
+                    '"> ' +
+                    o +
+                    "</label>",
+                )
+                .join("") +
+              (!required
+                ? '<label><input type="radio"' +
+                  attr +
+                  ' value=""> No selection</label>'
+                : "") +
+              "</fieldset>"
+            );
           const control =
-            type === "textarea"
-              ? '<textarea rows="4" maxlength="2000"' + attr + "></textarea>"
-              : '<input type="' +
-                (conditional && type === "email"
-                  ? 'text" inputmode="email'
-                  : type) +
-                '" maxlength="254"' +
+            type === "select"
+              ? "<select" +
                 attr +
-                ">";
+                '><option value="">Choose…</option>' +
+                choices
+                  .map((o) => '<option value="' + o + '">' + o + "</option>")
+                  .join("") +
+                "</select>"
+              : type === "textarea"
+                ? '<textarea rows="4" maxlength="2000"' + attr + "></textarea>"
+                : '<input type="' +
+                  (conditional && type === "email"
+                    ? 'text" inputmode="email'
+                    : type) +
+                  '" maxlength="254"' +
+                  attr +
+                  ">";
           return (
             (conditional
               ? '<label class="conditional-' + i + '">'
@@ -549,9 +692,23 @@ export function render(
     if (tag === "img") {
       const a = assets.find((a) => a.id === b.image);
       const small = assets.find((x) => x.id === b.smallImage);
+      const crop = small && b.mobileCrop;
       return a
-        ? "<img" +
-            (small
+        ? (crop
+            ? '<picture><source media="(max-width: ' +
+              (page.document.breakpoints ?? defaultBreakpoints).mobile +
+              'px)" srcset="' +
+              escape(media + small.id) +
+              " " +
+              small.width +
+              'w" width="' +
+              small.width +
+              '" height="' +
+              small.height +
+              '">'
+            : "") +
+            "<img" +
+            (small && !crop
               ? ' srcset="' +
                 escape(media + small.id) +
                 " " +
@@ -578,7 +735,8 @@ export function render(
             a.width +
             '" height="' +
             a.height +
-            '">'
+            '">' +
+            (crop ? "</picture>" : "")
         : selected !== undefined
           ? "<div" + attrs + ">Choose an image</div>"
           : "";

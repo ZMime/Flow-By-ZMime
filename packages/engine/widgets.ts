@@ -1,7 +1,21 @@
 import type { Block } from "./index";
+const splits = [0, 25, 50, 75, 100];
 export function widgetCSS(blocks: Block[]) {
   let css = "";
   const has = (kind: Block["widget"]) => blocks.some((b) => b.widget === kind);
+  if (has("slider"))
+    css +=
+      ".flow-compare{min-width:0;margin:0;border:0;padding:0}.flow-compare label{display:inline-flex;align-items:center;min-height:44px;padding-inline:.35em;cursor:pointer}.flow-compare label:has(:checked){box-shadow:inset 0 -3px currentColor}.flow-pair{display:grid;isolation:isolate}.flow-pair>*{grid-area:1/1;min-width:0}.flow-pair img{width:100%;height:100%;object-fit:cover}.flow-pair>*+*{clip-path:inset(0 var(--cut,50%) 0 0);z-index:1}" +
+      splits
+        .map(
+          (n) =>
+            '.flow-compare:has(>label>input[value="' +
+            n +
+            '"]:checked)>.flow-pair{--cut:' +
+            (100 - n) +
+            "%}",
+        )
+        .join("");
   if (has("tabs"))
     css +=
       ".flow-tabs{display:flex;align-items:baseline;flex-wrap:wrap;gap:.5rem}.flow-tabs>label{padding:.5em;cursor:pointer;display:flex;gap:.3em;align-items:center}.flow-tabs>label:has(:checked){box-shadow:inset 0 -3px currentColor}.flow-tabs>label:focus-within{outline:2px solid currentColor}.flow-tabs>.flow-panel{order:1;width:100%}.flow-tabs>label:not(:has(:checked))+.flow-panel{display:none}";
@@ -43,6 +57,31 @@ export function widgetHTML(
     );
   }
   if (!direct.length) return;
+  if (b.widget === "slider")
+    return (
+      "<div" +
+      attrs +
+      '><fieldset class="flow-compare"><legend>' +
+      title +
+      " · Reveal second image</legend>" +
+      splits
+        .map(
+          (n) =>
+            '<label><input type="radio" name="' +
+            id +
+            '" value="' +
+            n +
+            '"' +
+            (n === 50 ? " checked" : "") +
+            ">" +
+            n +
+            "%</label>",
+        )
+        .join("") +
+      '<div class="flow-pair">' +
+      direct.map(html).join("") +
+      "</div></fieldset></div>"
+    );
   if (b.widget === "tabs") {
     return (
       "<div" +

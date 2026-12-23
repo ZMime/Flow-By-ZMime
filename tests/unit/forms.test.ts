@@ -79,3 +79,30 @@ it("checks conditional values on the server and ignores inactive answers", () =>
   f.fields[0].whenChecked = 1;
   expect(contact.safeParse(f).success).toBe(false);
 });
+
+it.each(["select", "radio"] as const)(
+  "validates %s choices and conditional answers",
+  (type) => {
+    const f = element("form").form!;
+    const options = [" A ", "a"];
+    f.fields = [
+      { label: "More", type: "checkbox", required: false },
+      { type, label: "Choose", required: true, options, whenChecked: 0 },
+    ];
+    expect(formReady(f)).toBe(false);
+    options[1] = " ";
+    expect(formReady(f)).toBe(false);
+    options[1] = "B";
+    expect(formReady(f)).toBe(true);
+    const data = new URLSearchParams({ consent: "on", f1: "C" });
+    expect(validateForm(f, data)).toEqual(["", ""]);
+    data.set("f0", "on");
+    expect(validateForm(f, data)).toBeNull();
+    data.set("f1", "A");
+    expect(validateForm(f, data)).toEqual(["on", "A"]);
+    data.append("f1", "B");
+    expect(validateForm(f, data)).toBeNull();
+    options.push("x".repeat(81));
+    expect(contact.safeParse(f).success).toBe(false);
+  },
+);

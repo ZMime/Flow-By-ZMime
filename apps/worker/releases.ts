@@ -9,6 +9,7 @@ export const prefix = (site: string, id: string) =>
   "sites/" + site + "/releases/" + id + "/";
 export const pointer = (site: string) => "sites/" + site + "/active.json";
 export type Manifest = {
+  consent?: boolean;
   locked?: string[];
   shared?: string;
   routes: Redirect[];
@@ -26,12 +27,14 @@ export async function setLive(
   routes: Redirect[],
   activation: string = crypto.randomUUID(),
 ) {
+  let consent = false;
   if (id) {
     const manifest = await manifestFor(env, site, id);
     const protectedIds = await protectedPages(env, site);
     if (!manifest && protectedIds.size)
       fail(409, "Legacy releases cannot verify page protection.");
     if (manifest) {
+      consent = manifest.consent === true;
       if (
         manifest.pages.some(
           (p) =>
@@ -44,7 +47,7 @@ export async function setLive(
   }
   return env.BUCKET.put(
     pointer(site),
-    JSON.stringify({ id, origin, routes, activation }),
+    JSON.stringify({ id, origin, routes, activation, consent }),
     { onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" } },
   );
 }
@@ -167,7 +170,7 @@ export async function exportRelease(c: C) {
       // Keep canonical and social references pointing at the public website.
       const relative = html
         .replaceAll('url("' + base + "_files/", 'url("' + root + "_files/")
-        .replace(/<(a|img|link|video|audio)\b[^>]*>/g, (tag) => {
+        .replace(/<(a|img|source|link|video|audio)\b[^>]*>/g, (tag) => {
           if (
             tag.startsWith("<link") &&
             !tag.includes('rel="icon"') &&
@@ -193,7 +196,11 @@ export async function exportRelease(c: C) {
             .replace(
               /(href|src)="([^"]*)"/g,
               (original: string, attr: string, url: string) => {
-                if (!url.startsWith(base)) return original;
+                if (
+                  !url.startsWith(base) ||
+                  url.startsWith(base + "_preferences?")
+                )
+                  return original;
                 const [path, fragment] = url.slice(base.length).split("#");
                 const relative = path.startsWith("_files/")
                   ? path

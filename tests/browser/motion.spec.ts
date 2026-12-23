@@ -74,14 +74,22 @@ test("section patterns support keyboard navigation and independent native contro
     timezone: "UTC",
     template: "Blank",
   });
+  const pop = element("button", "Show hours");
   input.document.blocks = [
+    pop,
+    element("p", "Open daily", {}, pop.id),
     ...pattern("Accordion"),
     ...pattern("Tabs"),
     ...pattern("Dialog"),
     ...pattern("Carousel"),
+    ...pattern("Comparison slider"),
     ...pattern("Mobile menu"),
   ];
   await page.setContent(render(input, "en", "/", "/", []));
+  await page.getByRole("button", { name: "Show hours" }).press("Enter");
+  await expect(page.getByText("Open daily")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Open daily")).toBeHidden();
   const summary = page.locator("summary");
   await summary.nth(0).press("Enter");
   await expect(page.getByText("Describe the first step.")).toBeVisible();
@@ -90,6 +98,12 @@ test("section patterns support keyboard navigation and independent native contro
   await expect(
     page.getByText("Add your location or service area."),
   ).toBeVisible();
+  const compare = page.locator(".flow-pair");
+  await expect(compare).toHaveCSS("--cut", "50%");
+  await page.getByRole("radio", { name: "50%" }).press("ArrowRight");
+  await expect(compare).toHaveCSS("--cut", "25%");
+  await page.getByRole("radio", { name: "0%", exact: true }).check();
+  await expect(compare).toHaveCSS("--cut", "100%");
   const first = page.getByRole("radio", { name: "Overview" });
   await first.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Details" })).toBeChecked();

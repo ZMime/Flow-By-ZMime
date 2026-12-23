@@ -116,3 +116,7 @@ Video elements reference site-owned MP4 IDs and can include a plain-text transcr
 Audio and video share storage, transcript rendering, range handling and release accounting. The document validator matches each media tag to its file type. PCM WAV inspection checks RIFF size, format, sample rates, frame alignment, chunk boundaries and data presence. The Worker serves audio with audio/wav. Static exports rewrite audio sources and retain fallback download links.
 
 Lists use one plain-text entry per line. Table cells are bounded rectangular arrays containing a header and one or more body rows. The shared renderer escapes all labels and values, emits scoped column headers and uses native markup without client JavaScript.
+
+## Visitor preferences
+
+A consent block anywhere in the expanded page tree adds an opt-in flag to the review digest, immutable manifest and active pointer. Scheduled activation and rollback read the target manifest. Legacy manifests omit the flag. Public HTML remains cacheable and identical for everyone. Each eligible request checks permission before invoking analytics. The separate preferences response is private and uncached. It accepts only same-origin form posts and returns to a validated site path. The site-scoped HttpOnly cookie stores a shared affirmative value for up to 180 days. A missing flag on a request to a gated release suppresses metrics without changing form delivery.

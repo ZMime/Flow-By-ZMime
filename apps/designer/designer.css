@@ -199,3 +199,18 @@
   font-size: 12px;
   padding: 6px 8px;
 }
+
+.canvas-tools select,
+.canvas-tools input {
+  width: auto;
+  padding: 4px;
+}
+.canvas-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.canvas-tools input {
+  width: 90px;
+}

@@ -169,6 +169,46 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(404);
   await page.getByRole("button", { name: /Orchid/ }).click();
   await page.locator("button.listing").first().click();
+  const canvas = page.locator('iframe[title="Page canvas"]');
+  await page.getByLabel("Canvas zoom").selectOption("75");
+  await expect(canvas).toHaveCSS("zoom", "0.75");
+  await page.getByLabel("Canvas width").press("Home");
+  await expect(canvas).toHaveCSS("width", "320px");
+  await button("Auto width");
+  await page.getByLabel("Canvas zoom").selectOption("100");
+  await page.getByRole("button", { name: /h1 Orchid/ }).click();
+  await page
+    .getByRole("button", { name: /h1 Orchid/ })
+    .click({ button: "right" });
+  await button("Lock layer");
+  await button("Delete element");
+  await expect(page.getByText(/Unlock the protected layer/)).toBeVisible();
+  await button("Commands");
+  await button("Unlock layer");
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Find a command or layer").fill("Hide at");
+  await page.getByLabel("Find a command or layer").press("Enter");
+  await expect(page.frameLocator("iframe").locator("h1")).toBeHidden();
+  await button("Undo");
+  await expect(page.frameLocator("iframe").locator("h1")).toBeVisible();
+  const selectionTools = page
+    .locator("details")
+    .filter({ has: page.locator("summary", { hasText: "Selection tools" }) })
+    .first();
+  await selectionTools.locator("summary").first().click();
+  await selectionTools
+    .locator('input[type="checkbox"]:enabled')
+    .first()
+    .check();
+  await button("Group selection");
+  await expect(page.frameLocator("iframe").locator("div > h1")).toHaveCount(1);
+  await button("Copy selection");
+  await button("Cut selection");
+  await expect(page.frameLocator("iframe").locator("h1")).toHaveCount(0);
+  await selectionTools.getByRole("button", { name: /Paste into/ }).click();
+  await expect(page.frameLocator("iframe").locator("h1")).toHaveCount(1);
+  for (let i = 0; i < 3; i++) await button("Undo");
+  await selectionTools.locator("summary").first().click();
   await page.getByText("Section patterns", { exact: true }).click();
   await page
     .getByRole("combobox", { name: "Pattern", exact: true })
@@ -1610,6 +1650,18 @@ test("installation, recovery and tenant boundaries", async ({
   contact.form!.fields.push(
     { type: "checkbox", label: "Call me", required: false },
     { type: "tel", label: "Callback number", required: true, whenChecked: 3 },
+    {
+      type: "select",
+      label: "Topic",
+      options: ["Sales & support", "Other"],
+      required: true,
+    },
+    {
+      type: "radio",
+      label: "Timing",
+      options: ["Today", "Tomorrow"],
+      required: true,
+    },
   );
   const writeContact = () =>
     post(formPage, {
@@ -1658,9 +1710,17 @@ test("installation, recovery and tenant boundaries", async ({
   });
   await visitor.goto(baseURL + "/s/" + b + "/");
   const action = (await visitor.locator("form").getAttribute("action"))!;
-  const form = { f0: "Lin", f1: "lin@example.com", f2: "=1+2", consent: "on" };
+  const form = {
+    f0: "Lin",
+    f1: "lin@example.com",
+    f2: "=1+2",
+    f5: "Sales & support",
+    f6: "Tomorrow",
+    consent: "on",
+  };
   const invalidCases: Record<string, string>[] = [
     { f1: "bad" },
+    { f5: "unlisted" },
     { consent: "" },
     { f0: " " },
     { website: "spam" },
@@ -1678,6 +1738,8 @@ test("installation, recovery and tenant boundaries", async ({
   await visitor.getByLabel("Name *").fill(form.f0);
   await visitor.getByLabel("Email *").fill(form.f1);
   await visitor.getByLabel("Message *").fill(form.f2);
+  await visitor.getByLabel("Topic *").selectOption(form.f5);
+  await visitor.getByRole("radio", { name: form.f6 }).check();
   await expect(visitor.getByLabel("Callback number *")).toBeHidden();
   await visitor.getByLabel("Call me").check();
   await visitor.getByLabel("Callback number *").fill("5551234");
@@ -1782,6 +1844,10 @@ test("installation, recovery and tenant boundaries", async ({
   ).toEqual([200, 409]);
   const messages = (await get(inbox)).items;
   expect(messages).toHaveLength(1);
+  expect(messages[0].fields.slice(5)).toEqual([
+    ["Topic", form.f5],
+    ["Timing", form.f6],
+  ]);
   expect(messages[0].fields[4][1]).toBe("");
   expect(messages[0].fields[1]).toEqual(["Email", form.f1]);
   expect(await (await p.get(path + inbox + "?format=csv")).text()).toContain(

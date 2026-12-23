@@ -338,3 +338,29 @@ Upload the MP4 under Media. In the designer choose **video** in Element type and
 - Upload an uncompressed WAV in Media. Select **audio** in Element type, add the element, choose the recording and enter a descriptive name. Provide a transcript for speech. The player uses browser controls. Flow accepts mono or stereo PCM WAV with 8-bit or 16-bit samples at 8–192 kHz, up to 1 MB. Audio shares storage with videos, fonts and documents.
 - Choose **Bulleted list** or **Numbered list**. Enter one item per line. Blank lines are skipped. The published list uses native list markup.
 - Choose **table** and add a short caption. Enter meaningful names in Headings, then fill in each row. Add up to eight columns and 30 body rows. The published table has column headers and a keyboard-focusable scrolling area for narrow screens. Publication requires a caption and nonempty column headings.
+
+## Editing groups and checking layouts
+
+Press Ctrl+K or Command+K while editing, or right-click a layer to open **Designer commands**. Search by name or text and press Enter for the first match. A layer lock protects the contents of that subtree in this editing session. Unlock it before modifying those contents or undoing changes to them. Locks are local editing aids and confer no access rights. Hide sets CSS display to none for the selected breakpoint. Clear hidden display removes that override. Use Undo to restore a previous grid or flex setting. Hidden content remains in the HTML.
+
+Choose a layer, then open **Selection tools** in the Navigator. The path buttons move up the tree. Check siblings to include their entire subtrees. Grouping wraps the selection in a div at the first selected position. Cut and copy use a private clipboard in the open editing panel. Paste inserts fresh copies inside a selected container or beside a leaf. Undo can restore cut elements. Paste before opening Preview or closing the editor.
+
+Choose a zoom percentage to change the display scale. Drag **Canvas width** or press its arrow keys to test widths between 320 and 1920 pixels. Auto width returns to the selected device. Styles still apply to the device selected in the toolbar. Fullscreen is available in supporting browsers.
+
+## Interactive elements and media
+
+- Add a **Comparison slider** pattern and set both images and descriptions. Use similar framing for both. In Preview, pick a percentage or use the arrow keys to reveal the second image in quarter steps.
+- Choose **Mobile crop** on an image to supply a different composition at the page's phone breakpoint. The main image supplies the alternative text for both. A small image uses the same proportions as the main image and lets the browser select a resolution.
+- Nest content under a figure and set its caption. For an SVG icon, pick a built-in shape and give it an accessible name or leave it empty for decoration.
+- Add a button and place its popover content underneath it in the tree. In Preview, open it with Enter and close with Escape. Use a link for page navigation.
+- Use an embed for a static HTML fragment. Enter balanced lowercase tags from the list in the inspector. Use plain text between tags. Flow escapes text and rejects attributes, scripts and external frames. The limit is 400 tags and 12 levels.
+
+## Form choices
+
+Select **radio** or **select** as the field type. Enter 2 to 12 distinct choices, one per line, up to 80 characters each. Conditional choices can depend on an earlier unconditional checkbox. The live form checks submitted values against the published options and discards answers hidden by an unchecked condition.
+
+## Visitor analytics permission
+
+Add a **consent** element to any page and review a full release. This requires permission across that release, including pages without the element. Edit its introductory text if needed. Visitors open **Privacy choices** to allow analytics for 180 days or withdraw permission. Flow stores only a yes flag scoped to the site and host. Declining deletes it. Do Not Track and Global Privacy Control still suppress metrics.
+
+The operator must also configure analytics storage and a manager must enable counting. Missing cookies can reduce counts. Messages are delivered independently of analytics permission. The setting covers Flow analytics only. Removing the last consent element or activating a release without one restores the site's ordinary analytics behavior. Check this before rollback. Exported pages link to live preferences.

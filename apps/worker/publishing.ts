@@ -54,13 +54,24 @@ import {
   type Asset,
   type Page,
 } from "../../packages/engine";
-import { escape, render } from "../../packages/engine/render";
+import { optedIn, preferences } from "./preferences";
+import {
+  escape,
+  render,
+  privacyNotice,
+  staticEmbed,
+} from "../../packages/engine/render";
 import type { Site } from "../../packages/core";
 
 export const publishing = new Hono<App>();
 const root = (site: string) => "sites/" + site + "/";
 const uuid = z.uuid();
-type Active = { id: string | null; origin: string; routes?: Redirect[] };
+type Active = {
+  consent?: boolean;
+  id: string | null;
+  origin: string;
+  routes?: Redirect[];
+};
 export async function active(c: C, site: string) {
   const obj = await c.env.BUCKET.get(pointer(site));
   return { value: obj ? await obj.json<Active>() : null, etag: obj?.etag };
@@ -101,6 +112,9 @@ export async function publicRoute(c: C) {
     );
     return c.body(null, 204);
   }
+  if (value.consent && path === "_preferences")
+    return preferences(c, id, mapped ? "/" : "/s/" + id + "/");
+  const canMeasure = !value.consent || optedIn(c, id);
   if (c.req.method === "POST") {
     const parts = path.split("/");
     if (
@@ -121,7 +135,7 @@ export async function publicRoute(c: C) {
         "This form has changed. Refresh the page and try again.",
         409,
       );
-    return receive(c, id, value.id, parts[2], parts[3]);
+    return receive(c, id, value.id, parts[2], parts[3], canMeasure);
   }
   const target = aliasTarget(map, url, c.env.FLOW_ALIAS_REDIRECTS === "true");
   if (target) return c.redirect(target, 308);
@@ -200,7 +214,7 @@ export async function publicRoute(c: C) {
     });
     c.executionCtx.waitUntil(cache.put(key, response.clone()).catch(() => {}));
   }
-  if (c.req.method === "GET" && !resource && !png && !xml && !txt)
+  if (canMeasure && c.req.method === "GET" && !resource && !png && !xml && !txt)
     measure(c, id, path, started);
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-cache");
@@ -356,8 +370,23 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     }
   }
   const blocks = pages.flatMap((p) => p.document.blocks);
+  const consent = blocks.some((b) => b.tag === "consent");
   if (missing?.document.blocks.some((b) => b.form))
     fail(400, "Remove forms from the custom 404 page.");
+  for (const page of pages)
+    for (const slider of page.document.blocks.filter(
+      (b) => b.widget === "slider",
+    )) {
+      const pair = page.document.blocks.filter((b) => b.parent === slider.id);
+      if (
+        pair.length !== 2 ||
+        pair.some((b) => b.tag !== "img" || !b.image || !b.text.trim())
+      )
+        fail(
+          400,
+          "Add exactly two images with descriptions to each comparison slider.",
+        );
+    }
   const forms = blocks.filter((b) => b.form);
   for (const b of forms)
     if (
@@ -369,7 +398,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   if (forms.some((b) => !formReady(b.form!)))
     fail(
       400,
-      "Complete form settings and use distinct field names before publishing.",
+      "Complete form settings and use distinct field names and choices before publishing.",
     );
   await checkLinks(c, s.id, blocks, design.data);
   const resources = await checkResources(c, s.id, blocks);
@@ -407,6 +436,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     checks = pages.flatMap((p) => publicationIssues(plugins, p)),
     warnings: string[] = [
       ...siteIssues(pages),
+      ...(consent ? ["Site-wide analytics require visitor permission."] : []),
       ...pages
         .filter((p) => locked.includes(p.id))
         .map((p) => p.title + " · Password required"),
@@ -425,6 +455,17 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   };
   for (const p of pages) {
     for (const block of p.document.blocks) {
+      if (block.tag === "embed" && staticEmbed(block.text) === null)
+        fail(400, "Check the static HTML embed on " + p.title + ".");
+      if (
+        block.tag === "button" &&
+        (!block.text.trim() ||
+          !p.document.blocks.some((child) => child.parent === block.id))
+      )
+        fail(
+          400,
+          "Give the popover button a name and content on " + p.title + ".",
+        );
       if (block.tag === "collection" && !block.binding)
         fail(400, "Select a collection on " + p.title + " before publishing.");
       if (
@@ -457,9 +498,11 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
             full = assets.find((a) => a.id === block.image)!;
           if (
             !small ||
-            small.width >= full.width ||
-            Math.abs(small.height - (full.height * small.width) / full.width) >
-              1
+            (!block.mobileCrop &&
+              (small.width >= full.width ||
+                Math.abs(
+                  small.height - (full.height * small.width) / full.width,
+                ) > 1))
           )
             fail(
               400,
@@ -535,6 +578,10 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
           ".",
       );
     const recordFiles = new Set<string>();
+    const preferenceURL =
+      consent && !previewBase
+        ? base + "_preferences?page=" + encodeURIComponent(p.slug)
+        : undefined;
     let html = render(
       { title: p.title, slug: p.slug, kind: p.kind, document: p.document },
       s.locale,
@@ -542,7 +589,13 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       base + "_media/",
       assets,
       undefined,
-      { library: design.data, records, recordFiles, directory },
+      {
+        library: design.data,
+        records,
+        recordFiles,
+        directory,
+        preferences: preferenceURL,
+      },
       base + "_submit/" + release + "/" + p.id + "/",
       variants,
       blog,
@@ -558,6 +611,11 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
         '<meta name="google-site-verification" content="' +
           verification +
           '"></head>',
+      );
+    if (consent && !p.document.blocks.some((b) => b.tag === "consent"))
+      html = html.replace(
+        "</main></body>",
+        privacyNotice(preferenceURL) + "</main></body>",
       );
     const htmlBytes = new TextEncoder().encode(html).length;
     const fonts = resources
@@ -614,7 +672,12 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   for (let n = 1; n <= archiveCount(blog); n++)
     add(
       "pages/" + archivePath(n) + ".html",
-      archiveHTML(blog, base, s.locale, s.name, escape, n),
+      archiveHTML(blog, base, s.locale, s.name, escape, n).replace(
+        "</main></body>",
+        (consent
+          ? privacyNotice(previewBase ? undefined : base + "_preferences?page=")
+          : "") + "</main></body>",
+      ),
     );
   add("feed.xml", feed(s.name, base, pages));
   if (media.size > 12)
@@ -668,6 +731,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       design.version,
       Object.entries(records).sort(([a], [b]) => a.localeCompare(b)),
       plugins.version,
+      ...(consent ? ["analytics-opt-in"] : []),
       ...(locked.length
         ? [locked.map((id) => [id, protectedIds.get(id)!.version])]
         : []),
@@ -679,6 +743,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       "Shared content, design or site settings changed. Review a full release.",
     );
   return {
+    consent,
     locked,
     shared,
     plugins,
@@ -818,6 +883,7 @@ export async function publishRelease(
     fail(400, "Choose a future time within one year.");
   const id = crypto.randomUUID();
   const {
+    consent,
     locked,
     media,
     files,
@@ -837,6 +903,7 @@ export async function publishRelease(
     );
   const dir = prefix(s.id, id);
   const manifest: Manifest = {
+    consent,
     locked,
     shared,
     routes,

@@ -15,6 +15,7 @@ export const patterns = [
   "Pagination",
   "Carousel",
   "Tabs",
+  "Comparison slider",
   "Dialog",
   "Lightbox",
 ] as const;
@@ -134,6 +135,12 @@ export function pattern(name: Pattern) {
       const item = add("details", q, parent, { ...panel, padding: 18 });
       add("p", a, item);
     }
+  } else if (name === "Comparison slider") {
+    const box = add("div", "", undefined, {});
+    box.widget = "slider";
+    box.label = "Before and after";
+    add("img", "Before", box);
+    add("img", "After", box);
   } else if (name === "Dialog" || name === "Lightbox") {
     const parent = add(
       "div",

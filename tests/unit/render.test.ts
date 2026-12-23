@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { starter, element } from "../../packages/engine";
-import { render } from "../../packages/engine/render";
+import { render, staticEmbed } from "../../packages/engine/render";
 import { move } from "../../apps/designer/store";
 it("escapes user content and contains no admin runtime", () => {
   const page = starter({
@@ -83,4 +83,20 @@ it("renders descending page breakpoints, bounded type and landscape overrides", 
   );
   page.document.breakpoints.landscape = 420;
   expect(html).toThrow();
+});
+
+it("compiles bounded static HTML fragments without attributes or executable tags", () => {
+  expect(
+    staticEmbed("<blockquote>Tea & coffee<br><cite>Menu</cite></blockquote>"),
+  ).toBe("<blockquote>Tea &amp; coffee<br><cite>Menu</cite></blockquote>");
+  for (const bad of [
+    "<iframe>",
+    "<script>text</script>",
+    '<div id="a">text</div>',
+    "<div></p>",
+    "<p>",
+    "<br>".repeat(401),
+    "<div>".repeat(13) + "</div>".repeat(13),
+  ])
+    expect(staticEmbed(bad)).toBeNull();
 });

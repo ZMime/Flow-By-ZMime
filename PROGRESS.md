@@ -322,3 +322,11 @@ Local verification passed strict TypeScript, 117 unit tests, ten installer and r
 Added a site-owned PCM WAV player with an optional transcript, bulleted and numbered lists, and editable data tables. Required captions and column headings are checked before publication. The Media panel reports remaining space in the shared file budget. The editor and export use the same renderer.
 
 Verified 119 unit tests, ten installer and recovery tests, strict TypeScript, production build, Worker dry run, 13 static starter checks, all six browser scenarios and a new offline signing, installation and rollback rehearsal. The earlier dashboard, video and reporting commit passed GitHub Verify. No new bindings, migrations or remote operations were needed for the element tests. Audio is limited to PCM WAV and uses the existing 1 MB clip cap.
+
+## Canvas tools, interactive elements and analytics permission
+
+Added searchable commands and layer context actions, editing-session locks, breakpoint visibility controls, sibling grouping and a local clipboard. Canvas controls support zoom, custom widths and browser fullscreen where available. Added native popovers, five-step comparison sliders, mobile picture sources, figures, built-in SVG icons and static HTML fragments with a restricted tag list. Select and radio fields support conditional validation and published choice checks.
+
+Publishing a consent element gates Flow page and form metrics across the release. The active pointer carries the permission requirement through activation and rollback. Visitors can withdraw permission through a separate uncached page. Releases without the component retain the previous behavior. This feature does not manage third-party services.
+
+Local verification passed strict TypeScript, 123 unit tests, ten recovery and installer tests, the production build, Worker dry run, 13 static performance checks and all six browser scenarios. The signed upgrade rehearsal preserved the installation configuration and restored the original source. The production dependency audit reported no known advisories. No Cloudflare deployment, new binding or migration was required. Live validation, the earlier Lighthouse blocking-time finding and unverified inventory entries remain open.

@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Added sibling selection, grouping, cut and paste, canvas sizing, zoom, layer locks and a searchable command palette.
+- Added comparison sliders, native popovers, static HTML fragments, captioned figures, SVG icons and responsive mobile crops.
+- Added select and radio form fields and optional site-wide visitor permission for Flow analytics. No binding or migration changes.
+
 - Added PCM WAV players, transcripts, bulleted and numbered lists, and editable tables with captions and column headers. Media shows remaining file space.
 
 - Search across websites and open pages, posts, collections and media from the dashboard. Review operational notifications and download workspace traffic summaries.

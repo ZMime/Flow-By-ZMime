@@ -12,6 +12,8 @@ export const tags = [
   "aside",
   "nav",
   "details",
+  "figure",
+  "svg",
   "h1",
   "h2",
   "h3",
@@ -26,9 +28,23 @@ export const tags = [
   "rich",
   "collection",
   "form",
+  "consent",
+  "embed",
+  "button",
   "instance",
 ] as const;
-export const containers: readonly string[] = tags.slice(0, 8);
+export const containers: readonly string[] = [...tags.slice(0, 9), "button"];
+export const iconPaths = {
+  check: "M4 12l5 5L20 6",
+  arrow: "M3 12h18m-7-7 7 7-7 7",
+  mail: "M2 5h20v14H2z M2 5l10 8L22 5",
+  star: "M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z",
+  plus: "M3 12h18M12 3v18",
+  menu: "M3 5h18M3 12h18M3 19h18",
+  close: "M5 5l14 14M5 19L19 5",
+  home: "M2 11l10-9 10 9M5 9v12h14V9",
+} as const;
+export const icons = Object.keys(iconPaths) as (keyof typeof iconPaths)[];
 const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
 const size = z.number().int().min(0).max(240);
 export const devices = ["style", "tablet", "landscape", "mobile"] as const;
@@ -117,6 +133,8 @@ export const fieldTypes = [
   "tel",
   "textarea",
   "checkbox",
+  "radio",
+  "select",
 ] as const;
 export const contact = z.strictObject({
   title: z.string().max(80),
@@ -126,12 +144,27 @@ export const contact = z.strictObject({
   consent: z.string().max(320),
   fields: z
     .array(
-      z.strictObject({
-        label: z.string().max(80),
-        type: z.enum(fieldTypes),
-        whenChecked: z.number().int().min(0).max(6).optional(),
-        required: z.boolean(),
-      }),
+      z
+        .strictObject({
+          label: z.string().max(80),
+          type: z.enum(fieldTypes),
+          options: z
+            .array(
+              z
+                .string()
+                .max(80)
+                .regex(/^[^\r\n\0]*$/),
+            )
+            .max(12)
+            .optional(),
+          whenChecked: z.number().int().min(0).max(6).optional(),
+          required: z.boolean(),
+        })
+        .refine(
+          (f) =>
+            (f.type === "select" || f.type === "radio") ===
+            (f.options !== undefined),
+        ),
     )
     .min(1)
     .max(8)
@@ -157,6 +190,14 @@ export function formReady(form: Contact) {
       form.consent,
       ...form.fields.map((f) => f.label),
     ].every((v) => v.trim()) &&
+    form.fields.every(
+      ({ options }) =>
+        !options ||
+        (options.length >= 2 &&
+          options.every((o) => o.trim()) &&
+          new Set(options.map((o) => o.trim().toLowerCase())).size ===
+            options.length),
+    ) &&
     new Set(form.fields.map((f) => f.label.toLowerCase().trim())).size ===
       form.fields.length
   );
@@ -165,6 +206,8 @@ export const block = z.strictObject({
   id: z.uuid(),
   parent: z.uuid().nullable(),
   tag: z.enum(tags),
+  icon: z.enum(icons).optional(),
+  mobileCrop: z.boolean().optional(),
   instance: z
     .strictObject({
       component: z.uuid(),
@@ -177,7 +220,7 @@ export const block = z.strictObject({
   expanded: z.boolean().optional(),
   label: z.string().trim().max(100).optional(),
   widget: z
-    .enum(["accordion", "carousel", "tabs", "dialog", "lightbox"])
+    .enum(["accordion", "carousel", "slider", "tabs", "dialog", "lightbox"])
     .optional(),
   text: z.string().max(20000),
   href: path.optional(),
@@ -339,6 +382,8 @@ export const doc = z
     const parents = new Map<string, number>();
     const ids = new Set<string>();
     for (const b of d.blocks) {
+      if (b.icon !== undefined && b.tag !== "svg") return false;
+      if (b.mobileCrop && !b.smallImage) return false;
       if (
         b.smallImage &&
         (b.tag !== "img" || !b.image || b.smallImage === b.image)

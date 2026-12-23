@@ -179,6 +179,7 @@ export type Collection = {
 };
 export type RecordsByCollection = Record<string, { data: unknown[] }[]>;
 export type Context = {
+  preferences?: string;
   library: Library;
   records: RecordsByCollection;
   recordFiles?: Set<string>;

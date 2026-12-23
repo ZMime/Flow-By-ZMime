@@ -28,6 +28,8 @@ The default Worker does not bind analytics. To opt in, merge the INSIGHTS bindin
 
 After provisioning, eligible HTML responses and accepted forms invoke a per-site Durable Object even if counting is off. Visits can incur requests and storage operations. A site manager must separately enable counting in Analytics. Each measured page increments five aggregate rows. A daily alarm expires old counts. The default Worker keeps public reads independent of both D1 and Durable Objects. Monitor usage and verify alarms before enabling on busy sites.
 
+A release containing a consent element skips analytics calls unless the request includes the visitor’s site-specific permission cookie. Review the consent setting before activating older releases. See [visitor analytics permission](docs/GUIDE.md#visitor-analytics-permission).
+
 ## Optional update notices
 Only the installation owner sees Updates. The feature requires an independently pinned release public key. Network checks are disabled by default. Review the [notice settings](UPDATE_POLICY.md#installation-owner-notices) before enabling GitHub requests. Do not add deployment or signing credentials to the Worker.
 

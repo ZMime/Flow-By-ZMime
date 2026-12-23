@@ -263,83 +263,83 @@ Never hardcode the following in deployments.
 
 ### Designer interface
 
-- [ ] Top toolbar.
-- [ ] Left element panel.
-- [ ] Navigator tree.
-- [ ] Central design canvas.
-- [ ] Right style panel.
-- [ ] Element settings panel.
+- [x] Top toolbar.
+- [x] Left element panel.
+- [x] Navigator tree.
+- [x] Central design canvas.
+- [x] Right style panel.
+- [x] Element settings panel.
 - [ ] Pages panel.
 - [ ] CMS collections panel.
-- [ ] Assets panel.
-- [ ] Components panel.
-- [ ] Interactions panel.
+- [x] Assets panel.
+- [x] Components panel.
+- [x] Interactions panel.
 - [x] Responsive breakpoint controls.
-- [ ] Preview mode.
+- [x] Preview mode.
 - [ ] Publish controls.
 - [x] Undo and redo.
-- [ ] Search and command palette.
+- [x] Search and command palette.
 - [x] Keyboard shortcuts.
-- [ ] Zoom controls.
+- [x] Zoom controls.
 - [ ] Fullscreen mode.
-- [ ] Canvas resizing.
-- [ ] Context menus.
+- [x] Canvas resizing.
+- [x] Context menus.
 
 ### Canvas engine
 
 - [ ] Drag and drop.
-- [ ] Nested elements.
-- [ ] Element selection.
-- [ ] Multi-selection.
-- [ ] Reordering.
-- [ ] Duplicate elements.
-- [ ] Copy and paste.
-- [ ] Cut and paste.
-- [ ] Delete and restore.
-- [ ] Grouping.
-- [ ] Parent and child selection.
-- [ ] Breadcrumb navigation.
-- [ ] Element highlighting.
-- [ ] Responsive preview.
+- [x] Nested elements.
+- [x] Element selection.
+- [x] Multi-selection. Siblings in Selection tools.
+- [x] Reordering.
+- [x] Duplicate elements.
+- [x] Copy and paste.
+- [x] Cut and paste.
+- [x] Delete and restore.
+- [x] Grouping.
+- [x] Parent and child selection.
+- [x] Breadcrumb navigation.
+- [x] Element highlighting.
+- [x] Responsive preview.
 - [x] Inline text editing.
-- [ ] Element locking.
-- [ ] Element visibility.
+- [x] Element locking. Local editing session only.
+- [x] Element visibility. Breakpoint CSS overrides.
 - [x] Component insertion.
 - [x] CMS data binding.
 
 ### HTML elements
 
-- [ ] Sections.
-- [ ] Containers.
-- [ ] Div blocks.
-- [ ] Headings.
-- [ ] Paragraphs.
-- [ ] Rich text.
-- [ ] Links.
-- [ ] Buttons.
-- [ ] Images.
-- [ ] Picture elements.
+- [x] Sections.
+- [x] Containers.
+- [x] Div blocks.
+- [x] Headings.
+- [x] Paragraphs.
+- [x] Rich text.
+- [x] Links.
+- [x] Buttons. Native popover triggers.
+- [x] Images.
+- [x] Picture elements. Mobile art direction.
 - [x] Videos. Hosted MP4 with an optional transcript.
 - [x] Audio.
 - [x] Lists.
 - [x] Tables.
-- [ ] Forms.
-- [ ] Inputs.
-- [ ] Textareas.
-- [ ] Select fields.
-- [ ] Checkboxes.
-- [ ] Radio buttons.
-- [ ] Navigation.
-- [ ] Header.
-- [ ] Footer.
+- [x] Forms.
+- [x] Inputs.
+- [x] Textareas.
+- [x] Select fields.
+- [x] Checkboxes.
+- [x] Radio buttons.
+- [x] Navigation.
+- [x] Header.
+- [x] Footer.
 - [ ] Main.
-- [ ] Article.
-- [ ] Aside.
-- [ ] Figure.
-- [ ] Details and summary.
-- [ ] SVG.
-- [ ] Custom embeds.
-- [ ] CMS collection lists.
+- [x] Article.
+- [x] Aside.
+- [x] Figure.
+- [x] Details and summary.
+- [x] SVG. Built-in icons.
+- [x] Custom embeds. Restricted static HTML fragments.
+- [x] CMS collection lists.
 
 ### Advanced components
 
@@ -347,7 +347,7 @@ Never hardcode the following in deployments.
 - [x] Dropdown menus.
 - [x] Tabs. Keyboard radio panels.
 - [x] Accordions.
-- [ ] Sliders.
+- [x] Sliders. Five-position image comparisons.
 - [x] Carousels.
 - [x] Modal dialogs. Native HTML commands in supporting browsers.
 - [x] Lightboxes.
@@ -361,7 +361,7 @@ Never hardcode the following in deployments.
 - [x] Breadcrumbs. Editable links.
 - [x] Pagination. Manual page links.
 - [x] Search components.
-- [ ] Cookie consent components.
+- [x] Cookie consent components. Optional first-party analytics only.
 - [x] Accessible mobile menus.
 
 ### Styling capabilities

@@ -1,5 +1,5 @@
 import { crc32, deflateSync } from "node:zlib";
-export function simplePNG(height = 32) {
+export function simplePNG(height = 32, rows = 32) {
   const chunk = (type: string, data: Buffer) => {
     const value = Buffer.alloc(data.length + 12);
     value.writeUInt32BE(data.length);
@@ -16,7 +16,7 @@ export function simplePNG(height = 32) {
   return Buffer.concat([
     Buffer.from("89504e470d0a1a0a", "hex"),
     chunk("IHDR", header),
-    chunk("IDAT", deflateSync(Buffer.alloc(32 * 129), { level: 0 })),
+    chunk("IDAT", deflateSync(Buffer.alloc(rows * 129), { level: 0 })),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }

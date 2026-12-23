@@ -1,3 +1,5 @@
+import { Selection } from "./Selection";
+import { staticEmbed, embedTags } from "../../packages/engine/render";
 import { TableEditor } from "./TableEditor";
 import {
   pattern,
@@ -21,7 +23,7 @@ import {
 } from "../../packages/engine/design";
 import { PageOptions } from "./PageOptions";
 import { contrastIssues } from "../../packages/engine/seo";
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { useStore } from "zustand";
 import {
   DndContext,
@@ -60,6 +62,7 @@ import {
   defaultBreakpoints,
   breakpoints,
   tags,
+  icons,
   containers,
   tree,
   audit,
@@ -79,15 +82,56 @@ import {
 import { Media } from "../admin/Content";
 import { change, history, move } from "./store";
 import "./designer.css";
+function Commands({
+  actions,
+  close,
+}: {
+  actions: [string, () => void][];
+  close: () => void;
+}) {
+  const [filter, search] = useState("");
+  const matches = actions.filter(([name]) =>
+    name.toLowerCase().includes(filter.trim().toLowerCase()),
+  );
+  function run(action: () => void) {
+    close();
+    action();
+  }
+  return (
+    <div className="stack">
+      <input
+        autoFocus
+        aria-label="Find a command or layer"
+        placeholder="Search commands and layers"
+        value={filter}
+        onChange={(e) => search(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && matches[0]) run(matches[0][1]);
+        }}
+      />
+      {matches.length ? (
+        matches.map(([name, action], i) => (
+          <button key={i} onClick={() => run(action)}>
+            {name}
+          </button>
+        ))
+      ) : (
+        <p>No matches</p>
+      )}
+    </div>
+  );
+}
 function Layer({
   b,
   active,
   select,
+  context,
   disabled,
 }: {
   b: Block;
   active: boolean;
   select: () => void;
+  context: () => void;
   disabled: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } =
@@ -107,7 +151,14 @@ function Layer({
           <GripVertical />
         </button>
       )}
-      <button aria-pressed={active} onClick={select}>
+      <button
+        aria-pressed={active}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          context();
+        }}
+        onClick={select}
+      >
         {b.tag} {b.text.slice(0, 13)}
       </button>
     </div>
@@ -219,11 +270,15 @@ export default function Designer({
   const state = useStore(store),
     d = state.present,
     blocks = d.document.blocks;
+  const locks = useRef(new Set<string>());
+  const [lockVersion, bumpLocks] = useState(0);
   const [saved, savePoint] = useState(d),
     [version, V] = useState(page.version),
     [selected, S] = useState(blocks[0]?.id || ""),
     [device, D] = useState<(typeof devices)[number]>("style"),
     [preset, setPreset] = useState<Pattern>("Hero"),
+    [zoom, setZoom] = useState(100),
+    [customWidth, setWidth] = useState(0),
     [preview, P] = useState(false),
     [modal, M] = useState(""),
     [assets, A] = useState<Asset[]>([]),
@@ -315,13 +370,36 @@ export default function Designer({
       active = false;
     };
   }, [sources, base]);
+  function permitted(next: Draft) {
+    const current = store.getState().present.document.blocks;
+    for (const id of locks.current) {
+      const subtree = (list: Block[]) => [
+        list.find((x) => x.id === id),
+        ...tree(list, id),
+      ];
+      const before = subtree(current),
+        after = subtree(next.document.blocks);
+      if (
+        before.length !== after.length ||
+        before.some((node, index) => node !== after[index])
+      ) {
+        W("Unlock the protected layer before changing its contents.");
+        return false;
+      }
+    }
+    return true;
+  }
   function edit(fn: (v: Draft) => void) {
-    if (!editable) return;
+    if (!editable) return false;
     try {
-      store.setState(change(store.getState(), fn));
+      const next = change(store.getState(), fn);
+      if (!permitted(next.present)) return false;
+      store.setState(next);
       W("");
+      return true;
     } catch {
       W("Invalid change. Check the field limits or nesting depth.");
+      return false;
     }
   }
   const update = (patch: Partial<Block>) =>
@@ -333,7 +411,7 @@ export default function Designer({
     });
   function undo() {
     const { past, present, future } = store.getState();
-    if (past.length)
+    if (past.length && permitted(past.at(-1)!))
       store.setState({
         past: past.slice(0, -1),
         present: past.at(-1)!,
@@ -342,7 +420,7 @@ export default function Designer({
   }
   function redo() {
     const { past, present, future } = store.getState();
-    if (future.length)
+    if (future.length && permitted(future[0]))
       store.setState({
         past: [...past, present],
         present: future[0],
@@ -372,6 +450,10 @@ export default function Designer({
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey) {
+        if (e.key.toLowerCase() === "k" && !modal && !view) {
+          e.preventDefault();
+          M("Designer commands");
+        }
         if (e.key === "s") {
           e.preventDefault();
           if (editable && !busy) {
@@ -393,6 +475,51 @@ export default function Designer({
     return () => window.removeEventListener("keydown", keys);
   });
 
+  const commands: [string, () => void][] = [];
+  if (b) {
+    const locked = locks.current.has(b.id);
+    commands.push([
+      locked ? "Unlock layer" : "Lock layer",
+      () => {
+        if (locked) locks.current.delete(b.id);
+        else locks.current.add(b.id);
+        bumpLocks((n) => n + 1);
+        W("");
+      },
+    ]);
+    if (b.parent) commands.push(["Select parent", () => S(b.parent!)]);
+    const visible = b[device]?.display !== "none";
+    commands.push([
+      visible ? "Hide at current breakpoint" : "Clear hidden display",
+      () =>
+        edit((v) => {
+          const x = v.document.blocks.find((x) => x.id === b.id)!;
+          const style = x[device] ?? (x[device] = {});
+          if (visible) style.display = "none";
+          else delete style.display;
+        }),
+    ]);
+  }
+  commands.push(
+    ["Preview page", () => P(true)],
+    [
+      "Reset canvas size",
+      () => {
+        setWidth(0);
+        setZoom(100);
+      },
+    ],
+  );
+  for (const [i, x] of tree(blocks).entries())
+    commands.push([
+      "Select " +
+        (i + 1) +
+        " · " +
+        x.tag +
+        " " +
+        (x.label || x.text).slice(0, 70),
+      () => S(x.id),
+    ]);
   const limits = d.document.breakpoints ?? defaultBreakpoints;
   const previewWidth = {
     style: "100%",
@@ -435,7 +562,10 @@ export default function Designer({
                   ["Desktop", "Tablet", "Phone landscape", "Phone"][i]
                 }
                 aria-pressed={device === mode}
-                onClick={() => D(mode)}
+                onClick={() => {
+                  D(mode);
+                  setWidth(0);
+                }}
               >
                 <Icon
                   style={
@@ -447,6 +577,54 @@ export default function Designer({
               </button>
             );
           })}
+        </div>
+        <div className="row canvas-tools">
+          <select
+            aria-label="Canvas zoom"
+            value={zoom}
+            onChange={(e) => setZoom(Number(e.target.value))}
+          >
+            {[50, 75, 90, 100, 125, 150].map((x) => (
+              <option key={x} value={x}>
+                {x}%
+              </option>
+            ))}
+          </select>
+          <label>
+            {customWidth ? customWidth + " px" : "Auto"}{" "}
+            <input
+              aria-label="Canvas width"
+              type="range"
+              min={320}
+              max={1920}
+              step={10}
+              value={
+                customWidth ||
+                (typeof previewWidth === "number" ? previewWidth : 1200)
+              }
+              onChange={(e) => setWidth(Number(e.target.value))}
+            />
+          </label>
+          <button disabled={!customWidth} onClick={() => setWidth(0)}>
+            Auto width
+          </button>
+          {!view && (
+            <button onClick={() => M("Designer commands")}>Commands</button>
+          )}
+          {document.fullscreenEnabled && (
+            <button
+              onClick={(e) => {
+                const root = document.documentElement;
+                void (
+                  document.fullscreenElement
+                    ? document.exitFullscreen()
+                    : root.requestFullscreen()
+                ).catch(() => W("Fullscreen is unavailable in this browser."));
+              }}
+            >
+              Toggle fullscreen
+            </button>
+          )}
         </div>
         <div className="row">
           {editable && (
@@ -504,6 +682,7 @@ export default function Designer({
         {!view && (
           <aside>
             <h2>Navigator</h2>
+            <Selection blocks={blocks} active={b} select={S} edit={edit} />
             <div className="row">
               <select
                 aria-label="Element type"
@@ -528,22 +707,26 @@ export default function Designer({
                 onClick={() => {
                   const el = element(
                     tag,
-                    tag === "details"
-                      ? "More information"
-                      : containers.includes(tag) ||
-                          [
-                            "img",
-                            "video",
-                            "audio",
-                            "ul",
-                            "ol",
-                            "table",
-                            "rich",
-                            "collection",
-                            "form",
-                          ].includes(tag)
-                        ? ""
-                        : "New text",
+                    tag === "embed"
+                      ? "<p>Custom <strong>HTML</strong></p>"
+                      : tag === "button" || tag === "details"
+                        ? "More information"
+                        : containers.includes(tag) ||
+                            [
+                              "img",
+                              "svg",
+                              "video",
+                              "audio",
+                              "ul",
+                              "ol",
+                              "table",
+                              "rich",
+                              "collection",
+                              "form",
+                              "consent",
+                            ].includes(tag)
+                          ? ""
+                          : "New text",
                     {},
                     b && containers.includes(b.tag)
                       ? b.id
@@ -610,7 +793,11 @@ export default function Designer({
                     b={x}
                     active={x === b}
                     select={() => S(x.id)}
-                    disabled={false}
+                    context={() => {
+                      S(x.id);
+                      M("Designer commands");
+                    }}
+                    disabled={locks.current.has(x.id)}
                   />
                 ))}
               </SortableContext>
@@ -694,13 +881,27 @@ export default function Designer({
             title="Page canvas"
             sandbox="allow-same-origin"
             style={{
-              width: previewWidth,
-              minWidth: device === "style" ? limits.tablet + 1 : previewWidth,
+              zoom: zoom / 100,
+              width: customWidth || previewWidth,
+              minWidth:
+                customWidth ||
+                (device === "style" ? limits.tablet + 1 : previewWidth),
               maxWidth: "none",
             }}
+            key={lockVersion}
             srcDoc={content}
             onLoad={(e) => {
               const frame = e.currentTarget.contentDocument;
+              if (!view)
+                frame?.addEventListener("contextmenu", (e) => {
+                  const id = (e.target as HTMLElement)
+                    .closest('[id^="b"]')
+                    ?.id.slice(1);
+                  if (!id) return;
+                  e.preventDefault();
+                  S(expanded?.owners.get(id) ?? id);
+                  M("Designer commands");
+                });
               if (!view)
                 frame?.addEventListener("dblclick", (event) => {
                   const node = (
@@ -712,6 +913,7 @@ export default function Designer({
                   if (
                     !node ||
                     !block ||
+                    locks.current.has(block.id) ||
                     !["h1", "h2", "h3", "p", "a"].includes(block.tag)
                   )
                     return;
@@ -725,13 +927,16 @@ export default function Designer({
                       W("Use at most 20,000 characters.");
                       return;
                     }
-                    if (text !== block.text)
-                      edit((d) => {
+                    if (
+                      text !== block.text &&
+                      !edit((d) => {
                         const target = d.document.blocks.find(
                           (item) => item.id === block.id,
                         );
                         if (target) target.text = text;
-                      });
+                      })
+                    )
+                      node.textContent = block.text;
                   };
                   node.onblur = () => {
                     node.onblur = null;
@@ -751,7 +956,7 @@ export default function Designer({
                 if (
                   view &&
                   (e.target as HTMLElement).closest(
-                    "summary,button[commandfor],.flow-tabs>label,.flow-steps a",
+                    "summary,button[commandfor],button[popovertarget],.flow-tabs>label,.flow-steps a,.flow-compare>label,form select,form input,form textarea",
                   )
                 )
                   return;
@@ -769,6 +974,11 @@ export default function Designer({
               <>
                 <div className="spread">
                   <h2>{b.tag}</h2>
+                  {locks.current.has(b.id) && (
+                    <button onClick={() => M("Designer commands")}>
+                      Locked
+                    </button>
+                  )}
                   <div className="row">
                     <button
                       aria-label="Duplicate element"
@@ -795,12 +1005,14 @@ export default function Designer({
                       aria-label="Delete element"
                       onClick={() => {
                         const ids = [b, ...tree(blocks, b.id)].map((x) => x.id);
-                        edit((v) => {
-                          v.document.blocks = v.document.blocks.filter(
-                            (x) => !ids.includes(x.id),
-                          );
-                        });
-                        S("");
+                        if (
+                          edit((v) => {
+                            v.document.blocks = v.document.blocks.filter(
+                              (x) => !ids.includes(x.id),
+                            );
+                          })
+                        )
+                          S("");
                       }}
                     >
                       <Trash2 />
@@ -841,25 +1053,61 @@ export default function Designer({
                   </Suspense>
                 ) : (
                   <label>
-                    {b.tag === "details"
-                      ? "Summary"
-                      : b.tag === "table"
-                        ? "Table caption"
-                        : b.tag === "ol" || b.tag === "ul"
-                          ? "List items (one per line)"
-                          : b.tag === "audio"
-                            ? "Audio name"
-                            : b.tag === "video"
-                              ? "Video name"
-                              : b.tag === "img"
-                                ? "Alternative text"
-                                : "Text"}
+                    {b.tag === "figure"
+                      ? "Figure caption"
+                      : b.tag === "svg"
+                        ? "Accessible name (empty for decorative icons)"
+                        : b.tag === "consent"
+                          ? "Privacy notice (requires site-wide analytics opt-in when published)"
+                          : b.tag === "details"
+                            ? "Summary"
+                            : b.tag === "table"
+                              ? "Table caption"
+                              : b.tag === "ol" || b.tag === "ul"
+                                ? "List items (one per line)"
+                                : b.tag === "audio"
+                                  ? "Audio name"
+                                  : b.tag === "video"
+                                    ? "Video name"
+                                    : b.tag === "img"
+                                      ? "Alternative text"
+                                      : "Text"}
                     <textarea
                       maxLength={20000}
                       value={b.text}
                       rows={3}
                       onChange={(e) => update({ text: e.target.value })}
                     />
+                  </label>
+                )}
+                {b.tag === "button" && (
+                  <small>
+                    Add children to this button to show them in a popover. Use
+                    Preview to try it.
+                  </small>
+                )}
+                {b.tag === "embed" && (
+                  <small
+                    role={staticEmbed(b.text) === null ? "alert" : undefined}
+                  >
+                    {staticEmbed(b.text) === null ? "Check the markup. " : ""}
+                    Use balanced lowercase HTML without attributes. Supported
+                    tags include {embedTags.join(", ")}.
+                  </small>
+                )}
+                {b.tag === "svg" && (
+                  <label>
+                    Icon
+                    <select
+                      value={b.icon ?? "check"}
+                      onChange={(e) =>
+                        update({ icon: e.target.value as Block["icon"] })
+                      }
+                    >
+                      {icons.map((icon) => (
+                        <option key={icon}>{icon}</option>
+                      ))}
+                    </select>
                   </label>
                 )}
                 {b.cells && (
@@ -921,9 +1169,24 @@ export default function Designer({
                             ? "Change small image"
                             : "Choose small image"}
                         </button>
+                        <button onClick={() => M("Mobile crop")}>
+                          {b.mobileCrop
+                            ? "Replace mobile crop"
+                            : "Choose mobile crop"}
+                        </button>
+                        <small>
+                          {b.mobileCrop
+                            ? "A separate crop replaces the image at the phone breakpoint."
+                            : "Choose a smaller copy or a different crop for phones."}
+                        </small>
                         {b.smallImage && (
                           <button
-                            onClick={() => update({ smallImage: undefined })}
+                            onClick={() =>
+                              update({
+                                smallImage: undefined,
+                                mobileCrop: undefined,
+                              })
+                            }
                           >
                             Remove small image
                           </button>
@@ -1043,6 +1306,7 @@ export default function Designer({
                         "accordion",
                         "tabs",
                         "carousel",
+                        "slider",
                         "dialog",
                         "lightbox",
                       ].map((k) => (
@@ -1466,12 +1730,24 @@ export default function Designer({
       </div>
       {modal && (
         <Modal title={modal} close={() => M("")}>
-          {modal === "Choose image" || modal === "Responsive image" ? (
+          {modal === "Designer commands" ? (
+            <Commands actions={commands} close={() => M("")} />
+          ) : modal === "Mobile crop" ||
+            modal === "Choose image" ||
+            modal === "Responsive image" ? (
             <Media
               base={base}
               edit={editable}
               pick={(a) => {
-                if (modal === "Responsive image") {
+                if (modal === "Mobile crop") {
+                  if (a.id === b?.image) {
+                    window.alert(
+                      "Choose a different image for the mobile crop.",
+                    );
+                    return;
+                  }
+                  update({ smallImage: a.id, mobileCrop: true });
+                } else if (modal === "Responsive image") {
                   const full = assets.find((x) => x.id === b?.image);
                   if (
                     !full ||
@@ -1484,11 +1760,12 @@ export default function Designer({
                     );
                     return;
                   }
-                  update({ smallImage: a.id });
+                  update({ smallImage: a.id, mobileCrop: undefined });
                 } else
                   update({
                     image: a.id,
                     smallImage: undefined,
+                    mobileCrop: undefined,
                     text: a.alt || b?.text || "",
                   });
                 void run(refresh);
