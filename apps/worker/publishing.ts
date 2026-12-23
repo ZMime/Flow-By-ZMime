@@ -1,3 +1,6 @@
+import { draftSearchAudit } from "./searchAudit";
+import { policy, changePolicy } from "./guard";
+import { inspectOutput } from "../../packages/engine/performance";
 import { clipResponse } from "./clips";
 import { readPath, pagePath } from "../../packages/engine/paths";
 import { passwordForm, protectedPages, unlock } from "./pageAccess";
@@ -44,13 +47,17 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { access, audit, fail, query, type App, type C } from "./service";
 import { decode } from "./content";
-import { resolveDocument } from "../../packages/engine/design";
+import {
+  resolveSiteDocument,
+  type Landmarks,
+} from "../../packages/engine/design";
 import { measure } from "./analytics";
 import { receive } from "./forms";
 import {
   formReady,
   faqEntries,
   audit as inspect,
+  accessibilityIssues,
   type Asset,
   type Page,
 } from "../../packages/engine";
@@ -217,7 +224,10 @@ export async function publicRoute(c: C) {
   if (canMeasure && c.req.method === "GET" && !resource && !png && !xml && !txt)
     measure(c, id, path, started);
   const headers = new Headers(response.headers);
-  headers.set("Cache-Control", "no-cache");
+  headers.set(
+    "Cache-Control",
+    png || resource ? "public, max-age=31536000, immutable" : "no-cache",
+  );
   if (
     resource &&
     (path.endsWith(".mp4") || path.endsWith(".wav")) &&
@@ -362,9 +372,12 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   ).results;
   const design = await designFor(c, s.id);
   const plugins = await extensionsFor(c, s.id);
+  const landmarks = new Map<string, Landmarks>();
   for (const p of pages) {
     try {
-      p.document = resolveDocument(p.document, design.data).document;
+      const expanded = resolveSiteDocument(p.document, design.data);
+      p.document = expanded.document;
+      landmarks.set(p.id, expanded.landmarks);
     } catch {
       fail(400, "Check linked components and page size on " + p.title);
     }
@@ -413,7 +426,9 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       ).all<{ id: string; bytes: number }>()
     ).results.map((r) => [r.id, r.bytes]),
   );
+  const guard = await policy(c.env, s.id);
   const weights: {
+    diagnostics: ReturnType<typeof inspectOutput> & { accessibility: number };
     page: string;
     slug: string;
     html: number;
@@ -520,11 +535,11 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
           p.title + " · Link to missing page /" + (block.href || ""),
         );
     }
+    const contrast = contrastIssues(p, design.data);
+    const findings = inspect(p);
     warnings.push(
       ...extensionIssues(plugins, p),
-      ...[...inspect(p), ...contrastIssues(p, design.data)].map(
-        (issue) => p.title + " · " + issue,
-      ),
+      ...[...findings, ...contrast].map((issue) => p.title + " · " + issue),
     );
     const variants = group(p);
     if (variants.length && language(p) === s.locale) {
@@ -537,6 +552,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
         );
     }
     const search = p.document.search;
+    if (search?.icon) media.add(search.icon);
     if (search?.icon && !assets.some((a) => a.id === search.icon))
       fail(400, "Choose a site image for the favicon.");
     if (
@@ -595,6 +611,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
         recordFiles,
         directory,
         preferences: preferenceURL,
+        landmarks: landmarks.get(p.id),
       },
       base + "_submit/" + release + "/" + p.id + "/",
       variants,
@@ -613,10 +630,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
           '"></head>',
       );
     if (consent && !p.document.blocks.some((b) => b.tag === "consent"))
-      html = html.replace(
-        "</main></body>",
-        privacyNotice(preferenceURL) + "</main></body>",
-      );
+      html = html.replace("</main>", privacyNotice(preferenceURL) + "</main>");
     const htmlBytes = new TextEncoder().encode(html).length;
     const fonts = resources
       .filter((x) => p.document.blocks.some((b) => b.fontFile === x.id))
@@ -634,13 +648,22 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
           (a) =>
             recordFiles.has(a.id) ||
             a.id === cover ||
+            a.id === search?.icon ||
             p.document.blocks.some(
               (b) => b.image === a.id || b.smallImage === a.id,
             ),
         )
         .reduce((sum, a) => sum + a.bytes, 0);
     const images = pageBytes - htmlBytes - fonts - clips;
+    const diagnostics = {
+      ...inspectOutput(html, base),
+      accessibility: contrast.length + accessibilityIssues(p).length,
+    };
+    warnings.push(
+      ...diagnostics.issues.map((issue) => p.title + " · " + issue),
+    );
     weights.push({
+      diagnostics,
       page: p.id,
       slug: p.slug,
       html: htmlBytes,
@@ -648,9 +671,9 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       fonts,
       clips,
       total: pageBytes,
-      overBudget: pageBytes > 200000,
+      overBudget: pageBytes > guard.budget,
       recommendation:
-        pageBytes <= 200000
+        pageBytes <= guard.budget
           ? "Within the static byte budget."
           : clips > 0 && clips >= images && clips >= htmlBytes
             ? "Shorten clips or reduce their resolution."
@@ -658,9 +681,12 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
               ? "Resize large images or remove unused placements."
               : "Reduce repeated sections or collection items.",
     });
-    if (pageBytes > 200000)
+    if (pageBytes > guard.budget)
       warnings.push(
-        p.title + " · HTML, fonts, clips and images exceed 200 KB.",
+        p.title +
+          " · Page exceeds the workspace budget of " +
+          guard.budget +
+          " bytes.",
       );
     if (locked.includes(p.id) && !previewBase) {
       add("private/" + p.id + ".html", html);
@@ -742,6 +768,21 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       409,
       "Shared content, design or site settings changed. Review a full release.",
     );
+  const peak = Math.max(
+    0,
+    ...weights.map((w) => w.total),
+    ...Array.from(files, ([name, value]) =>
+      name.startsWith("pages/_archive")
+        ? new TextEncoder().encode(value).length
+        : 0,
+    ),
+  );
+  if (peak > guard.budget && weights.every((w) => !w.overBudget))
+    warnings.push(
+      "A generated archive exceeds the workspace page size budget.",
+    );
+  if (peak > guard.budget && guard.strict)
+    warnings.push("Release blocked by the workspace page size budget.");
   return {
     consent,
     locked,
@@ -753,16 +794,20 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     files,
     routes,
     report: {
-      blocked: checks.some((check) => check.blocking),
+      guard,
+      peak,
+      blocked:
+        (guard.strict && peak > guard.budget) ||
+        checks.some((check) => check.blocking),
       weights,
       base,
       bytes,
       warnings,
       versions: [
         ...pages.map((p) => p.id + ":" + p.version),
-        baseline
-          ? digest(JSON.stringify([shared, baseline.id, selected]))
-          : shared,
+        digest(
+          JSON.stringify([shared, baseline?.id, selected, guard, s.workspace]),
+        ),
       ],
       count: pages.length,
     },
@@ -851,6 +896,12 @@ publishing.get("/preview/*", async (c) => {
       ),
   );
 });
+publishing.post("/performance-policy", changePolicy);
+publishing.get("/search-audit", async (c) => {
+  const site = await access(c);
+  c.header("Cache-Control", "private, no-store");
+  return c.json(await draftSearchAudit(c, site.id));
+});
 publishing.get("/report", async (c) => {
   const s = await access(c);
   const selected = uuid.optional().parse(c.req.query("page"));
@@ -899,10 +950,13 @@ export async function publishRelease(
   if (report.blocked)
     fail(
       409,
-      "Resolve blocking extension checks in release review before building a release.",
+      report.guard.strict && report.peak > report.guard.budget
+        ? "Reduce the largest page to the workspace budget before releasing."
+        : "Resolve blocking extension checks in release review before building a release.",
     );
   const dir = prefix(s.id, id);
   const manifest: Manifest = {
+    peak: report.peak,
     consent,
     locked,
     shared,
@@ -957,7 +1011,7 @@ export async function publishRelease(
   await c.env.DB.batch([
     query(
       c,
-      "INSERT INTO releases SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sites WHERE id=? AND workspace=? AND archived=0) AND coalesce((SELECT version FROM site_extensions WHERE site=?),0)=?",
+      "INSERT INTO releases SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sites WHERE id=? AND workspace=? AND archived=0) AND coalesce((SELECT version FROM site_extensions WHERE site=?),0)=? AND coalesce((SELECT version FROM performance_policy WHERE workspace=?),0)=?",
       s.id,
       id,
       Date.now(),
@@ -969,6 +1023,8 @@ export async function publishRelease(
       s.workspace,
       s.id,
       plugins.version,
+      s.workspace,
+      report.guard.version,
     ),
     ...queueRelease(c.env, plugins, s.id, id, Date.now()),
     query(

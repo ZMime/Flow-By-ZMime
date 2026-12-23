@@ -5,7 +5,7 @@ For a fresh remote trial, first select an authorized isolated account and approv
 
 ## Reproducible tests
 
-- pnpm test runs 123 unit tests and ten update-manager and recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
+- pnpm test runs 129 unit tests and ten update-manager and recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.
 - pnpm e2e starts local Cloudflare bindings. Playwright generates throwaway signing keys for the OAuth resource server and a separate Ed25519 pair for release notices. Neither private key is committed or supplied to a deployed app. The public site test checks sandbox CSP and loads the same HTML into a separate local document for axe.
 - pnpm performance uses the shared compiler to generate 13 test HTML files, verifies transfer budgets and the absence of scripts, then runs Lighthouse CI locally with three mobile loads per file. No report upload. Use an idle machine. Results are under .lighthouseci and output/performance.
 
@@ -68,3 +68,7 @@ The unit suite validates PCM headers, alignment and lengths, rejects mismatched 
 The browser suite exercises canvas zoom and width, right-click commands, a denied delete while locked, keyboard visibility changes, grouping, copy, cut, paste and undo. Published HTML tests use arrow keys on independent comparison controls and Enter and Escape on popovers. JavaScript-disabled form tests reject an unlisted value and verify the accepted choice labels and values in the inbox. Unit tests cover duplicate and conditional answers and restricted embed markup.
 
 The isolated CMS run publishes a two-image comparison inside a figure and checks a mobile crop in the browser and relative source URLs in the ZIP. It checks permission changes, invalid and foreign-origin submissions, scoped HttpOnly cookie deletion, and page and accepted-form counts before, during and after permission. The consent API uses browser-local state. The existing page version race and role checks protect edits to these blocks.
+
+## Release review and accessibility
+
+The local CMS scenario verifies manager-only workspace policy changes, invalid budgets, conflicting creates, stale reviews, strict publication denial and activation refusal with an unchanged live ETag. The site browser run verifies viewer access to the assigned draft SEO report and denial on a different site. It checks field-specific public errors without submitted answers, responsive dimension variables, conflicting design writes and assignment of shared header and footer components. The keyboard scenario tabs to Skip to content and checks focus on the main heading. The static checks cover all 13 generated starter pages. See PERFORMANCE_BUDGETS.md for the separate Lighthouse results.

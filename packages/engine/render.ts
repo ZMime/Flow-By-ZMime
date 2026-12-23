@@ -23,6 +23,7 @@ export const escape = (v: string) =>
     .replaceAll("'", "&#39;");
 function rules(style: Style) {
   const {
+    properties,
     fluidMin,
     fontSize,
     shadow,
@@ -56,6 +57,7 @@ function rules(style: Style) {
       "px)";
   }
   return Object.entries({
+    ...properties,
     ...fixed,
     ...(gradient ? { backgroundImage: gradient } : {}),
     ...(rotation !== undefined ? { rotate: rotation + "deg" } : {}),
@@ -115,6 +117,28 @@ function styled(id: string, style: Style) {
         "}";
     }
   return css;
+}
+// Group only plain ID rules within the same breakpoint. Stateful and container
+// rules keep their original order because they can also match descendants.
+function breakpointCSS(items: { id: string; style: Style }[]) {
+  const groups = new Map<string, string[]>();
+  const other: string[] = [];
+  for (const { id, style } of items) {
+    if (style.states || style.transitionMs !== undefined || style.compactAt) {
+      other.push(styled(id, style));
+      continue;
+    }
+    const body = rules(style);
+    if (!body) continue;
+    const ids = groups.get(body) ?? [];
+    ids.push("#b" + id);
+    groups.set(body, ids);
+  }
+  return (
+    Array.from(groups, ([body, ids]) => ids.join(",") + "{" + body + "}").join(
+      "",
+    ) + other.join("")
+  );
 }
 function richHTML(doc: Block["rich"]) {
   return doc?.content
@@ -277,11 +301,11 @@ export function render(
     css +=
       "form{max-width:36rem}form label{display:block;margin:.8rem 0}form select,form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form select,form input:not([type=checkbox]):not([type=radio]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
   for (const key of devices) {
-    const styles = blocks
-      .map((b) => ({ id: b.id, style: stylesFor(b, key, context.library) }))
-      .filter((b) => Object.keys(b.style).length)
-      .map((b) => styled(b.id, b.style))
-      .join("");
+    const styles = breakpointCSS(
+      blocks
+        .map((b) => ({ id: b.id, style: stylesFor(b, key, context.library) }))
+        .filter((b) => Object.keys(b.style).length),
+    );
     if (styles)
       css +=
         key === "style"
@@ -346,8 +370,20 @@ export function render(
       ">"
     );
   }
+  const outside = new Set(Object.values(context.landmarks ?? {}));
+  for (const b of blocks)
+    if (b.parent && outside.has(b.parent)) outside.add(b.id);
+  const skipTarget =
+    selected === undefined
+      ? blocks.find((b) => b.tag === "h1" && !outside.has(b.id))
+      : undefined;
+  if (selected === undefined)
+    css +=
+      ":focus-visible{outline:3px solid #1655cf;outline-offset:3px;box-shadow:0 0 0 3px white}.flow-skip{position:absolute;inset-inline-start:1rem;top:-10rem;z-index:2147483647;padding:.65em 1em;color:white;background:#172347}.flow-skip:focus{top:1rem}";
+  let prioritized = false;
   function html(b: Block): string {
-    const attrs = ' id="b' + b.id + '"',
+    const attrs =
+        ' id="b' + b.id + '"' + (b === skipTarget ? ' tabindex="-1"' : ""),
       tag = b.tag === "rich" ? "div" : b.tag;
     if (selected === undefined && b.widget) {
       const widget = widgetHTML(b, blocks, attrs, html, escape);
@@ -693,6 +729,8 @@ export function render(
       const a = assets.find((a) => a.id === b.image);
       const small = assets.find((x) => x.id === b.smallImage);
       const crop = small && b.mobileCrop;
+      const priority = a && !prioritized;
+      if (priority) prioritized = true;
       return a
         ? (crop
             ? '<picture><source media="(max-width: ' +
@@ -724,7 +762,7 @@ export function render(
                 'px"'
               : "") +
             attrs +
-            (blocks.find((item) => item.tag === "img") === b
+            (priority
               ? ' fetchpriority="high"'
               : ' loading="lazy" decoding="async"') +
             ' src="' +
@@ -913,7 +951,27 @@ export function render(
           article.tags.map((t) => "#" + escape(t)).join(" ") +
           "</footer>"
         : "";
-  const content = children(null);
+  prioritized = !!featured;
+  const roots = blocks.filter((b) => b.parent === null);
+  const header = roots.find((b) => b.id === context.landmarks?.header);
+  const footer = roots.find((b) => b.id === context.landmarks?.footer);
+  const content = roots
+    .filter((b) => b !== header && b !== footer)
+    .map(html)
+    .join("");
+  prioritized = true;
+  const top = header ? html(header) : "";
+  const bottom = footer ? html(footer) : "";
+  const skip =
+    skipTarget &&
+    (switcher ||
+      crumbs ||
+      contents ||
+      blocks.some((b) => b.tag === "nav" || b.tag === "header"))
+      ? '<a class="flow-skip" href="#b' +
+        skipTarget.id +
+        '">Skip to content</a>'
+      : "";
   return (
     '<!doctype html><html lang="' +
     escape(lang) +
@@ -961,7 +1019,10 @@ export function render(
     crumbList +
     "<style>" +
     css +
-    "</style></head><body><main>" +
+    "</style></head><body>" +
+    skip +
+    top +
+    "<main>" +
     switcher +
     crumbs +
     (event
@@ -976,6 +1037,8 @@ export function render(
     (page.kind === "post"
       ? "<article>" + details + cover + contents + content + tags + "</article>"
       : content) +
-    "</main></body></html>"
+    "</main>" +
+    bottom +
+    "</body></html>"
   );
 }

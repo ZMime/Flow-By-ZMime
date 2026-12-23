@@ -120,3 +120,11 @@ Lists use one plain-text entry per line. Table cells are bounded rectangular arr
 ## Visitor preferences
 
 A consent block anywhere in the expanded page tree adds an opt-in flag to the review digest, immutable manifest and active pointer. Scheduled activation and rollback read the target manifest. Legacy manifests omit the flag. Public HTML remains cacheable and identical for everyone. Each eligible request checks permission before invoking analytics. The separate preferences response is private and uncached. It accepts only same-origin form posts and returns to a validated site path. The site-scoped HttpOnly cookie stores a shared affirmative value for up to 180 days. A missing flag on a request to a gated release suppresses metrics without changing form delivery.
+
+## Release size policy
+
+Migration 0036 adds an optional versioned policy per workspace. The API checks workspace membership and the current site assignment in the write statement. The audit entry and policy update share a D1 transaction. Review digests include the policy and workspace. Release insertion checks the policy version again. The immutable manifest records the maximum estimated size. Activation, including rollback and scheduled activation, reads the current site's workspace policy before the conditional R2 write. This prevents a stale release from evading a stricter current budget. D1 and R2 remain separate services, so a policy change after that read can race with activation. No policy change takes an existing site offline.
+
+## Shared page landmarks
+
+Site design records can reference a header and footer component by ID. The component root must match its chosen landmark. Whole-page compilation inserts temporary instances with deterministic IDs outside the authored tree and runs the usual component expansion limits. The renderer places those roots before and after main. Linked component and layout changes increment the existing design revision, which requires a full release. Library merges preserve existing assignments. Generated archive pages and system screens keep separate templates.

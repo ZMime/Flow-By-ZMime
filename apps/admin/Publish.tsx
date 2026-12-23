@@ -19,6 +19,8 @@ type Releases = {
   }[];
 };
 type Report = {
+  guard: { version: number; strict: boolean; budget: number };
+  peak: number;
   weights: {
     page: string;
     slug: string;
@@ -28,6 +30,9 @@ type Report = {
     clips: number;
     total: number;
     recommendation: string;
+    diagnostics: ReturnType<
+      typeof import("../../packages/engine/performance").inspectOutput
+    > & { accessibility: number };
   }[];
   warnings: string[];
   bytes: number;
@@ -37,6 +42,10 @@ type Report = {
   base: string;
 };
 export default function Publish({ site }: { site: Site }) {
+  const [search, setSearch] =
+    useState<
+      ReturnType<typeof import("../../packages/engine/seo").searchAudit>
+    >();
   const [single, choose] = useState(""),
     [options, setOptions] = useState<
       { id: string; title: string; archived: number }[]
@@ -108,6 +117,14 @@ export default function Publish({ site }: { site: Site }) {
             <History />
             Releases
           </button>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => setSearch(await api(base + "search-audit")))
+            }
+          >
+            SEO audit
+          </button>
           {allowed && state?.active && (
             <label>
               Release scope
@@ -155,6 +172,46 @@ export default function Publish({ site }: { site: Site }) {
           </button>
         </div>
       </div>
+      {search && (
+        <Modal title="Draft SEO audit" close={() => setSearch(undefined)}>
+          <p>
+            {search.sitemap.length} of {search.pages.length} pages eligible for
+            the sitemap · {search.broken.length} broken internal links
+          </p>
+          <p>
+            Based on saved drafts and explicit page links. Search engines decide
+            what appears in results.
+          </p>
+          {search.site.map((message, i) => (
+            <p key={i}>{message}</p>
+          ))}
+          {search.broken.map((l, i) => (
+            <p key={i}>
+              Missing destination from /{l.from} to /{l.to}
+            </p>
+          ))}
+          {search.pages.map((item) => (
+            <details key={item.id}>
+              <summary>
+                {item.title} · /{item.slug} · {item.issues.length} page warnings
+              </summary>
+              <p>
+                {item.indexed ? "Included in sitemap" : "Excluded from sitemap"}{" "}
+                · {item.incoming} linking pages
+              </p>
+              {item.issues.map((message, i) => (
+                <p key={i}>{message}</p>
+              ))}
+              {item.suggestions.length > 0 && (
+                <p>
+                  Consider adding a link from{" "}
+                  {item.suggestions.map((x) => "/" + x).join(", ")}.
+                </p>
+              )}
+            </details>
+          ))}
+        </Modal>
+      )}
       {!report && !past && error}
       {report && (
         <Modal title="Review website" close={() => R(undefined)}>
@@ -171,10 +228,72 @@ export default function Publish({ site }: { site: Site }) {
             {Math.ceil(report.bytes / 1024)} KB total
           </p>
           <details>
+            <summary>
+              Performance Guard · {report.guard.strict ? "Strict" : "Advisory"}{" "}
+              · {report.guard.budget.toLocaleString()} bytes
+            </summary>
+            <p>
+              Largest page including generated archives ·{" "}
+              {report.peak.toLocaleString()} bytes. Strict mode blocks new
+              releases and activation of oversized or unmeasured releases across
+              this workspace. Existing live pages stay online.
+            </p>
+            {can(site.role, "manage") && (
+              <form
+                key={report.guard.version}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const data = new FormData(e.currentTarget);
+                  if (
+                    !confirm(
+                      "Apply this page size policy to every website in this workspace?",
+                    )
+                  )
+                    return;
+                  void run(async () => {
+                    await api(base + "performance-policy", {
+                      workspace: site.workspace,
+                      version: report.guard.version,
+                      budget: Number(data.get("budget")),
+                      strict: data.has("strict"),
+                    });
+                    R(
+                      await api(
+                        base + "report" + (single ? "?page=" + single : ""),
+                      ),
+                    );
+                  });
+                }}
+              >
+                <label>
+                  Maximum bytes per page
+                  <input
+                    required
+                    name="budget"
+                    type="number"
+                    min={1000}
+                    max={200000}
+                    defaultValue={report.guard.budget}
+                  />
+                </label>
+                <label>
+                  <input
+                    name="strict"
+                    type="checkbox"
+                    defaultChecked={report.guard.strict}
+                  />{" "}
+                  Enforce workspace budget
+                </label>
+                <button disabled={busy}>Save workspace policy</button>
+              </form>
+            )}
+          </details>
+          <details>
             <summary>Page sizes</summary>
             <p>
               Uncompressed HTML, hosted fonts, full clips and unique images per
-              page. The target is 200,000 bytes. Network and device speed are
+              page. CSS and inline JavaScript are included in HTML. Diagnostics
+              are estimates from generated markup. Network and device speed are
               unmeasured.
             </p>
             {report.weights.map((w) => (
@@ -186,6 +305,18 @@ export default function Publish({ site }: { site: Site }) {
                   HTML {w.html.toLocaleString()} · Images{" "}
                   {w.images.toLocaleString()} · Fonts {w.fonts.toLocaleString()}{" "}
                   · Clips {w.clips.toLocaleString()}
+                </p>
+                <p>
+                  CSS {w.diagnostics.css.toLocaleString()} bytes · Inline
+                  JavaScript {w.diagnostics.javascript} bytes ·{" "}
+                  {w.diagnostics.elements} elements
+                </p>
+                <p>
+                  {w.diagnostics.blocking} blocking resources ·{" "}
+                  {w.diagnostics.externalScripts} external scripts (
+                  {w.diagnostics.thirdPartyScripts} third-party) ·{" "}
+                  {w.diagnostics.unstable} unsized media ·{" "}
+                  {w.diagnostics.accessibility} accessibility warnings
                 </p>
                 <small>{w.recommendation}</small>
               </div>

@@ -692,10 +692,28 @@ export function tree(blocks: Block[], parent: string | null = null): Block[] {
     .filter((b) => b.parent === parent)
     .flatMap((b) => [b, ...tree(blocks, b.id)]);
 }
-export function audit(page: Draft) {
-  const { blocks, description } = page.document;
+export function accessibilityIssues(page: Draft) {
+  const { blocks } = page.document;
   const issues: string[] = [];
-  if (!description) issues.push("Add a search description.");
+  if (blocks.some((b) => b.tag === "a" && !b.text.trim()))
+    issues.push("Give each link a descriptive name.");
+  const headings = tree(blocks).filter((b) =>
+    ["h1", "h2", "h3"].includes(b.tag),
+  );
+  if (
+    headings.some(
+      (b, i) => Number(b.tag[1]) > 1 + Number(headings[i - 1]?.tag[1] ?? 0),
+    )
+  )
+    issues.push("Avoid skipping heading levels.");
+  if (headings.some((b) => !b.text.trim()))
+    issues.push("Give every heading a name.");
+  if (
+    blocks.some(
+      (b) => ["video", "audio"].includes(b.tag) && !b.transcript?.trim(),
+    )
+  )
+    issues.push("Provide transcripts for audio and video.");
   if (blocks.filter((b) => b.tag === "h1").length !== 1)
     issues.push("Use one main heading.");
   if (blocks.some((b) => b.tag === "img" && !b.text.trim()))
@@ -708,6 +726,12 @@ export function audit(page: Draft) {
     )
   )
     issues.push("Choose a hosted clip and name each video or audio element.");
+  return issues;
+}
+export function audit(page: Draft) {
+  const { blocks, description } = page.document;
+  const issues = accessibilityIssues(page);
+  if (!description) issues.push("Add a search description.");
   if (blocks.length > 100) issues.push("Consider simplifying the page layout.");
   return issues;
 }

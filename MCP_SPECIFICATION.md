@@ -95,7 +95,7 @@ Decode each base64 chunk and append it at the returned byte offset. Repeat with 
 
 ## Flow authorization server
 
-For the built-in option, apply migrations through 0035 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
+For the built-in option, apply migrations through 0036 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
 
 ```json
 [
@@ -153,3 +153,9 @@ get_seo_metadata returns the optional search object. update_seo_metadata can rep
 The clip collection field accepts a site-owned MP4 resource ID uploaded through Media. The video field continues to hold an HTTPS link. Page history includes slug values. The search object accepts canonical as a site-relative path without a leading slash, with the empty string for Home. Omit canonical for the page's own URL. It also accepts nofollow, nosnippet and noimageindex booleans. Performance reports include clips in bytes. Collection-to-page generation is available in the dashboard to editors. A collections-only MCP connection cannot use it to write drafts.
 
 The local suite also exercises an independent HTTP client using JSON-RPC initialization, initialized notification, ping, tool discovery and permitted and denied page reads. This client uses the negotiated protocol header and a short-lived local test grant. Hosted OAuth clients and vendor-specific user interfaces still need field validation.
+
+## Performance and search review
+
+The performance report includes the workspace budget, enforcement mode, release blocking status and per-page diagnostics. CSS and inline JavaScript are measured in UTF-8 bytes. JSON-LD is excluded from executable JavaScript. The performance audit returns pages flagged by diagnostics as well as over-budget pages. Optimization suggestions use the configured budget. Only the workspace administration UI can change policy through the authenticated management endpoint.
+
+The site SEO audit shares the dashboard's draft analysis. It expands linked components, excludes protected and custom 404 pages from sitemap candidates, and returns link suggestions for indexable pages with no incoming explicit links. No external crawl is performed.

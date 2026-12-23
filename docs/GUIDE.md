@@ -364,3 +364,23 @@ Select **radio** or **select** as the field type. Enter 2 to 12 distinct choices
 Add a **consent** element to any page and review a full release. This requires permission across that release, including pages without the element. Edit its introductory text if needed. Visitors open **Privacy choices** to allow analytics for 180 days or withdraw permission. Flow stores only a yes flag scoped to the site and host. Declining deletes it. Do Not Track and Global Privacy Control still suppress metrics.
 
 The operator must also configure analytics storage and a manager must enable counting. Missing cookies can reduce counts. Messages are delivered independently of analytics permission. The setting covers Flow analytics only. Removing the last consent element or activating a release without one restores the site's ordinary analytics behavior. Check this before rollback. Exported pages link to live preferences.
+
+## Find search issues before publishing
+
+Open **SEO audit** beside Releases to check up to 25 saved pages and posts. Expand a page to see its sitemap eligibility, incoming links, suggested places to add links and page warnings. The report works even when a conflicting redirect or incomplete structured data prevents publication. It checks explicit internal links in the expanded document. Generated menus, external destinations and search engine indexing can differ.
+
+## Review performance and set workspace limits
+
+Open **Publish** or **Review site**, then expand **Page sizes**. The byte estimate includes uncompressed HTML, unique referenced images, fonts and full media clips. CSS and inline script sizes are components of the HTML total. Unsized media can cause layout shifts. Static warnings do not measure visitor loading time.
+
+Workspace owners and administrators can expand **Performance Guard**, choose a maximum of 1,000 to 200,000 bytes per page, optionally select **Enforce workspace budget**, and save. This applies to every site in the workspace. Advisory mode lists warnings. Strict mode also blocks building oversized releases and activating oversized or unmeasured releases, including scheduled switches. Review any pending schedules first. Other diagnostics remain advisory.
+
+## Reuse CSS dimensions
+
+Under **Size and positioning**, enter one name and dimension per line, such as `--flow-card: 24rem`. Use `var(--flow-card, 80%)` as a width on the same element or its children. Change the property at another breakpoint to override it there. Each style can define up to 12 properties. Values must be literal dimensions. Use lowercase letters, digits and hyphens after the required `--flow-` prefix, starting with a letter.
+
+## Global header and footer
+
+Create a header or footer in the designer, add its contents and save that selection as a component. Remove the original from the page if you only want one copy. In **Site library → Global header and footer**, select the matching component. The choice saves to the shared site library immediately. Choose None to clear it. The editing canvas shows local elements. Preview includes the global layout.
+
+Review and publish the whole website to apply a changed shared layout. Global elements count toward the existing size, nesting and form limits. Protected pages still require text-only layouts. Headers and footers appear outside the main landmark on authored pages and posts. Generated blog archives, password prompts and system pages keep their own layout. Merging a shared library keeps the destination site's selections.

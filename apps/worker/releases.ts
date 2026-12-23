@@ -1,3 +1,4 @@
+import { policy } from "./guard";
 import { protectedPages } from "./pageAccess";
 import { createHash } from "node:crypto";
 import { zipSync, strToU8 } from "fflate";
@@ -9,6 +10,7 @@ export const prefix = (site: string, id: string) =>
   "sites/" + site + "/releases/" + id + "/";
 export const pointer = (site: string) => "sites/" + site + "/active.json";
 export type Manifest = {
+  peak?: number;
   consent?: boolean;
   locked?: string[];
   shared?: string;
@@ -30,6 +32,15 @@ export async function setLive(
   let consent = false;
   if (id) {
     const manifest = await manifestFor(env, site, id);
+    const guard = await policy(env, site);
+    if (
+      guard.strict &&
+      (manifest?.peak === undefined || manifest.peak > guard.budget)
+    )
+      fail(
+        409,
+        "This release exceeds the workspace budget or predates Performance Guard. Review a new release.",
+      );
     const protectedIds = await protectedPages(env, site);
     if (!manifest && protectedIds.size)
       fail(409, "Legacy releases cannot verify page protection.");

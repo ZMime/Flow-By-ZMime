@@ -159,7 +159,7 @@ export function workflows(
     get_performance_report:
       "Estimate static sizes across active drafts. No field measurements.",
     audit_performance:
-      "Find pages over the 200,000 byte uncompressed HTML and image budget.",
+      "Find pages over the workspace budget or with static performance and accessibility warnings.",
     suggest_optimizations:
       "Suggest changes for the largest over-budget draft pages.",
   };
@@ -185,19 +185,26 @@ export function workflows(
         return output({
           basis:
             "Uncompressed HTML and unique images, hosted fonts and full clips per page",
-          budget: 200000,
+          budget: report.guard.budget,
+          strict: report.guard.strict,
+          releaseBlocked: report.blocked,
           fieldMetrics: null,
           checked: entries.length,
           overBudget: over.length,
           pages:
             tool === "audit_performance"
-              ? over
+              ? entries.filter(
+                  (w) =>
+                    w.overBudget ||
+                    w.diagnostics.issues.length ||
+                    w.diagnostics.accessibility,
+                )
               : tool === "suggest_optimizations"
                 ? over.map(({ page, slug, recommendation, total }) => ({
                     page,
                     slug,
                     recommendation,
-                    excess: total - 200000,
+                    excess: total - report.guard.budget,
                   }))
                 : entries,
         });

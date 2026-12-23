@@ -16,6 +16,7 @@ import {
   initial,
   instantiate,
   resolveDocument,
+  resolveSiteDocument,
   detach,
   type Design,
   type Collection,
@@ -339,7 +340,9 @@ export default function Designer({
   }, [dirty]);
   const expanded = (() => {
     try {
-      return resolveDocument(d.document, design.data);
+      return view
+        ? resolveSiteDocument(d.document, design.data)
+        : { ...resolveDocument(d.document, design.data), landmarks: undefined };
     } catch {
       return null;
     }
@@ -536,7 +539,12 @@ export default function Designer({
         location.origin + "/api/v1/" + base + "media/",
         assets,
         view ? undefined : selected,
-        { library: design.data, records, directory },
+        {
+          library: design.data,
+          records,
+          directory,
+          landmarks: expanded.landmarks,
+        },
         undefined,
         [],
         undefined,

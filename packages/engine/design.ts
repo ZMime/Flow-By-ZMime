@@ -46,6 +46,8 @@ const variable = z
 export type Variable = z.infer<typeof variable>;
 export const library = z
   .strictObject({
+    header: z.uuid().optional(),
+    footer: z.uuid().optional(),
     variables: z.array(variable).max(100).optional(),
     tokens: z
       .array(
@@ -126,6 +128,15 @@ export const library = z
       for (const id of [c.colorToken, c.backgroundToken])
         if (id && !value.tokens.some((t) => t.id === id))
           issue("Unknown color.");
+    for (const key of ["header", "footer"] as const) {
+      if (
+        value[key] &&
+        !value.components.some(
+          (item) => item.id === value[key] && item.blocks[0]?.tag === key,
+        )
+      )
+        issue("Choose a component rooted at a " + key + " element.");
+    }
     for (const item of value.components)
       if (
         !doc.safeParse({
@@ -178,7 +189,9 @@ export type Collection = {
   fields: { label: string }[];
 };
 export type RecordsByCollection = Record<string, { data: unknown[] }[]>;
+export type Landmarks = Partial<Record<"header" | "footer", string>>;
 export type Context = {
+  landmarks?: Landmarks;
   preferences?: string;
   library: Library;
   records: RecordsByCollection;
@@ -194,7 +207,8 @@ export function stylesFor(
   const merged: Style = {};
   function overlay(value?: Style) {
     if (!value) return;
-    const { states, ...rest } = value;
+    const { states, properties, ...rest } = value;
+    if (properties) merged.properties = { ...merged.properties, ...properties };
     Object.assign(merged, rest);
     if (states) {
       const next = (merged.states ??= {});
@@ -338,6 +352,26 @@ export function resolveDocument(document: Doc, lib: Library) {
   const { blocks, owners } = expandBlocks(document.blocks, lib.components);
   return { document: { ...document, blocks }, owners };
 }
+// Add synthetic instances only for whole-site rendering. Drafts, templates and
+// detached components retain their own trees and never copy the global layout.
+export function resolveSiteDocument(document: Doc, lib: Library) {
+  const landmarks: Landmarks = {};
+  const blocks = [...document.blocks];
+  let next = 0;
+  for (const key of ["header", "footer"] as const) {
+    const component = lib[key];
+    if (!component) continue;
+    let id: string;
+    do {
+      id = "00000000-0000-4000-9000-" + String(++next).padStart(12, "0");
+    } while (blocks.some((b) => b.id === id));
+    landmarks[key] = id;
+    const root = { ...instance(component), id };
+    if (key === "header") blocks.unshift(root);
+    else blocks.push(root);
+  }
+  return { ...resolveDocument({ ...document, blocks }, lib), landmarks };
+}
 export function detach(document: Doc, lib: Library, id: string) {
   const source = document.blocks.find((b) => b.id === id);
   if (!source?.instance) throw Error("Select a linked component.");
@@ -383,6 +417,7 @@ export function portableLibrary(input: unknown) {
 }
 export function mergeLibrary(current: Library, extra: Library) {
   const merged = library.safeParse({
+    ...current,
     ...(current.variables || extra.variables
       ? {
           variables: [...(current.variables ?? []), ...(extra.variables ?? [])],

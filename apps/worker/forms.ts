@@ -16,15 +16,20 @@ import {
 } from "./service";
 
 export function validateForm(f: Contact, data: URLSearchParams) {
+  const result = checkSubmission(f, data);
+  return typeof result === "string" ? null : result;
+}
+function checkSubmission(f: Contact, data: URLSearchParams): string | string[] {
   const names = ["website", "consent", ...f.fields.map((_, i) => "f" + i)];
   if (
     data.get("website") ||
-    data.get("consent") !== "on" ||
     Array.from(data.keys()).some(
       (k) => !names.includes(k) || data.getAll(k).length !== 1,
     )
   )
-    return null;
+    return "Return to the form and submit each field once.";
+  if (data.get("consent") !== "on")
+    return "Read and accept the consent checkbox before sending.";
   const answers: string[] = [];
   for (const [i, field] of f.fields.entries()) {
     if (
@@ -35,12 +40,13 @@ export function validateForm(f: Contact, data: URLSearchParams) {
       continue;
     }
     const value = (data.get("f" + i) ?? "").trim();
+    if (field.required && !value)
+      return "Complete the required field “" + field.label + "”.";
     if (
-      (field.required && !value) ||
       value.includes("\0") ||
       value.length > (field.type === "textarea" ? 2000 : 254)
     )
-      return null;
+      return "Check the length and characters in “" + field.label + "”.";
     if (
       value &&
       ((field.type === "email" && !z.email().safeParse(value).success) ||
@@ -48,7 +54,9 @@ export function validateForm(f: Contact, data: URLSearchParams) {
         ((field.type === "radio" || field.type === "select") &&
           !field.options?.some((o) => o.trim() === value)))
     )
-      return null;
+      return field.type === "email"
+        ? "Enter a valid email address for “" + field.label + "”."
+        : "Choose a listed option for “" + field.label + "”.";
     answers.push(value);
   }
   return answers;
@@ -80,7 +88,7 @@ export async function receive(
   ).first<{ definition: string; slug: string }>();
   if (!row) return c.notFound();
   const f = contact.parse(JSON.parse(row.definition));
-  const values = validateForm(f, new URLSearchParams(await c.req.text()));
+  const values = checkSubmission(f, new URLSearchParams(await c.req.text()));
   c.header("Cache-Control", "no-store");
   c.header(
     "Content-Security-Policy",
@@ -89,21 +97,18 @@ export async function receive(
   const reply = (message: string, status: 200 | 400) =>
     c.html(
       '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+        (status === 400 ? "Form error · " : "") +
         escape(f.title) +
         '</title><main style="max-width:35rem;margin:10vh auto;padding:1rem;font:18px/1.6 system-ui"><h1>' +
         escape(f.title) +
-        "</h1><p>" +
+        (status === 400 ? '</h1><p role="alert">' : "</h1><p>") +
         escape(message) +
         '</p><a href="../../../' +
         escape(row.slug) +
         '">Return to page</a></main></html>',
       status,
     );
-  if (!values)
-    return reply(
-      "Check required fields, your email address and consent, then try again.",
-      400,
-    );
+  if (typeof values === "string") return reply(values, 400);
   const submission = crypto.randomUUID(),
     now = Date.now();
   await c.env.DB.batch([

@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Added site-wide header and footer assignments for authored pages and posts. Existing drafts keep their own component trees.
+- Added a draft SEO audit, internal link suggestions and workspace page budgets with optional enforcement. Apply additive D1 migration 0036. No new bindings are needed.
+- Added scoped CSS dimension variables, keyboard skip links, field-specific errors, immutable caching for public hashed assets and per-page diagnostics in release review and MCP.
+
 - Added sibling selection, grouping, cut and paste, canvas sizing, zoom, layer locks and a searchable command palette.
 - Added comparison sliders, native popovers, static HTML fragments, captioned figures, SVG icons and responsive mobile crops.
 - Added select and radio form fields and optional site-wide visitor permission for Flow analytics. No binding or migration changes.

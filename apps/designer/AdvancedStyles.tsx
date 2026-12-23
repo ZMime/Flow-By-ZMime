@@ -2,6 +2,7 @@ import { useState } from "react";
 import { style, type Style } from "../../packages/engine";
 import {
   dimensions,
+  properties,
   enums,
   numeric,
   states,
@@ -95,6 +96,44 @@ export function AdvancedStyles({ value, patch }: Props) {
     <>
       <details>
         <summary>Size and positioning</summary>
+        <label>
+          CSS custom properties
+          <textarea
+            key={JSON.stringify(value.properties)}
+            rows={3}
+            placeholder="--flow-card: 24rem"
+            defaultValue={Object.entries(value.properties ?? {})
+              .map(([key, v]) => key + ": " + v)
+              .join("\n")}
+            onBlur={(event) => {
+              const lines = event.currentTarget.value
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean);
+              const pairs = lines.map((line) =>
+                line.split(":").map((s) => s.trim()),
+              );
+              const result = properties.safeParse(Object.fromEntries(pairs));
+              if (
+                !result.success ||
+                pairs.some((pair) => pair.length !== 2) ||
+                Object.keys(result.data).length !== pairs.length
+              ) {
+                warn(
+                  "Use up to 12 unique names starting with --flow- and a dimension on each line.",
+                );
+                return;
+              }
+              warn("");
+              patch("properties", pairs.length ? result.data : undefined);
+            }}
+          />
+        </label>
+        <small>
+          One dimension per line, such as --flow-card: 24rem. Use
+          var(--flow-card, 80%) in a size on this element or its children. Clear
+          a line to remove it.
+        </small>
         <p>
           Use 60%, 24rem, 80dvh, 36ch, auto, fit-content, calc(100% - 2rem) or
           clamp(12rem, 50vw, 40rem). Max width also accepts pixels as a number.

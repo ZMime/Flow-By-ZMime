@@ -764,6 +764,36 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).toBe(400);
     expect((await g(base + "pages", duplicatePage)).status()).toBe(404);
     expect((await post(base + "pages", duplicatePage)).status()).toBe(201);
+    const initialReview = await get(base + "report");
+    const guardURL = base + "performance-policy";
+    const strict = { workspace, version: 0, strict: true, budget: 1000 };
+    expect((await g(guardURL, strict)).status()).toBe(404);
+    expect((await post(guardURL, { ...strict, budget: 999 })).status()).toBe(
+      400,
+    );
+    const race = await Promise.all([
+      post(guardURL, strict),
+      post(guardURL, strict),
+    ]);
+    expect(race.map((r) => r.status()).sort()).toEqual([200, 409]);
+    const denied = await get(base + "report");
+    expect(denied.blocked).toBe(true);
+    expect(denied.versions).not.toEqual(initialReview.versions);
+    for (const versions of [initialReview.versions, denied.versions]) {
+      expect(
+        (await post(base + "publish", { versions, etag: null })).status(),
+      ).toBe(409);
+    }
+    expect(
+      (
+        await post(guardURL, {
+          ...strict,
+          version: 1,
+          strict: false,
+          budget: 200000,
+        })
+      ).status(),
+    ).toBe(200);
     const { versions, weights } = await get(base + "report");
     expect(weights.find((w: { slug: string }) => w.slug === "गाइड").clips).toBe(
       movie.length,
@@ -776,6 +806,24 @@ test("CMS relationships, display fields and isolated recovery", async ({
     expect(release.status()).toBe(201);
     const { id } = await release.json();
     const publicRoot = "/s/" + source.id + "/";
+    expect((await post(guardURL, { ...strict, version: 2 })).status()).toBe(
+      200,
+    );
+    const releases = await get(base + "releases");
+    expect(
+      (await post(base + "activate", { id, etag: releases.etag })).status(),
+    ).toBe(409);
+    expect((await get(base + "releases")).etag).toBe(releases.etag);
+    expect(
+      (
+        await post(guardURL, {
+          ...strict,
+          version: 3,
+          strict: false,
+          budget: 200000,
+        })
+      ).status(),
+    ).toBe(200);
     const visitor = await browser.newContext({ baseURL });
     expect((await visitor.request.get(draftPreview)).status()).toBe(401);
     const location = publicRoot + "गाइड";
@@ -807,6 +855,7 @@ test("CMS relationships, display fields and isolated recovery", async ({
       headers: { Range: "bytes=4-7" },
     });
     expect(slice.status()).toBe(206);
+    expect(slice.headers()["cache-control"]).toContain("immutable");
     expect(await slice.text()).toBe("ftyp");
     expect(await (await visitor.request.get(moviePath)).body()).toEqual(
       Buffer.from(movie),

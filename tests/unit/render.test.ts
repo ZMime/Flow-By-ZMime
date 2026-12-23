@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { starter, element } from "../../packages/engine";
+import { starter, element, style } from "../../packages/engine";
 import { render, staticEmbed } from "../../packages/engine/render";
 import { move } from "../../apps/designer/store";
 it("escapes user content and contains no admin runtime", () => {
@@ -99,4 +99,20 @@ it("compiles bounded static HTML fragments without attributes or executable tags
     "<div>".repeat(13) + "</div>".repeat(13),
   ])
     expect(staticEmbed(bad)).toBeNull();
+});
+
+it("bounds CSS variables to dimension literals and local references", () => {
+  expect(
+    style.safeParse({
+      properties: { "--flow-gap": "3rem" },
+      width: "var(--flow-gap, 5px)",
+    }).success,
+  ).toBe(true);
+  for (const invalid of [
+    { properties: { "--flow-gap": "3rem;color:red" } },
+    { width: "var(--other)" },
+    { properties: { "--flow-gap": "var(--flow-gap)" } },
+    { properties: { "--flow-gap": "url(https://example.org)" } },
+  ])
+    expect(style.safeParse(invalid).success).toBe(false);
 });

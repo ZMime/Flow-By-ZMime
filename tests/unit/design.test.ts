@@ -7,6 +7,7 @@ import {
   componentTree,
   instance,
   resolveDocument,
+  resolveSiteDocument,
   detach,
   instantiate,
   initial,
@@ -418,4 +419,69 @@ it("merges class interaction rules without changing the source or breaking hidde
     textDecoration: "underline",
   });
   expect(data.classes[0].style.states?.hover?.color).toBe("#123456");
+});
+
+it("expands global landmarks once with stable IDs without altering source drafts or imported site defaults", () => {
+  const p = page(),
+    header = element("header"),
+    footer = element("footer");
+  const components = [header, footer].map((b) => ({
+    id: crypto.randomUUID(),
+    name: b.tag,
+    blocks: [b, element("p", "Shared " + b.tag, {}, b.id)],
+  }));
+  const lib = library.parse({
+    ...initial.data,
+    components,
+    header: components[0].id,
+    footer: components[1].id,
+  });
+  expect(library.safeParse({ ...lib, header: components[1].id }).success).toBe(
+    false,
+  );
+  expect(
+    library.safeParse({ ...lib, footer: crypto.randomUUID() }).success,
+  ).toBe(false);
+  const before = JSON.stringify(p);
+  const view = resolveSiteDocument(p.document, lib);
+  expect(view.document).toEqual(resolveSiteDocument(p.document, lib).document);
+  expect(JSON.stringify(p)).toBe(before);
+  const html = render(
+    { ...p, document: view.document },
+    "en",
+    "/",
+    "/",
+    [],
+    undefined,
+    { library: lib, records: {}, landmarks: view.landmarks },
+  );
+  expect(html.match(/Shared header/g)).toHaveLength(1);
+  expect(html).toContain("</header><main>");
+  expect(html).toContain("</main><footer");
+  expect(mergeLibrary(lib, initial.data).header).toBe(lib.header);
+  expect(mergeLibrary(initial.data, lib).header).toBeUndefined();
+});
+
+it("keeps independent dimension variables from shared classes and block overrides", () => {
+  const id = crypto.randomUUID();
+  const lib = library.parse({
+    ...initial.data,
+    classes: [
+      {
+        id,
+        name: "Sizes",
+        style: { properties: { "--flow-a": "1px", "--flow-b": "2px" } },
+        tablet: {},
+        mobile: {},
+      },
+    ],
+  });
+  const block = {
+    ...element("div", "", { properties: { "--flow-a": "5rem" } }),
+    classes: [id],
+  };
+  expect(stylesFor(block, "style", lib).properties).toEqual({
+    "--flow-a": "5rem",
+    "--flow-b": "2px",
+  });
 });

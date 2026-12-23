@@ -1,5 +1,12 @@
 import { stylesFor, type Library } from "./design";
-import { devices, type Draft, type Page, type Style } from "./index";
+import {
+  audit,
+  faqEntries,
+  devices,
+  type Draft,
+  type Page,
+  type Style,
+} from "./index";
 import { escape } from "./render";
 export type Redirect = { from: string; to: string; status: 301 | 302 };
 export function redirects(pages: Draft[]) {
@@ -122,6 +129,89 @@ export function siteIssues(pages: Draft[]) {
       issues.push("/" + p.slug + " · Excluded from sitemap and feed.");
   }
   return issues;
+}
+export function searchAudit(pages: Page[]) {
+  const paths = new Set(pages.map((p) => p.slug));
+  const links = pages.flatMap((p) =>
+    p.document.blocks
+      .filter((b) => b.tag === "a" && !b.download)
+      .map((b) => ({
+        from: p.slug,
+        to: b.href ?? "",
+        missing: !paths.has(b.href ?? ""),
+      })),
+  );
+  const site = siteIssues(pages);
+  if (!paths.has("")) site.push("Add a homepage before publishing.");
+  try {
+    redirects(pages);
+  } catch (error) {
+    site.push((error as Error).message);
+  }
+  const results = pages.map((p) => {
+    const { search, noindex, notFound } = p.document;
+    const issues = audit(p);
+    const indexed = !noindex && !notFound && primaryPage(p);
+    if (!primaryPage(p))
+      issues.push(
+        "Canonical points to /" +
+          search?.canonical +
+          ". Excluded from the sitemap.",
+      );
+    if (
+      p.kind === "page" &&
+      search?.schema === "Event" &&
+      (!search.date || !search.venue)
+    )
+      issues.push("Event markup needs a date and a venue.");
+    if (
+      p.kind === "page" &&
+      search?.schema === "FAQPage" &&
+      !faqEntries(p.document.blocks).length
+    )
+      issues.push("FAQ markup needs questions and paragraph answers.");
+    if (p.document.article?.featured && !p.document.article.featuredAlt?.trim())
+      issues.push("Describe the featured image.");
+    const incoming = new Set(
+      links
+        .filter((l) => l.to === p.slug && l.from !== p.slug)
+        .map((l) => l.from),
+    );
+    const suggestions: string[] = [];
+    if (p.slug && indexed && !incoming.size) {
+      const parent = p.slug.split("/").slice(0, -1).join("/");
+      const candidates = pages.filter(
+        (x) =>
+          x !== p &&
+          !x.document.noindex &&
+          !x.document.notFound &&
+          primaryPage(x),
+      );
+      for (const x of [parent, "", ...candidates.map((x) => x.slug)]) {
+        if (candidates.some((c) => c.slug === x) && !suggestions.includes(x))
+          suggestions.push(x);
+        if (suggestions.length === 3) break;
+      }
+    }
+    return {
+      id: p.id,
+      slug: p.slug,
+      title: p.title,
+      indexed,
+      incoming: incoming.size,
+      suggestions,
+      issues,
+    };
+  });
+  const sitemap = results.filter((p) => p.indexed).map((p) => p.slug);
+  if (!sitemap.length) site.push("The sitemap has no indexable pages.");
+  return {
+    site,
+    links,
+    broken: links.filter((l) => l.missing),
+    pages: results,
+    sitemap,
+  };
 }
 export function feed(name: string, base: string, pages: Page[]) {
   const posts = pages

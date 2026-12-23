@@ -11,6 +11,7 @@ import {
   redirects,
   feed,
   siteIssues,
+  searchAudit,
   contrastIssues,
 } from "../../packages/engine/seo";
 import { render } from "../../packages/engine/render";
@@ -215,4 +216,25 @@ it("rejects missing, chained, private and cyclic canonical destinations", () => 
   expect(issues()).toHaveLength(1);
   other.document.search.canonical = "copy";
   expect(issues()).toHaveLength(2);
+});
+
+it("reports draft sitemap exclusions, conflicting redirects, broken links and orphan suggestions", () => {
+  const pages = ["", "garden", "garden/hours", "private"].map((slug) => ({
+    ...home(),
+    slug,
+    id: crypto.randomUUID(),
+    archived: 0,
+    version: 1,
+    updated: 1,
+  }));
+  pages[3].document.noindex = true;
+  pages[1].document.redirects = [{ from: "garden/hours", status: 301 }];
+  pages[0].document.blocks.push({ ...element("a", "Broken"), href: "missing" });
+  pages[2].document.search = { schema: "Event" };
+  const result = searchAudit(pages);
+  expect(result.site.join(" ")).toContain("different redirect source");
+  expect(result.sitemap).toEqual(["", "garden", "garden/hours"]);
+  expect(result.broken).toEqual([{ from: "", to: "missing", missing: true }]);
+  expect(result.pages[2].suggestions).toEqual(["garden", ""]);
+  expect(result.pages[2].issues.join(" ")).toContain("Event markup");
 });

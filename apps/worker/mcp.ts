@@ -1,4 +1,4 @@
-import { resolveDocument } from "../../packages/engine/design";
+import { resolveSiteDocument } from "../../packages/engine/design";
 import { designFor } from "./design";
 import { extensionsFor } from "./extensions";
 import {
@@ -23,8 +23,8 @@ import {
   type App,
   type C,
 } from "./service";
-import { siteIssues } from "../../packages/engine/seo";
-import { decode, readPage, savePage } from "./content";
+import { draftSearchAudit } from "./searchAudit";
+import { readPage, savePage } from "./content";
 import { audit as seo, draft, style } from "../../packages/engine";
 import { can } from "../../packages/core";
 export const connections = new Hono<App>();
@@ -246,7 +246,7 @@ export async function mcp(c: C) {
       if (!entry) throw Error("Review extension unavailable or changed.");
       const selected = { version: data.version, items: [entry] };
       const draft = await readPage(c, site, page);
-      draft.document = resolveDocument(
+      draft.document = resolveSiteDocument(
         draft.document,
         (await designFor(c, site)).data,
       ).document;
@@ -370,7 +370,12 @@ export async function mcp(c: C) {
             article: p.document.article,
             search: p.document.search,
           });
-        return output(name === "get_document" ? p : seo(p));
+        if (name === "get_document") return output(p);
+        p.document = resolveSiteDocument(
+          p.document,
+          (await designFor(c, site)).data,
+        ).document;
+        return output(seo(p));
       },
     );
   server.registerTool(
@@ -413,32 +418,8 @@ export async function mcp(c: C) {
       },
       async ({ site }) => {
         await permitted(site, name);
-        const rows = (
-          await query(
-            c,
-            "SELECT id,title,slug,kind,version,archived,updated,document FROM pages WHERE site=? AND archived=0 ORDER BY slug LIMIT 26",
-            site,
-          ).all<Parameters<typeof decode>[0]>()
-        ).results;
-        if (rows.length > 25)
-          throw Error("This check supports up to 25 active pages.");
-        const pages = rows.map(decode);
-        const paths = new Set(pages.map((p) => p.slug));
-        const links = pages.flatMap((p) =>
-          p.document.blocks
-            .filter((b) => b.tag === "a" && !b.download)
-            .map((b) => ({
-              from: p.slug,
-              to: b.href ?? "",
-              missing: !paths.has(b.href ?? ""),
-            })),
-        );
-        if (name === "inspect_internal_links") return output(links);
-        return output({
-          site: siteIssues(pages),
-          broken: links.filter((l) => l.missing),
-          pages: pages.map((p) => ({ id: p.id, slug: p.slug, issues: seo(p) })),
-        });
+        const { links, ...report } = await draftSearchAudit(c, site);
+        return output(name === "inspect_internal_links" ? links : report);
       },
     );
   for (const name of ["update_styles", "update_responsive_styles"] as const) {

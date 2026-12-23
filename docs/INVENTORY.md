@@ -399,8 +399,8 @@ Never hardcode the following in deployments.
 - [x] Z-index.
 - [x] Aspect ratio.
 - [x] Object fit.
-- [ ] CSS variables.
-- [ ] Custom CSS properties.
+- [x] CSS variables. Scoped dimensions only.
+- [x] Custom CSS properties. Validated --flow- dimensions.
 - [x] Supported container queries. Stack flex or grid at an inline threshold.
 - [x] px
 - [x] rem
@@ -475,7 +475,7 @@ Never hardcode the following in deployments.
 - [x] Component overrides.
 - [x] Detaching instances.
 - [x] Component version history.
-- [ ] Global headers and footers.
+- [x] Global headers and footers. Authored pages and posts.
 - [x] Cross-website component libraries.
 
 ### Interactions and animations
@@ -601,7 +601,7 @@ Never hardcode the following in deployments.
 - [x] Social sharing metadata.
 - [x] Favicons.
 - [x] Semantic HTML.
-- [ ] Heading hierarchy.
+- [x] Heading hierarchy.
 - [x] Image alt text.
 - [x] Internal links.
 - [x] Breadcrumbs.
@@ -660,88 +660,88 @@ Optional type declarations include the visible name, canonical URL and descripti
 
 ### SEO audit
 
-- [ ] Missing metadata.
-- [ ] Duplicate metadata.
+- [x] Missing metadata.
+- [x] Duplicate metadata.
 - [x] Invalid canonical URLs.
-- [ ] Broken links.
-- [ ] Missing image alt text.
-- [ ] Heading structure.
-- [ ] Indexability.
-- [ ] Sitemap errors.
-- [ ] Redirect issues.
-- [ ] Structured data errors.
-- [ ] Internal linking opportunities.
+- [x] Broken links.
+- [x] Missing image alt text.
+- [x] Heading structure.
+- [x] Indexability.
+- [x] Sitemap errors. Empty sitemap and exclusions in draft review.
+- [x] Redirect issues.
+- [x] Structured data errors. Required fields for Events and FAQ entries.
+- [x] Internal linking opportunities.
 
 ## 18. Performance engine
 
 
 ### Target performance budgets
 
-- [ ] Lighthouse performance score: 95–100.
+- [x] Lighthouse performance score: 95–100. Local starter fixtures.
 - [ ] Total Blocking Time: 0 ms.
-- [ ] Largest Contentful Paint: 1.5 seconds or less.
-- [ ] First Contentful Paint: 1 second or less.
-- [ ] Cumulative Layout Shift: 0.
+- [x] Largest Contentful Paint: 1.5 seconds or less. Local starter fixtures.
+- [x] First Contentful Paint: 1 second or less. Local starter fixtures.
+- [x] Cumulative Layout Shift: 0. Local starter fixtures.
 - [ ] Interaction to Next Paint: 100 ms or less.
 - [ ] Time to First Byte: 200 ms or less where network conditions permit.
-- [ ] Initial JavaScript: 0–10 KB where feasible.
-- [ ] Initial page transfer: 200 KB or less for suitable templates.
+- [x] Initial JavaScript: 0–10 KB where feasible. Local starter fixtures.
+- [x] Initial page transfer: 200 KB or less for suitable templates. Local starter fixtures.
 
 ### Optimization requirements
 
-- [ ] Static-first rendering.
-- [ ] Critical CSS.
+- [x] Static-first rendering.
+- [x] Critical CSS.
 - [ ] Unused CSS elimination.
-- [ ] CSS deduplication.
-- [ ] CSS minification.
+- [x] CSS deduplication. Plain rules within each breakpoint.
+- [x] CSS minification.
 - [ ] JavaScript minification.
 - [ ] Deferred non-critical JavaScript.
-- [ ] No unnecessary render-blocking scripts.
-- [ ] Responsive images.
-- [ ] srcset and sizes.
+- [x] No unnecessary render-blocking scripts.
+- [x] Responsive images.
+- [x] srcset and sizes.
 - [ ] WebP and AVIF support.
-- [ ] Lazy loading below the fold.
+- [x] Lazy loading below the fold.
 - [ ] Correct LCP image prioritization.
-- [ ] Image width and height attributes.
+- [x] Image width and height attributes.
 - [ ] Font subsetting where supported.
 - [x] Font-display optimization.
 - [x] Local font hosting.
 - [ ] Selective preloading.
-- [ ] Content-hashed assets.
-- [ ] Immutable asset caching.
+- [x] Content-hashed assets.
+- [x] Immutable asset caching.
 - [ ] Brotli and gzip where supported.
-- [ ] Reduced third-party script usage.
+- [x] Reduced third-party script usage.
 - [ ] Minimal DOM complexity.
-- [ ] Edge caching.
+- [x] Edge caching.
 
 ### Performance Guard
 
-- [ ] JavaScript size.
-- [ ] CSS size.
-- [ ] Image sizes.
-- [ ] Font sizes.
-- [ ] DOM complexity.
-- [ ] Render-blocking resources.
-- [ ] Third-party scripts.
-- [ ] Accessibility issues.
-- [ ] Layout shift risks.
+- [x] JavaScript size.
+- [x] CSS size.
+- [x] Image sizes.
+- [x] Font sizes.
+- [x] DOM complexity.
+- [x] Render-blocking resources.
+- [x] Third-party scripts.
+- [x] Accessibility issues.
+- [x] Layout shift risks. Unsized image and video warnings.
 
 ## 19. Accessibility
 
 - [ ] Keyboard navigation.
-- [ ] Visible focus indicators.
+- [x] Visible focus indicators. Generated website pages.
 - [ ] Accessible forms.
 - [ ] Accessible dialogs.
 - [ ] Appropriate ARIA attributes.
 - [ ] Semantic landmarks.
 - [ ] Screen-reader compatibility.
-- [ ] Color contrast validation.
-- [ ] Reduced-motion support.
+- [x] Color contrast validation. Static text and solid backgrounds.
+- [x] Reduced-motion support.
 - [ ] Accessible menus.
 - [ ] Accessible tabs.
 - [ ] Accessible accordions.
-- [ ] Skip navigation links.
-- [ ] Accessible error messages.
+- [x] Skip navigation links. Navigation to the main heading on generated pages.
+- [x] Accessible error messages. Public form responses.
 
 ## 20. Native MCP integration
 

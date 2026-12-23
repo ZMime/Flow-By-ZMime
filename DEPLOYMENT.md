@@ -21,7 +21,7 @@ For flow.zmime.com, create a separate static project in Workers & Pages. Serve t
 An advanced optional FLOW_DOMAINS variable contains a JSON object mapping lowercase hostnames to exact site UUIDs from their temporary URLs. Use only verified domains you own. Verify there is no existing website or conflicting record. Never include the admin hostname. Configure the mapping before manually attaching the corresponding Worker Custom Domain in Cloudflare. Wait for TLS issuance, then explicitly publish to write canonical URLs using the first matching hostname. Verify the public page, missing URLs, and rejection of /api/v1/state. Remove the domain binding before removing the mapping. No DNS or TLS automation operates in this build.
 
 ## Scheduled publishing
-Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0035 before starting the updated Worker. No dashboard action grants deployment permissions.
+Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0036 before starting the updated Worker. No dashboard action grants deployment permissions.
 
 ## Optional analytics
 The default Worker does not bind analytics. To opt in, merge the INSIGHTS binding and the new, uniquely tagged SQLite class migration from [the fragment](config/analytics.json) into the existing Wrangler configuration. Preserve all earlier bindings and migrations. Review [class migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/), [SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) first. Do not delete a class on rollback. Local QA merges this fragment into a disposable local template.
@@ -114,7 +114,7 @@ Set FLOW_DATABASE_BUDGET and FLOW_STORAGE_BUDGET to positive integer byte counts
 
 ## Managed MCP connections
 
-Apply migrations through 0035 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
+Apply migrations through 0036 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
 
 ## Release build events
 
@@ -147,3 +147,11 @@ This tool does not fetch or replace live D1 or R2 data. Preserve deployment conf
 Migration 0035 adds page_access and an ownership transfer trigger in the existing D1 database. No additional Worker bindings are needed. Apply it before running the updated Worker. Keep the bucket private. Access controls depend on requests going through the Worker. Check CPU limits during a password submission on the owner's test installation.
 
 After enabling protection, review and publish a full release. Check the public address in a signed-out browser, test a wrong password, then use the correct one. Verify the page is absent from the sitemap and feed. A previous public release can still be served until replaced. Do not downgrade to code that lacks page access checks while protected content is present.
+
+## Workspace performance policy
+
+Apply migration 0036 to the existing D1 database before starting this Worker. It creates performance_policy with one optional row per workspace. Existing workspaces start with an advisory 200,000-byte page budget. No public request reads this table. Site backups inherit the destination workspace's policy on restore.
+
+Before enabling strict mode, review existing release and schedule requirements. A release created before this migration has no peak byte count. Strict workspaces must review and rebuild those releases or explicitly return to advisory mode before reactivation. Failed scheduled activation leaves the live pointer unchanged. Taking a site offline is always possible with publish permission.
+
+Public assets addressed by a content hash now use a one-year immutable cache lifetime. New bytes get a different URL. Previously published copies can remain in browser caches after unpublishing. Keep private files out of public releases.

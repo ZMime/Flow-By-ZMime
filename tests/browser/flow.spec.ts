@@ -258,6 +258,15 @@ test("installation, recovery and tenant boundaries", async ({
   ).toHaveCSS("font-size", "29px");
   await page.getByText("Size and positioning", { exact: true }).click();
   const dim = page.getByLabel("width", { exact: true });
+  const properties = page.getByLabel("CSS custom properties");
+  await properties.fill("--flow-title: 240px");
+  await properties.blur();
+  await dim.fill("var(--flow-title, 100%)");
+  await dim.blur();
+  await expect(page.frameLocator("iframe").locator("h1")).toHaveCSS(
+    "width",
+    "240px",
+  );
   await dim.fill("calc(100% - 2rem)");
   await dim.blur();
   await page.getByText("Interaction states", { exact: true }).click();
@@ -512,7 +521,19 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(200);
   expect((await get(registryPath)).items).toHaveLength(0);
+  expect((await guest.request.get(path + pub + "search-audit")).status()).toBe(
+    200,
+  );
+  expect(
+    (await guest.request.get(path + "sites/" + b + "/search-audit")).status(),
+  ).toBe(404);
+  await button("SEO audit");
+  await expect(page.getByText(/pages eligible for the sitemap/)).toBeVisible();
+  await button("Close");
   const review = await get(pub + "report");
+  expect(review.guard).toEqual({ budget: 200000, strict: false, version: 0 });
+  expect(review.weights[0].diagnostics.css).toBeGreaterThan(0);
+  expect(review.weights[0].diagnostics.javascript).toBe(0);
   expect(review.weights[0].html).toBeGreaterThan(0);
   expect(review.weights[0].total).toBe(
     review.weights[0].html + review.weights[0].images,
@@ -524,6 +545,7 @@ test("installation, recovery and tenant boundaries", async ({
     ).status(),
   ).toBe(404);
   await button("Publish");
+  await expect(page.getByText(/Performance Guard · Advisory/)).toBeVisible();
   await page.getByText("Page sizes", { exact: true }).click();
   await expect(page.getByText(/Within the static byte budget/)).toHaveCount(2);
   await button("Publish website");
@@ -763,6 +785,8 @@ test("installation, recovery and tenant boundaries", async ({
   ]) {
     const result = await client.callTool({ name, arguments: { site: a } });
     expect(result.isError, name).toBeFalsy();
+    if (name === "get_performance_report")
+      expect(JSON.stringify(result.content)).toContain("diagnostics");
     if (name === "list_posts")
       expect(JSON.stringify(result.content)).toContain("blog/news");
     expect(
@@ -1404,6 +1428,17 @@ test("installation, recovery and tenant boundaries", async ({
   revised.data.components[0].blocks.find(
     (b: { tag: string }) => b.tag === "h1",
   ).text = "New <shared> heading";
+  for (const tag of ["header", "footer"] as const) {
+    const root = element(tag);
+    const component = {
+      id: crypto.randomUUID(),
+      name: "Global " + tag,
+      blocks: [root, element("p", "Every page " + tag, {}, root.id)],
+    };
+    revised.data.components.push(component);
+    revised.data[tag] = component.id;
+  }
+  expect((await g(ref + "design", revised)).status()).toBe(404);
   const replace = () => post(ref + "design", revised);
   expect(
     (await Promise.all([replace(), replace()])).map((r) => r.status()).sort(),
@@ -1419,6 +1454,11 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(409);
   expect((await publishLinked()).status()).toBe(201);
   expect(await readLinked()).toContain("New &lt;shared&gt; heading");
+  const globalHTML = await readLinked();
+  expect(globalHTML).toContain("Every page header</p></header><main>");
+  expect(globalHTML).toContain("</main><footer");
+  expect(globalHTML).toContain("Every page footer");
+  expect((await get(refPath)).document.blocks).toEqual([inst]);
   const redirectForm = element("form");
   redirectForm.form!.redirect = "";
   const translated = {
@@ -1451,6 +1491,8 @@ test("installation, recovery and tenant boundaries", async ({
   );
   const localRoot = "/s/" + linkedCopy.id + "/";
   const arabic = await (await p.get(localRoot + "ar")).text();
+  expect(arabic).toContain("Every page header");
+  expect(arabic).toContain("Every page footer");
   const redirectAction = arabic.match(/action="([^"]+)"/)![1];
   const redirected = await p.post(redirectAction, {
     form: { f0: "Alex", f1: "alex@example.org", f2: "Hello", consent: "on" },
@@ -1479,6 +1521,7 @@ test("installation, recovery and tenant boundaries", async ({
   expect(strFromU8(localeZip["ar/index.html"])).toContain(
     'href="../index.html"',
   );
+  expect(strFromU8(localeZip["ar/index.html"])).toContain("Every page footer");
   expect(localeZip["sitemap-en.xml"]).toBeDefined();
   expect(
     (await post(ref + "pages", { ...translated, slug: "arabic" })).status(),
@@ -1727,13 +1770,15 @@ test("installation, recovery and tenant boundaries", async ({
     { extra: "bad" },
   ];
   for (const invalid of invalidCases) {
-    expect(
-      (
-        await visitor.request.post(action, {
-          form: { ...form, ...invalid },
-        })
-      ).status(),
-    ).toBe(400);
+    const response = await visitor.request.post(action, {
+      form: { ...form, ...invalid },
+    });
+    expect(response.status()).toBe(400);
+    const message = await response.text();
+    expect(message).toContain('role="alert"');
+    expect(message).not.toContain(form.f1);
+    if (invalid.f5) expect(message).toContain("Topic");
+    if (invalid.f1) expect(message).toContain("valid email address");
   }
   await visitor.getByLabel("Name *").fill(form.f0);
   await visitor.getByLabel("Email *").fill(form.f1);

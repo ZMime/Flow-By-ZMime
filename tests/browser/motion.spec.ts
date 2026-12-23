@@ -122,3 +122,24 @@ test("section patterns support keyboard navigation and independent native contro
   await summary.last().press("Space");
   await expect(page.getByRole("link", { name: "Contact" })).toBeVisible();
 });
+
+test("keyboard visitors can skip navigation to the main heading", async ({
+  page,
+}) => {
+  const d = starter({
+    name: "Hours",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+    kind: "Business",
+  });
+  const nav = element("nav");
+  d.document.blocks.unshift(nav, element("a", "Home", {}, nav.id));
+  await page.setContent(render(d, "en", "/", "/", []));
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Hours" })).toBeFocused();
+});

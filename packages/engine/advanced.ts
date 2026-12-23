@@ -15,7 +15,10 @@ const expression = new RegExp(
     unit +
     "\\))$",
 );
+const property = "--flow-[a-z][a-z0-9-]{0,31}";
+const reference = new RegExp("^var\\(" + property + "(?:, ?" + unit + ")?\\)$");
 export const dimension = z.union([
+  z.string().max(90).regex(reference),
   z.enum(["auto", "min-content", "max-content", "fit-content"]),
   z.string().max(80).regex(simple),
   z.string().max(80).regex(expression),
@@ -81,7 +84,14 @@ const range = (k: keyof typeof numeric) => {
   const n = z.number().min(min).max(max);
   return step ? n : n.int();
 };
+export const properties = z
+  .record(
+    z.string().regex(new RegExp("^" + property + "$")),
+    z.string().max(80).regex(simple),
+  )
+  .refine((map) => Object.keys(map).length <= 12);
 export const advanced = {
+  properties,
   width: dimension,
   height: dimension,
   minWidth: dimension,

@@ -232,6 +232,36 @@ export function LibraryPanel({
         Changes to the library are saved separately. Publish to update the live
         website.
       </p>
+      <details>
+        <summary>Global header and footer</summary>
+        <p>
+          Save a header or footer element as a component, then choose it here.
+          Preview shows it on every authored page and post. Publish a full
+          release to update visitors.
+        </p>
+        {(["header", "footer"] as const).map((key) => (
+          <label key={key}>
+            Global {key}
+            <select
+              disabled={busy}
+              value={lib[key] ?? ""}
+              onChange={(e) => {
+                const chosen = e.target.value || undefined;
+                void run(() => save({ ...lib, [key]: chosen }));
+              }}
+            >
+              <option value="">None</option>
+              {lib.components
+                .filter((item) => item.blocks[0]?.tag === key)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        ))}
+      </details>
       <h3>Colors</h3>
       {lib.tokens.map((t) => (
         <button key={t.id} onClick={() => open("Color token", t.id)}>

@@ -1,7 +1,7 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0035 for MCP authorization, workspace site proposals, shared design libraries, ownership transfers and page protection. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0036 for MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
@@ -330,3 +330,13 @@ Added searchable commands and layer context actions, editing-session locks, brea
 Publishing a consent element gates Flow page and form metrics across the release. The active pointer carries the permission requirement through activation and rollback. Visitors can withdraw permission through a separate uncached page. Releases without the component retain the previous behavior. This feature does not manage third-party services.
 
 Local verification passed strict TypeScript, 123 unit tests, ten recovery and installer tests, the production build, Worker dry run, 13 static performance checks and all six browser scenarios. The signed upgrade rehearsal preserved the installation configuration and restored the original source. The production dependency audit reported no known advisories. No Cloudflare deployment, new binding or migration was required. Live validation, the earlier Lighthouse blocking-time finding and unverified inventory entries remain open.
+
+## Performance Guard, search review and shared layouts
+
+Added a versioned workspace policy with advisory and strict modes, static diagnostics in release review and MCP, and activation checks for manual, scheduled and rollback paths. Apply migration 0036 to the existing D1 binding. Previously built releases without a measurement cannot be activated under strict mode. The default policy is advisory. Existing sites stay online.
+
+Added draft search audits and link suggestions, field-specific form errors, keyboard skip links, responsive CSS dimension variables and shared header and footer components. Authored pages and posts use the selected components on a full release. Publication deduplicates plain ID rules by breakpoint and assigns high priority to a single cover or inline image. Public content-addressed assets have immutable browser caching.
+
+Strict TypeScript, 129 unit tests, ten installer and recovery tests, the build, Worker dry run, 13 static fixture checks, seven browser scenarios and the signed upgrade rehearsal passed locally. Repeated fixture generation initially differed because of random block IDs. Test-only IDs now produce identical output across both passes. The production dependency audit reported no known advisories.
+
+The separate Lighthouse CI run used 39 mobile loads before fixture IDs were stabilized. All starters had median scores of 100 in performance, accessibility and SEO. Five missed the zero median TBT requirement. See PERFORMANCE_BUDGETS.md. No live account testing, deployment, billing or DNS operations were performed.

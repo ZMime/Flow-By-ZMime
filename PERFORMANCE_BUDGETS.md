@@ -133,3 +133,23 @@ The local Lighthouse CI suite produced 39 reports with Lighthouse 13.9.0 and Hea
 |services|100|601.27|601.27|0|51|
 |soon|100|601.12|601.12|0|37|
 |studio|100|600.89|600.89|0|0|
+
+## Static release review
+
+Workspace policy defaults to a 200,000-byte advisory limit. The estimate counts UTF-8 HTML including inline CSS and structured data, unique referenced PNGs including mobile variants and icons, local fonts and full clips. Generated archive HTML also participates in the peak. It is a conservative estimate for typical transfer and cannot predict cache hits or compressed sizes.
+
+Diagnostics flag more than 30,000 bytes of CSS, 10,000 bytes of inline executable JavaScript or 800 generated elements. They also identify blocking stylesheets and scripts, external scripts, third-party origins and media missing intrinsic dimensions. The compiler scans only its own constrained output. It does not fetch external URLs. Only the combined page budget can be enforced through this policy.
+
+## Performance Guard lab run
+
+Lighthouse 13.9.0 and HeadlessChrome 159 ran three cold, simulated mobile loads per generated starter on localhost. All 13 median scores were 100 in each of performance, accessibility and SEO. Median FCP and LCP ranged from 601 to 602 ms rounded to the nearest millisecond. Every median CLS was zero. Five starters failed the 0 ms median TBT requirement.
+
+| Starter | Median TBT |
+| --- | ---: |
+| Blank | 3.5 ms |
+| News | 6 ms |
+| Portfolio | 9.5 ms |
+| Soon | 3.5 ms |
+| Studio | 4.5 ms |
+
+The other eight medians were zero. Across the 39 network reports there were no script requests. The 18 long tasks reported on runs with positive TBT were all unattributed. The source remains unresolved. No thresholds were changed. Field latency and interaction metrics require separate testing.
