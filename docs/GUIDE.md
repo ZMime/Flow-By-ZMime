@@ -166,7 +166,7 @@ In the designer, choose a full image and then Choose small image. Use the same p
 Flow can import basic SVG artwork up to 150 KB with a viewBox, solid colors and basic paths or shapes. It rebuilds allowed geometry and uploads only the rasterized PNG. Export complex artwork to PNG before uploading.
 
 ## Hosted fonts and document downloads
-Open Media → Fonts, documents and clips. Add up to 12 WOFF2, PDF, MP4 or UTF-8 text files per site, each up to 170 KB. Upload trusted files only. Format checks do not scan for malware. Check that the font license permits web hosting and redistribution before sharing backups or static exports.
+Open Media → Fonts, documents and clips. Add up to 12 WOFF2, PDF, MP4 or UTF-8 text files per site, totaling up to 2.1 MB. MP4 clips may be up to 1 MB. The dashboard accepts other files up to 170 KB each. Upload trusted files only. Format checks do not scan for malware. Check that the font license permits web hosting and redistribution before sharing backups or static exports.
 
 Choose Hosted font on an element to override its family. The browser displays fallback text while the font loads. To attach a document, select a link and choose Download document. Use descriptive link text that identifies the type and purpose of the file. Select Internal page to return to page navigation.
 
@@ -311,10 +311,24 @@ The drafts are copies. Future record edits leave their addresses and content unc
 
 ## Hosted clips
 
-Upload a trusted MP4 under Media → Fonts, documents and clips. Choose **Hosted video (MP4)** when defining a collection and select the clip in the record editor. Give it a meaningful label and supply captions in the video or a transcript alongside it. Add the field to a collection list to include the clip in a public release. Playback depends on browser codec support. The editor accepts small clips up to 170 KB. There is no transcoding or streaming service. The size report counts each selected clip once per page at full size, even if the browser fetches only part of it.
+Upload a trusted MP4 under Media → Fonts, documents and clips. Choose **Hosted video (MP4)** when defining a collection and select the clip in the record editor. Give it a meaningful label and supply captions in the video or a transcript alongside it. Add the field to a collection list to include the clip in a public release. Playback depends on browser codec support. The editor accepts clips up to 1 MB. There is no transcoding or streaming service. The size report counts each selected clip once per page at full size, even if the browser fetches only part of it.
 
 ## Addresses and search
 
 Use **Use title** for a lowercase address or choose Latin transliteration to simplify common accented Latin characters. Other scripts remain intact. Separate nested levels with a slash. Revision history shows earlier paths. Under Redirects, review available former paths and select one to add a permanent redirect. Save and publish for the route to take effect.
 
 Use Search and sharing to designate a different canonical page when publishing duplicate content. Choose an indexable page on the same site. Flow checks the destination when compiling the release and omits duplicate addresses from sitemaps and feeds. The nofollow, nosnippet and noimageindex directives are requests to crawlers. Use page access controls to restrict readers.
+
+## Find content across websites
+
+Choose **Find and open** in the dashboard or press Ctrl K or Command K. Type part of a page title, path, collection, image description, file label, website, workspace or action. Use the arrow keys and Enter to open a match. Escape closes the panel. Results include active websites you can access. The shortcut stays off while the designer or another dialog is open.
+
+Choose **Notifications** to review recent form counts, publication conflicts and failures, backup problems and failed deliveries across websites you manage. The panel shows the past 24 hours of forms and seven days of scheduling issues. Open a row to visit the affected website. Refresh to check again. Submission answers stay in the site's inbox.
+
+## Compare workspace traffic
+
+Open Workspace analytics to see daily views, accepted forms and a previous period when available. Reports include stored counts for sites where collection has since been disabled. Each report and CSV covers the displayed group of up to ten active websites. Use Next for more sites. A disabled collector or an empty period cannot establish that nobody visited.
+
+## Add a video to a page
+
+Upload the MP4 under Media. In the designer choose **video** in Element type and add the element. Select a hosted clip and provide a descriptive video name. An optional transcript appears in an expandable section under the player. Include synchronized captions in the source video when necessary. Save and preview before publication. To keep a video out of a release, remove its placements from the pages and collection lists in that release.

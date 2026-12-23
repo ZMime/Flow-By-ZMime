@@ -24,6 +24,7 @@ import {
   mkdtempSync,
   unlinkSync,
   rmSync,
+  renameSync,
   copyFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -96,6 +97,10 @@ export function createRelease(
     key.asymmetricKeyType === "ed25519",
     "An Ed25519 signing key is required",
   );
+  const { data, patch } = buildCandidate(dir, fromRef, track, security, now);
+  return { data, signature: sign(null, data, key), patch };
+}
+function buildCandidate(dir, fromRef, track, security, now) {
   const from = text(
     dir,
     "rev-parse",
@@ -137,7 +142,63 @@ export function createRelease(
       ),
     ),
   );
-  return { data, signature: sign(null, data, key), patch };
+  return { data, patch, from, to };
+}
+
+export function prepareRelease(
+  dir,
+  previous,
+  track = "stable",
+  security = false,
+  now = Date.now(),
+) {
+  assert(previous, "Provide a predecessor commit");
+  return locked(dir, (log) => {
+    const { data, patch, from, to } = buildCandidate(
+      dir,
+      previous,
+      track,
+      security,
+      now,
+    );
+    const manifest = checkManifest(JSON.parse(data.toString()), now);
+    const parent = join(dir, "output/releases");
+    mkdirSync(parent, { recursive: true });
+    const out = join(parent, manifest.version);
+    assert(
+      !existsSync(out),
+      "A release folder already exists. Review it before preparing another.",
+    );
+    const temp = mkdtempSync(join(parent, ".prepare-"));
+    try {
+      const candidate = stage(dir, from, manifest, patch, temp);
+      unlinkSync(join(temp, "candidate-index"));
+      const manifestDigest = checksum(data);
+      const summary = {
+        from,
+        head: to,
+        version: manifest.version,
+        channel: manifest.channel,
+        security: manifest.security,
+        expires: manifest.expires,
+        manifestDigest,
+        patchDigest: manifest.sha256,
+        changes: candidate.changed,
+      };
+      assert(
+        text(dir, "rev-parse", "HEAD") === to &&
+          !text(dir, "status", "--porcelain", "--untracked-files=no"),
+        "Checkout changed during preparation",
+      );
+      writeFileSync(join(temp, "flow.json"), data, { flag: "wx" });
+      writeFileSync(join(temp, "flow.patch"), patch, { flag: "wx" });
+      renameSync(temp, out);
+      log("prepared", { version: manifest.version, manifestDigest, head: to });
+      return summary;
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
 }
 export function policy(
   m,
@@ -569,6 +630,13 @@ async function main() {
       process.env.FLOW_PUBLISH_TAG,
     );
   }
+  if (action === "prepare-release")
+    return prepareRelease(
+      dir,
+      arg,
+      track,
+      process.env.FLOW_SECURITY === "true",
+    );
   if (action === "sign") {
     const release = createRelease(
       dir,

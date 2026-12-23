@@ -24,7 +24,12 @@ import { decode, insertPage, inspectPNG, fields, parseItem } from "./content";
 import { name, siteInput, type Site } from "../../packages/core";
 import { draft } from "../../packages/engine";
 
-import { resourceBackup, inspectResource, references } from "./resources";
+import {
+  resourceLimit,
+  resourceBackup,
+  inspectResource,
+  references,
+} from "./resources";
 export const backups = new Hono<App>();
 const checksum = (input: string | Buffer) =>
   createHash("sha256").update(input).digest("hex");
@@ -150,13 +155,17 @@ function validate(json: string, site?: string) {
     ...design.components.flatMap((c) => c.blocks),
   ];
   const ids = new Set<string>();
+  let resourceBytes = 0;
   for (const file of data.resources) {
-    if (inspectResource(file).id !== file.id || ids.has(file.id))
+    const checked = inspectResource(file);
+    resourceBytes += checked.bytes.length;
+    if (resourceBytes > resourceLimit) fail(400, "Site files exceed 2.1 MB.");
+    if (checked.id !== file.id || ids.has(file.id))
       fail(409, "Invalid file in backup.");
     ids.add(file.id);
   }
   for (const key of references(blocks))
-    if (!ids.has(key)) fail(409, "Missing font or document.");
+    if (!ids.has(key)) fail(409, "Missing font, document or clip.");
   validateLinks(
     blocks,
     design,

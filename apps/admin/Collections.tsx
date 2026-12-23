@@ -170,9 +170,11 @@ function RecordPicker({
 }
 export default function Collections({
   base,
+  initial,
   edit,
 }: {
   base: string;
+  initial?: string;
   edit: boolean;
 }) {
   const [images, setImages] = useState<LibraryItem[]>([]);
@@ -191,7 +193,12 @@ export default function Collections({
     url = base + "collections";
   const refresh = async () => L(await api(url));
   useEffect(() => {
-    void run(refresh);
+    void run(async () => {
+      const all = await api<Collection[]>(url);
+      L(all);
+      const target = all.find((c) => c.id === initial);
+      if (target) await read(target);
+    });
   }, []);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [marked, mark] = useState<string[]>([]);

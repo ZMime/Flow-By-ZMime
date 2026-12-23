@@ -364,6 +364,7 @@ export function portableLibrary(input: unknown) {
       if (
         b.fontFile ||
         b.download ||
+        b.clip ||
         b.binding ||
         b.image ||
         b.tag === "collection"

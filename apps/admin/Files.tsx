@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, useTask } from "./ui";
-export function Files({ base, edit }: { base: string; edit: boolean }) {
+export function Files({
+  base,
+  edit,
+  focus,
+}: {
+  base: string;
+  edit: boolean;
+  focus?: string;
+}) {
   const [items, set] = useState<
     { id: string; name: string; version: number; bytes: number }[]
   >([]);
@@ -11,14 +19,15 @@ export function Files({ base, edit }: { base: string; edit: boolean }) {
     void run(refresh);
   }, [base]);
   return (
-    <details>
+    <details open={!!focus}>
       <summary>Fonts, documents and clips ({items.length}/12)</summary>
       <p>
-        Use a licensed WOFF2 font or a trusted PDF, MP4 clip or UTF-8 text file
-        up to 170 KB. Use a Hosted video field in Collections for clips. Include
-        captions or a transcript for spoken content. Select a hosted font on an
-        element or a download on a link. Only referenced files go live.
-        Uploading a replacement keeps the original for earlier revisions.
+        Upload licensed WOFF2 fonts, trusted PDF or UTF-8 text files up to 170
+        KB, or MP4 clips up to 1 MB. Files share 2.1 MB per website. Use a video
+        element or a Hosted video field in Collections. Include captions or a
+        transcript for spoken content. Select a hosted font on an element or a
+        download on a link. Only referenced files go live. Uploading a
+        replacement keeps the original for earlier revisions.
       </p>
       {edit && (
         <label>
@@ -32,7 +41,10 @@ export function Files({ base, edit }: { base: string; edit: boolean }) {
               e.currentTarget.value = "";
               if (file)
                 void run(async () => {
-                  if (file.size > 170000)
+                  if (/\.mp4$/i.test(file.name)) {
+                    if (file.size > 1000000)
+                      throw Error("Choose a clip up to 1 MB.");
+                  } else if (file.size > 170000)
                     throw Error("Choose a file up to 170 KB.");
                   const bytes = new Uint8Array(await file.arrayBuffer());
                   let binary = "";
@@ -48,41 +60,43 @@ export function Files({ base, edit }: { base: string; edit: boolean }) {
           />
         </label>
       )}
-      {items.map((item) => (
-        <div key={item.id} className="listing">
-          <a download={item.name} href={"/api/v1/" + path + "/" + item.id}>
-            {item.name}
-          </a>{" "}
-          · {item.id.split(".")[1]} · {item.bytes.toLocaleString()} bytes
-          {edit && (
-            <form
-              key={item.version}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const name = new FormData(e.currentTarget).get("name");
-                void run(async () => {
-                  await api(path + "/" + item.id, {
-                    name,
-                    version: item.version,
+      {[...items]
+        .sort((a, b) => Number(b.id === focus) - Number(a.id === focus))
+        .map((item) => (
+          <div key={item.id} className="listing">
+            <a download={item.name} href={"/api/v1/" + path + "/" + item.id}>
+              {item.name}
+            </a>{" "}
+            · {item.id.split(".")[1]} · {item.bytes.toLocaleString()} bytes
+            {edit && (
+              <form
+                key={item.version}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = new FormData(e.currentTarget).get("name");
+                  void run(async () => {
+                    await api(path + "/" + item.id, {
+                      name,
+                      version: item.version,
+                    });
+                    await refresh();
                   });
-                  await refresh();
-                });
-              }}
-            >
-              <label>
-                Library label
-                <input
-                  required
-                  name="name"
-                  maxLength={80}
-                  defaultValue={item.name}
-                />
-              </label>
-              <button disabled={busy}>Rename file</button>
-            </form>
-          )}
-        </div>
-      ))}
+                }}
+              >
+                <label>
+                  Library label
+                  <input
+                    required
+                    name="name"
+                    maxLength={80}
+                    defaultValue={item.name}
+                  />
+                </label>
+                <button disabled={busy}>Rename file</button>
+              </form>
+            )}
+          </div>
+        ))}
       {error}
     </details>
   );

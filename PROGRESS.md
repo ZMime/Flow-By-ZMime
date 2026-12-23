@@ -300,3 +300,19 @@ Added Unicode path validation, optional Latin transliteration, revision paths, f
 MP4 clips use existing site resources and migration 0035 remains current. CMS validation, backups, range responses, publication, static export and page weight reporting support short hosted clips. Clips share the 12-file limit and the dashboard's 170 KB cap. Browser codec support varies. No video transcoder or automatic captioning is included.
 
 Local verification passed strict TypeScript, 116 unit tests, 8 installer and recovery tests, production build, dry run, 13 static starter checks and all six browser scenarios. The production dependency audit reported no known vulnerabilities. Live Cloudflare behavior, external client trials, official signing operations, field performance and independent review remain open. Signed upgrade, owner configuration preservation, exact source rollback and GitHub Verify passed on 918cecd. A separate Lighthouse run missed the zero blocking time target on eight starters. See PERFORMANCE_BUDGETS.md for medians.
+
+## Dashboard navigation, notifications and workspace reporting
+
+Added global search with Ctrl K and Command K, keyboard navigation, direct draft and collection opening, and media search. The dashboard checks current permissions for content results. Manager notifications summarize recent forms, scheduled release problems, failed deliveries and backup failures. Workspace reports now include daily totals, previous-period comparisons and audited CSV downloads for each displayed group of up to ten websites. An accessibility check found a label mismatch on the search shortcut. The corrected dashboard passed the existing Axe check.
+
+## Video elements and storage budgets
+
+Added a native video element with a required publication label, transcript, sandboxed preview and static export. The editor now accepts MP4 clips up to 1 MB each. The 2.1 MB shared file budget preserves space for the previous maximum of 12 files at 172,500 bytes each. The isolated test checked a real generated MP4 over the previous size limit, cross-site rejection, saved designer input, escaped transcript text and byte ranges. Two concurrent 1 MB writes with room for only one produced 201 and 409. An oversized clip was rejected.
+
+## Release preparation and MCP client checks
+
+A clean checkout can prepare a candidate and record its manifest digest without a private key. An independent offline signer checks the approved digest, validity window, patch and public pin before creating a detached signature. The signed upgrade rehearsal verified the distribution files, installed the update in a disposable clone, preserved the owner configuration and restored the original source tree. No production key, release, Cloudflare account or deployment was used.
+
+The additional plain HTTP MCP client runs in a separate local installation to keep both clients within the unchanged request budget. Verified initialization, ping, discovery, authorized reads and cross-site denials. Hosted vendor client compatibility remains open.
+
+Local verification passed strict TypeScript, 117 unit tests, ten installer and recovery tests, production build, Worker dry run, 13 static starter checks, and six browser scenarios. The production dependency audit reported no known vulnerabilities. The earlier Lighthouse blocking-time finding, production release approvals, independent review and live account testing remain open.

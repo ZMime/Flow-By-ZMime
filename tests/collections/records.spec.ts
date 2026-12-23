@@ -1,3 +1,4 @@
+import { SignJWT, importJWK } from "jose";
 import { simplePNG } from "../png";
 import { element } from "../../packages/engine";
 import { unzipSync, strFromU8 } from "fflate";
@@ -253,7 +254,7 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).id;
   const visible = await upload("Opening hours"),
     hidden = await upload("Private notes");
-  const movie = await page.evaluate(async () => {
+  const sample = await page.evaluate(async () => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 64;
     const ctx = canvas.getContext("2d")!;
@@ -277,6 +278,10 @@ test("CMS relationships, display fields and isolated recovery", async ({
     stream.getTracks().forEach((t) => t.stop());
     return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
   });
+  const padding = Buffer.alloc(220000);
+  padding.writeUInt32BE(padding.length);
+  padding.write("free", 4);
+  const movie = Buffer.concat([Buffer.from(sample), padding]);
   const clipUpload = {
     format: "mp4",
     name: "Garden tour",
@@ -347,6 +352,88 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).toBe(400);
   const [homepage] = await get(base + "pages");
   const original = await get(base + "pages/" + homepage.id);
+  await test.step("Independent HTTP MCP client", async () => {
+    const grant = await (
+      await post(base + "connections", {
+        subject: "reader",
+        client: "test",
+        permission: "read",
+      })
+    ).json();
+    const reader = await new SignJWT({ scope: "flow:read", client_id: "test" })
+      .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+      .setSubject("reader")
+      .setAudience(baseURL + "/mcp")
+      .setIssuer("https://issuer.example.org")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(await importJWK(JSON.parse(process.env.QA_PRIVATE!), "ES256"));
+    // Exercise a second client using only JSON-RPC and the HTTP interface.
+    const exchange = async (
+      method: string,
+      params: object,
+      id?: number,
+      protocol?: string,
+    ) => {
+      const response = await p.post("/mcp", {
+        headers: {
+          Authorization: "Bearer " + reader,
+          Accept: "application/json, text/event-stream",
+          ...(protocol ? { "MCP-Protocol-Version": protocol } : {}),
+        },
+        data: { jsonrpc: "2.0", method, params, id },
+      });
+      if (id === undefined) {
+        expect(response.status()).toBe(202);
+        return;
+      }
+      expect(response.status()).toBe(200);
+      const message = await response.json();
+      expect(message.id).toBe(id);
+      expect(message.jsonrpc).toBe("2.0");
+      return message.result;
+    };
+    const negotiated = await exchange(
+      "initialize",
+      {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "flow-http-test", version: "1.0" },
+      },
+      1,
+    );
+    expect(negotiated.capabilities.tools).toBeDefined();
+    const protocol = negotiated.protocolVersion;
+    await exchange("notifications/initialized", {}, undefined, protocol);
+    expect(await exchange("ping", {}, 2, protocol)).toEqual({});
+    const catalog = await exchange("tools/list", {}, 3, protocol);
+    expect(
+      catalog.tools.find((t: { name: string }) => t.name === "list_pages")
+        .inputSchema.type,
+    ).toBe("object");
+    const readPages = await exchange(
+      "tools/call",
+      { name: "list_pages", arguments: { site: source.id } },
+      4,
+      protocol,
+    );
+    expect(readPages.isError).toBeFalsy();
+    expect(JSON.stringify(readPages.content)).toContain(homepage.id);
+    expect(
+      (
+        await exchange(
+          "tools/call",
+          { name: "list_pages", arguments: { site: other.id } },
+          5,
+          protocol,
+        )
+      ).isError,
+    ).toBe(true);
+
+    expect(
+      (await post(base + "connections/revoke", { id: grant.id })).ok(),
+    ).toBeTruthy();
+  });
   const article = {
     kind: "post",
     slug: "blog/members",
@@ -432,11 +519,38 @@ test("CMS relationships, display fields and isolated recovery", async ({
       (p: { id: string }) => p.id === duplicateId,
     ).locked,
   ).toBe(1);
-  await guest.close();
+  expect((await post("search", { term: "", offset: -1 })).status()).toBe(400);
+  const viewerMatches = await (
+    await g("search", { term: "For members" })
+  ).json();
+  expect(viewerMatches.items.length).toBe(1);
+  expect(viewerMatches.items[0].site).toBe(source.id);
+  expect(
+    (await (await g("search", { term: "Second copy" })).json()).items,
+  ).toEqual([]);
+  expect(
+    (await (await post("search", { term: "Private orchid guide" })).json())
+      .items,
+  ).toEqual([]);
+  expect(
+    (await (await guest.request.get(path + "notifications")).json()).items,
+  ).toEqual([]);
   await page.goto("/");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("button", { name: /Catalog/ }).click();
+  await button("Find and open");
+  const jump = page.getByRole("combobox", { name: "Search all websites" });
+  await expect(jump).toBeFocused();
+  await jump.fill("For members");
+  await page.getByRole("option", { name: /For members.*Catalog/ }).click();
+  await button("Close designer");
+  await page.keyboard.press("Control+k");
+  await jump.fill("Guides");
+  await page.getByRole("option", { name: /Guides.*Catalog/ }).click();
+  await expect(page.getByRole("heading", { name: "Guides" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await jump.fill("Blog");
+  await jump.press("Enter");
   await button("Blog");
   await button("Page access For members");
   await expect(page.getByLabel("New page password")).toHaveValue("");
@@ -576,15 +690,25 @@ test("CMS relationships, display fields and isolated recovery", async ({
       },
     });
     expect(missing.status()).toBe(201);
+    const tour = {
+      ...element("video", "Garden walk"),
+      clip,
+      transcript: "Look at <blue> flowers.",
+    };
     const duplicatePage = {
       kind: "page",
       slug: "duplicate-guide",
       title: "Duplicate guide",
       document: {
         ...document,
+        blocks: [...document.blocks, tour],
         search: { canonical: "गाइड", nofollow: true, nosnippet: true },
       },
     };
+    expect(
+      (await post("sites/" + other.id + "/pages", duplicatePage)).status(),
+    ).toBe(400);
+    expect((await g(base + "pages", duplicatePage)).status()).toBe(404);
     expect((await post(base + "pages", duplicatePage)).status()).toBe(201);
     const { versions, weights } = await get(base + "report");
     expect(weights.find((w: { slug: string }) => w.slug === "गाइड").clips).toBe(
@@ -604,6 +728,8 @@ test("CMS relationships, display fields and isolated recovery", async ({
     const copyHTML = await (
       await visitor.request.get(publicRoot + "duplicate-guide")
     ).text();
+    expect(copyHTML).toContain('aria-label="Garden walk"');
+    expect(copyHTML).toContain("Look at &lt;blue&gt; flowers.");
     expect(copyHTML).toContain(
       'rel="canonical" href="' +
         new URL(location, baseURL).origin +
@@ -687,6 +813,7 @@ test("CMS relationships, display fields and isolated recovery", async ({
     expect((await unlock(protection.password)).status()).toBe(403);
     expect((await unlock("replacement-example")).status()).toBe(200);
     await visitor.close();
+    await guest.close();
     const archive = "/s/" + source.id + "/_archive";
     expect(await (await p.get(archive)).text()).toContain(archive + "/2");
     expect(await (await p.get(archive + "/2")).text()).toContain("Entry 0");
@@ -701,6 +828,9 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).toBe(true);
     expect(strFromU8(zip["404.html"])).toContain("Try another address");
     expect(zip["sitemap-index.xml"]).toBeDefined();
+    expect(strFromU8(zip["duplicate-guide/index.html"])).toContain(
+      'src="../_files/' + clip + '"',
+    );
     const html = strFromU8(zip["गाइड/index.html"]);
     expect(html).toContain(
       '<link rel="icon" href="../_media/' + asset + '.png">',
@@ -749,8 +879,35 @@ test("CMS relationships, display fields and isolated recovery", async ({
     const block = (await get(base + "pages/" + entry.id)).document.blocks[0];
     expect(block.text).toBe(text.text);
     expect(block.id).not.toBe(text.id);
+    await page.getByLabel("Element type").selectOption("video");
+    await button("Add element");
+    await page.getByLabel("Hosted clip").selectOption(clip);
+    await page.getByLabel("Video name").fill("Garden walk");
+    await page.getByLabel("Transcript", { exact: true }).fill("Blue flowers.");
+    await button("Save draft");
+    await expect
+      .poll(
+        async () =>
+          (await get(base + "pages/" + entry.id)).document.blocks.at(-1).clip,
+      )
+      .toBe(clip);
     expect((await p.get("/s/" + source.id + "/team/design")).status()).toBe(
       404,
     );
+  });
+
+  await test.step("Keep upload limits atomic", async () => {
+    const sized = (size: number, fill: number) => {
+      const pad = Buffer.alloc(size - sample.length, fill);
+      pad.writeUInt32BE(pad.length);
+      pad.write("free", 4);
+      return post(base + "files", {
+        ...clipUpload,
+        data: Buffer.concat([Buffer.from(sample), pad]).toString("base64"),
+      });
+    };
+    expect((await sized(1000001, 0)).status()).toBe(400);
+    const results = await Promise.all([sized(1000000, 1), sized(1000000, 2)]);
+    expect(results.map((r) => r.status()).sort()).toEqual([201, 409]);
   });
 });

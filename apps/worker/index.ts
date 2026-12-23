@@ -1,3 +1,4 @@
+import { searchContent, notifications } from "./navigation";
 import { pageAccess, limitUnlock } from "./pageAccess";
 import { domainMap } from "./domains";
 import { mediaOrigin } from "../../packages/core/importMedia";
@@ -199,7 +200,12 @@ app.use("*", async (c, next) => {
 });
 api.use("*", (c, next) =>
   bodyLimit({
-    maxSize: c.req.path === "/api/v1/imports" ? 8100000 : 256000,
+    maxSize:
+      c.req.path === "/api/v1/imports"
+        ? 8100000
+        : /^\/api\/v1\/sites\/[a-f0-9-]{36}\/files$/.test(c.req.path)
+          ? 1340000
+          : 256000,
     onError: (c) => c.json({ error: "Request too large." }, 413),
   })(c, next),
 );
@@ -227,6 +233,8 @@ api.use("*", async (c, next) => {
   );
   await next();
 });
+api.post("/search", searchContent);
+api.get("/notifications", notifications);
 api.get("/state", async (c) => {
   const user = c.get("user");
   return c.json({

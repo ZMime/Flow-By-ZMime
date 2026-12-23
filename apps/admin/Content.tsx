@@ -1,3 +1,4 @@
+import type { Destination } from "../../packages/core/navigation";
 import { pathPattern, suggestPath } from "../../packages/engine/paths";
 import { copyLayout } from "../../packages/engine/template";
 import { materialize, DraftImport, type Imported } from "./DraftImport";
@@ -25,7 +26,13 @@ import {
 import { Modal, api, useTask, Submit } from "./ui";
 const Collections = lazy(() => import("./Collections"));
 const Designer = lazy(() => import("../designer/Designer"));
-export default function Content({ site }: { site: Site }) {
+export default function Content({
+  site,
+  jump,
+}: {
+  site: Site;
+  jump?: Destination;
+}) {
   const [policy, setPolicy] = useState<{
     id: string;
     title: string;
@@ -57,7 +64,17 @@ export default function Content({ site }: { site: Site }) {
   const [downloading, download] = useState(false);
   const [imported, source] = useState<Imported | null>();
   const [duplicate, setDuplicate] = useState<Summary>();
-  const [tab, T] = useState("Pages"),
+  const [tab, T] = useState(
+      jump?.kind === "post" || jump?.kind === "blog"
+        ? "Blog"
+        : jump?.kind === "collection" || jump?.kind === "collections"
+          ? "Collections"
+          : jump?.kind === "file" ||
+              jump?.kind === "image" ||
+              jump?.kind === "media"
+            ? "Media"
+            : "Pages",
+    ),
     [pages, P] = useState<
       (Summary & {
         accessVersion: number;
@@ -76,7 +93,10 @@ export default function Content({ site }: { site: Site }) {
     P(await api(base + "pages"));
   }
   useEffect(() => {
-    void run(refresh);
+    void run(async () => {
+      await refresh();
+      if (jump?.kind === "page" || jump?.kind === "post") await open(jump.id);
+    });
   }, [site.id]);
   async function open(id: string) {
     E(await api<Page>(base + "pages/" + id));
@@ -116,12 +136,24 @@ export default function Content({ site }: { site: Site }) {
       </div>
       {tab === "Media" ? (
         <>
-          <Files base={base} edit={edit} />
-          <Media base={base} edit={edit} />
+          <Files
+            base={base}
+            edit={edit}
+            focus={jump?.kind === "file" ? jump.id : undefined}
+          />
+          <Media
+            base={base}
+            edit={edit}
+            initial={jump?.kind === "image" ? jump.label : undefined}
+          />
         </>
       ) : tab === "Collections" ? (
         <Suspense fallback={<p role="status">Loading collections…</p>}>
-          <Collections base={base} edit={edit} />
+          <Collections
+            base={base}
+            edit={edit}
+            initial={jump?.kind === "collection" ? jump.id : undefined}
+          />
         </Suspense>
       ) : (
         <>
@@ -416,7 +448,9 @@ export function Media({
   base,
   edit,
   pick,
+  initial,
 }: {
+  initial?: string;
   base: string;
   edit: boolean;
   pick?: (asset: Asset) => void;
@@ -432,7 +466,7 @@ export function Media({
   const [selected, select] = useState<Photo[]>([]),
     [destination, setDestination] = useState("");
   const [items, I] = useState<Photo[]>([]),
-    [q, Q] = useState(""),
+    [q, Q] = useState(initial ?? ""),
     [folder, F] = useState(""),
     [shape, S] = useState(""),
     [crop, C] = useState<Photo>(),

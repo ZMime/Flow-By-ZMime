@@ -1738,6 +1738,23 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await get(scope)).sites.find((s: { id: string }) => s.id === b).views,
   ).toBe(4);
+  const overview = await get(scope);
+  expect(overview.summary.views).toBe(4);
+  expect(overview.summary.trend).toHaveLength(7);
+  expect(overview.summary.forms).toBe(1);
+  const reportUrl = path + scope + "?format=csv&days=7";
+  expect((await guest.request.get(reportUrl)).status()).toBe(404);
+  const downloadReport = await (await p.get(reportUrl)).text();
+  expect(downloadReport).toContain('"Current","4","1"');
+  expect(downloadReport).not.toContain(form.f1);
+  const notices = await get("notifications");
+  expect(notices.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ site: b, kind: "forms", total: 1 }),
+      expect.objectContaining({ site: imported.id, kind: "schedule" }),
+    ]),
+  );
+  expect(JSON.stringify(notices)).not.toContain(form.f1);
   const inbox = formSite + "submissions";
   expect((await guest.request.get(path + pub + "submissions")).status()).toBe(
     404,
@@ -1791,7 +1808,14 @@ test("installation, recovery and tenant boundaries", async ({
   const entry = "submissions/" + messages[0].id + "/delete";
   expect((await post(pub + entry, {})).status()).toBe(404);
   await page.goto("/");
-  await page.getByText("Inbox example", { exact: true }).click();
+  await button("Notifications");
+  await expect(
+    page.getByText("Forms received in the last 24 hours").first(),
+  ).toBeVisible();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Inbox example.*Forms received/ })
+    .click();
   await button("Analytics");
   await expect(page.getByText("Popular pages")).toBeVisible();
   await page.screenshot({ path: "output/playwright/analytics.png" });

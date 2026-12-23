@@ -779,3 +779,65 @@ input[type="checkbox"] {
   text-align: center;
   font-size: 17px;
 }
+
+.jump-trigger {
+  margin-right: auto;
+  background: var(--muted);
+  border: 1px solid var(--line);
+}
+.jump-trigger kbd {
+  font-size: 11px;
+  color: var(--soft);
+}
+.jump-hint {
+  font-size: 13px;
+  margin: 10px 0;
+  color: var(--soft);
+}
+.jump-items {
+  max-height: 46svh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.jump-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.jump-item small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+}
+.jump-item svg {
+  flex: none;
+  width: 16px;
+}
+.jump-item:hover {
+  background: var(--muted);
+}
+.jump-item[aria-selected="true"] {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--violet);
+}
+@media (max-width: 660px) {
+  .jump-trigger span,
+  .jump-trigger kbd {
+    display: none;
+  }
+  .desk header {
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+}
+.jump-trigger kbd::after {
+  content: "⌘ / Ctrl K";
+}

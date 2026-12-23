@@ -52,3 +52,9 @@ The CMS browser scenario exercises formatted text, image selection, attachment o
 ## Multilingual publishing and hosted video
 
 Run the isolated collections test after the build with `FLOW_CMS_TEST=1 pnpm exec playwright test`. Chromium generates a small VP9 MP4 in memory. The scenario checks denied and concurrent uploads, backup integrity, record editing, seek ranges, complete bytes after a partial read, decoded dimensions, clip weights, draft preview access and ZIP contents. It also checks a Unicode redirect, canonical and robots tags, omission from the sitemap, stale record rejection, atomic draft creation under concurrent requests, path history and the review dialog. The local run passed. No fixture media or credentials are checked in.
+
+## Dashboard, media and release preparation
+
+Run `pnpm check`, `pnpm test`, `pnpm build`, `pnpm dry`, `pnpm exec vitest run tests/performance`, `pnpm e2e` and `pnpm verify:upgrade` with Node 24. The main scenario checks the dashboard with Axe, workspace traffic totals and CSV permissions, operational notification counts, and opening the affected site. The collections scenario checks search isolation, keyboard navigation, a second MCP client, hosted video editing, shared file capacity and simultaneous writes. The fixture adds an MP4 free-space box to exercise larger uploads without checking in video data.
+
+Installer tests reject wrong approval digests, changed patches, expired manifests, mismatched public pins, duplicated outputs and operator-only upgrades. The local upgrade rehearsal uses ephemeral keys and verifies the prepared files before applying them. Production signing and hosted release publication are outside this test.

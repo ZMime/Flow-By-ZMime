@@ -279,7 +279,7 @@ Never hardcode the following in deployments.
 - [ ] Publish controls.
 - [x] Undo and redo.
 - [ ] Search and command palette.
-- [ ] Keyboard shortcuts.
+- [x] Keyboard shortcuts.
 - [ ] Zoom controls.
 - [ ] Fullscreen mode.
 - [ ] Canvas resizing.
@@ -319,7 +319,7 @@ Never hardcode the following in deployments.
 - [ ] Buttons.
 - [ ] Images.
 - [ ] Picture elements.
-- [ ] Videos.
+- [x] Videos. Hosted MP4 with an optional transcript.
 - [ ] Audio.
 - [ ] Lists.
 - [ ] Tables.
@@ -574,7 +574,7 @@ Never hardcode the following in deployments.
 - [x] Image.
 - [x] Multiple images.
 - [x] File.
-- [x] Video. HTTPS links and hosted MP4 collection fields up to 170 KB.
+- [x] Video. HTTPS links and hosted MP4 collection fields up to 1 MB.
 - [x] Select.
 - [x] Multi-select.
 - [x] Reference.
@@ -1286,9 +1286,9 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [ ] Updates.
 - [ ] Infrastructure.
 - [ ] Settings.
-- [ ] Global search.
-- [ ] Command palette.
-- [ ] Notifications.
+- [x] Global search.
+- [x] Command palette.
+- [x] Notifications.
 - [ ] Activity history.
 - [ ] Contextual help.
 - [ ] Guided onboarding.
@@ -1296,7 +1296,7 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [ ] Loading states.
 - [ ] Error states.
 - [ ] Confirmation dialogs.
-- [ ] Keyboard shortcuts.
+- [x] Keyboard shortcuts.
 - [ ] Accessible interactions.
 
 ## 39. Non-technical user experience requirements

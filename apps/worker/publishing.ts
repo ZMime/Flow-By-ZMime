@@ -423,6 +423,11 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     for (const block of p.document.blocks) {
       if (block.tag === "collection" && !block.binding)
         fail(400, "Select a collection on " + p.title + " before publishing.");
+      if (block.tag === "video" && (!block.clip || !block.text.trim()))
+        fail(
+          400,
+          "Choose a video and add a descriptive name on " + p.title + ".",
+        );
       if (block.tag === "img") {
         if (!block.image || !assets.some((a) => a.id === block.image))
           fail(
@@ -497,7 +502,13 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
       !previewBase &&
       (cover ||
         p.document.blocks.some(
-          (b) => b.image || b.smallImage || b.fontFile || b.download || b.form,
+          (b) =>
+            b.image ||
+            b.smallImage ||
+            b.fontFile ||
+            b.download ||
+            b.clip ||
+            b.form,
         ))
     )
       fail(

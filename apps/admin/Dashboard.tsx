@@ -1,3 +1,5 @@
+import type { Destination } from "../../packages/core/navigation";
+import Navigate from "./Navigate";
 import { Ownership } from "./Ownership";
 import { VerifyEmail } from "./AccountEmail";
 import { templates } from "../../packages/core";
@@ -43,6 +45,8 @@ import {
 } from "./ui";
 export type Props = { state: State; load: () => Promise<void> };
 export default function Dashboard({ state, load }: Props) {
+  const [jump, setJump] = useState<Destination>();
+  const [sequence, bump] = useState(0);
   const [w, W] = useState(""),
     [id, I] = useState(""),
     [q, Q] = useState(""),
@@ -63,6 +67,7 @@ export default function Dashboard({ state, load }: Props) {
       x.name.toLowerCase().includes(q.toLowerCase()),
   );
   function select(ws: string, a = false) {
+    setJump(undefined);
     W(ws);
     I("");
     A(a);
@@ -130,12 +135,29 @@ export default function Dashboard({ state, load }: Props) {
           >
             <PanelLeft />
           </button>
+          <Navigate
+            state={state}
+            current={current}
+            workspace={select}
+            action={M}
+            go={(target) => {
+              select("");
+              I(target.site);
+              setJump(target);
+              bump((n) => n + 1);
+            }}
+          />
           <Tools />
         </header>
         {error}
         {current ? (
           <>
-            <button onClick={() => I("")}>
+            <button
+              onClick={() => {
+                setJump(undefined);
+                I("");
+              }}
+            >
               <ArrowLeft />
               Websites
             </button>
@@ -191,7 +213,11 @@ export default function Dashboard({ state, load }: Props) {
               {current.timezone}
             </p>
             <Publish site={current} key={"publish" + current.id} />
-            <Content site={current} key={current.id} />
+            <Content
+              site={current}
+              jump={jump?.site === current.id ? jump : undefined}
+              key={current.id + sequence}
+            />
           </>
         ) : (
           <>

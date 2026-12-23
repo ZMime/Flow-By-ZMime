@@ -36,3 +36,36 @@ it("uses the server UTC window across leap days and fills missing dates", () => 
     { label: "2024-03-01", views: 0, forms: 0 },
   ]);
 });
+
+import { workspaceTotals } from "../../packages/core/analytics";
+it("combines workspace counts across sites and preserves missing comparison periods", () => {
+  const site = {
+    id: "one",
+    name: "Site",
+    days: 2,
+    enabled: true,
+    from: "2026-02-28",
+    through: "2026-03-01",
+    views: 2,
+    forms: 1,
+    trend: [{ label: "2026-02-28", views: 2, forms: 1 }],
+    previous: { from: "2026-02-26", through: "2026-02-27", views: 1, forms: 0 },
+    averageMs: 4,
+  };
+  const other = { ...site, id: "two", enabled: false };
+  expect(workspaceTotals([site, other])).toMatchObject({
+    enabled: 1,
+    views: 4,
+    forms: 2,
+    trend: [
+      { label: "2026-02-28", views: 4, forms: 2 },
+      { label: "2026-03-01", views: 0, forms: 0 },
+    ],
+    previous: { views: 2, forms: 0 },
+  });
+  expect(workspaceTotals([{ ...site, previous: null }])?.previous).toBeNull();
+  expect(workspaceTotals([])).toBeNull();
+  expect(() =>
+    workspaceTotals([site, { ...site, from: "2026-03-01" }]),
+  ).toThrow(/dates changed/);
+});

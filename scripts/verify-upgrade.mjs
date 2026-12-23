@@ -1,3 +1,4 @@
+import { signReviewed } from "./offline-sign.mjs";
 // Exercise the real installer without credentials, remotes, or persistent signing keys.
 import {
   mkdtempSync,
@@ -12,7 +13,7 @@ import { join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import assert from "node:assert/strict";
-import { createRelease, install, rollback } from "./updates.mjs";
+import { prepareRelease, install, rollback, distribute } from "./updates.mjs";
 const temp = mkdtempSync(join(tmpdir(), "flow-smoke-"));
 const git = (cwd, ...args) =>
   execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -55,7 +56,18 @@ try {
     privateKeyEncoding: { format: "pem", type: "pkcs8" },
     publicKeyEncoding: { format: "pem", type: "spki" },
   });
-  const release = createRelease(build, "HEAD^", privateKey, "stable", true);
+  writeFileSync(join(build, ".git/info/exclude"), "output/\n");
+  const candidate = prepareRelease(build, "HEAD^", "stable", true);
+  const folder = join(build, "output/releases", candidate.version),
+    keyPath = join(temp, "local-key.pem");
+  writeFileSync(keyPath, privateKey, { mode: 0o600 });
+  signReviewed(folder, candidate.manifestDigest, keyPath, publicKey);
+  const release = {
+    data: readFileSync(join(folder, "flow.json")),
+    signature: readFileSync(join(folder, "flow.sig")),
+    patch: readFileSync(join(folder, "flow.patch")),
+  };
+  distribute(build, "verify-release", "HEAD^", release, publicKey);
   const before = git(client, "rev-parse", "HEAD^{tree}");
   const next = install(client, release, publicKey, { apply: true });
   assert.ok(next.installed);

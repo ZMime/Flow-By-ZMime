@@ -524,7 +524,13 @@ export default function Designer({
                     tag === "details"
                       ? "More information"
                       : containers.includes(tag) ||
-                          ["img", "rich", "collection", "form"].includes(tag)
+                          [
+                            "img",
+                            "video",
+                            "rich",
+                            "collection",
+                            "form",
+                          ].includes(tag)
                         ? ""
                         : "New text",
                     {},
@@ -826,9 +832,11 @@ export default function Designer({
                   <label>
                     {b.tag === "details"
                       ? "Summary"
-                      : b.tag === "img"
-                        ? "Alternative text"
-                        : "Text"}
+                      : b.tag === "video"
+                        ? "Video name"
+                        : b.tag === "img"
+                          ? "Alternative text"
+                          : "Text"}
                     <textarea
                       maxLength={20000}
                       value={b.text}
@@ -836,6 +844,43 @@ export default function Designer({
                       onChange={(e) => update({ text: e.target.value })}
                     />
                   </label>
+                )}
+                {b.tag === "video" && (
+                  <>
+                    <label>
+                      Hosted clip
+                      <select
+                        value={b.clip ?? ""}
+                        onChange={(e) =>
+                          update({ clip: e.target.value || undefined })
+                        }
+                      >
+                        <option value="">Choose an MP4</option>
+                        {resources
+                          .filter((r) => r.id.endsWith(".mp4"))
+                          .map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name} · {r.id.slice(0, 8)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <small>
+                      Upload a clip in Media. Include captions in the video for
+                      spoken content.
+                    </small>
+                    <label>
+                      Transcript
+                      <textarea
+                        rows={5}
+                        maxLength={20000}
+                        value={b.transcript ?? ""}
+                        onChange={(e) =>
+                          update({ transcript: e.target.value || undefined })
+                        }
+                      />
+                    </label>
+                  </>
                 )}
                 {b.tag === "img" && (
                   <>

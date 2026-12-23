@@ -43,3 +43,14 @@ Inspect any failed upload manually. The tool does not overwrite, delete or repai
 ### Offline pre-update data guard
 
 For a trusted operator checkout with current offline exports, set FLOW_RECOVERY_DATABASE to the SQLite file, FLOW_RECOVERY_OBJECTS to the matching bucket directory and FLOW_RECOVERY_DESTINATION to a separate existing private directory outside the checkout. Setting any one requires all three. During an eligible CLI apply, the installer runs the [offline recovery tool](DEPLOYMENT.md#offline-operator-drill) after candidate validation and before advancing Git. Failed capture or verification stops the merge. The history entry records the checkpoint folder name. This opt-in guard checks the supplied files and cannot establish their freshness. The hosted source-only template does not have these private files.
+
+## Separate preparation and offline signing
+
+A maintainer can prepare and review a compatible update on a build machine without a private key. The existing direct signing command remains available.
+
+1. Use a clean release checkout after testing the exact commit. Choose the channel in FLOW_CHANNEL and the security flag in FLOW_SECURITY. Run `pnpm update:flow prepare-release PREVIOUS_COMMIT`. The command reconstructs the proposed upgrade in a temporary Git index, checks protected files, verifies the target tree and writes flow.json and flow.patch in output/releases/VERSION. Preparation stops on migration or binding changes. It will not replace an existing version directory.
+2. Review the predecessor, target commit, changes, channel, security flag, expiry and patch. Record the approved manifestDigest through an independent trusted channel. Copy only flow.json and flow.patch to the offline signing environment.
+3. Use a previously reviewed copy of Flow's signing tools and pinned dependencies on the offline machine. Set FLOW_SIGNING_KEY to the release owner's private PEM file path outside the checkout. Set FLOW_RELEASE_PUBLIC_KEY to the independently pinned public PEM. Run `node scripts/offline-sign.mjs DIRECTORY APPROVED_MANIFEST_SHA256`. Do not derive the approval value from the transferred files. The signer checks the exact manifest digest, canonical encoding, validity window, patch size and checksum. It verifies the detached signature with the public pin before creating flow.sig exclusively.
+4. Return only flow.sig to the original version directory. Run `pnpm update:flow verify-release PREVIOUS_COMMIT` in the clean release checkout. Proceed through the existing tag and draft approval process only after verification.
+
+The offline signer does not run candidate code or contact GitHub. A successful local rehearsal does not authorize publication or deploy a Worker.

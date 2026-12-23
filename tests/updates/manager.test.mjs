@@ -1,11 +1,20 @@
+import { signReviewed } from "../../scripts/offline-sign.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync, readFileSync, mkdtempSync } from "node:fs";
+import {
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  mkdtempSync,
+  unlinkSync,
+  existsSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  prepareRelease,
   createRelease,
   distribute,
   authenticate,
@@ -287,4 +296,56 @@ test("a failed pre-update data checkpoint blocks the source merge", () => {
     /checkpoint failed/,
   );
   assert.equal(git(user, "rev-parse", "HEAD"), head);
+});
+
+test("prepares a reviewable patch without a key and signs only approved bytes", () => {
+  const { publisher } = fixture();
+  writeFileSync(join(publisher, ".git/info/exclude"), "output/\n");
+  const summary = prepareRelease(publisher, "HEAD^", "stable", true);
+  const folder = join(publisher, "output/releases/1.0.1");
+  const keyFile = join(publisher, ".git/test-key");
+  const signature = join(folder, "flow.sig");
+  assert(!existsSync(signature));
+  assert(summary.changes.includes("apps/page.ts"));
+  assert.throws(() => prepareRelease(publisher, "HEAD^"), /already exists/);
+  writeFileSync(keyFile, privateKey, { mode: 0o600 });
+  try {
+    const approve = (
+      digest = summary.manifestDigest,
+      pin = publicKey,
+      now = Date.now(),
+    ) => signReviewed(folder, digest, keyFile, pin, now);
+    assert.throws(() => approve("0".repeat(64)), /reviewed/);
+    assert.throws(
+      () => approve(undefined, keys().publicKey),
+      /signature rejected/,
+    );
+    assert.throws(
+      () => approve(undefined, publicKey, summary.expires),
+      /Expired/,
+    );
+    const patch = join(folder, "flow.patch"),
+      bytes = readFileSync(patch);
+    writeFileSync(patch, Buffer.from("changed"));
+    assert.throws(() => approve(), /Patch differs/);
+    assert(!existsSync(signature));
+    writeFileSync(patch, bytes);
+    assert.equal(approve().version, "1.0.1");
+    assert.throws(() => approve(), /EEXIST/);
+    assert.equal(
+      authenticate(
+        readFileSync(join(folder, "flow.json")),
+        readFileSync(signature),
+        publicKey,
+      ).security,
+      true,
+    );
+  } finally {
+    unlinkSync(keyFile);
+  }
+});
+test("blocks operator-only changes before offline signing", () => {
+  const { publisher } = fixture(true);
+  assert.throws(() => prepareRelease(publisher, "HEAD^"), /operator upgrade/);
+  assert(!existsSync(join(publisher, "output/releases/1.0.1")));
 });

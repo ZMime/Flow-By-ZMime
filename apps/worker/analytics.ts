@@ -5,7 +5,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { csvCell } from "./csv";
 import { draft } from "../../packages/engine";
-import { classify, daily } from "../../packages/core/analytics";
+import {
+  classify,
+  daily,
+  workspaceTotals,
+} from "../../packages/core/analytics";
 import { access, query, login, audit, fail, type C, type App } from "./service";
 export function metrics(c: C, site: string) {
   const store = c.env.INSIGHTS;
@@ -166,11 +170,100 @@ analytics.get("/workspaces/:workspace/analytics", async (c) => {
   ).results;
   const sites = await Promise.all(
     list.slice(0, 10).map(async (site) => {
-      const { views, forms, enabled } = await metrics(c, site.id).report(days);
-      return { ...site, views, forms, enabled };
+      const {
+        views,
+        forms,
+        enabled,
+        trend,
+        averageMs,
+        previous,
+        from,
+        through,
+      } = await metrics(c, site.id).report(days);
+      return {
+        ...site,
+        views,
+        forms,
+        enabled,
+        trend,
+        averageMs,
+        previous,
+        from,
+        through,
+        days,
+      };
     }),
   );
-  return c.json({ available: true, days, sites, more: list.length > 10 });
+  let summary;
+  try {
+    summary = workspaceTotals(sites);
+  } catch {
+    fail(409, "The reporting day changed. Refresh the report.");
+  }
+  if (c.req.query("format") === "csv") {
+    const rows = [
+      [
+        "Website",
+        "Website ID",
+        "Enabled",
+        "From UTC",
+        "Through UTC",
+        "Period",
+        "Page views",
+        "Accepted forms",
+        "Mean Worker ms",
+      ],
+    ];
+    for (const site of sites) {
+      const fields = [site.name, site.id, site.enabled ? "yes" : "no"];
+      rows.push([
+        ...fields,
+        site.from,
+        site.through,
+        "Current",
+        String(site.views),
+        String(site.forms),
+        String(site.averageMs ?? ""),
+      ]);
+      if (site.previous)
+        rows.push([
+          ...fields,
+          site.previous.from,
+          site.previous.through,
+          "Previous",
+          String(site.previous.views),
+          String(site.previous.forms),
+          "",
+        ]);
+      for (const d of daily(site))
+        rows.push([
+          ...fields,
+          d.label,
+          d.label,
+          "Day",
+          String(d.views),
+          String(d.forms),
+          "",
+        ]);
+    }
+    await audit(c, "analytics.workspace.export", w).run();
+    return c.body(
+      "\ufeff" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n"),
+      200,
+      {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition":
+          'attachment; filename="flow-workspace-' + offset + '.csv"',
+      },
+    );
+  }
+  return c.json({
+    available: true,
+    days,
+    sites,
+    summary,
+    more: list.length > 10,
+  });
 });
 analytics.get("/sites/:id/providers", async (c) => {
   const site = await access(c, "manage");

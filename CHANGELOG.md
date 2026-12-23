@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Search across websites and open pages, posts, collections and media from the dashboard. Review operational notifications and download workspace traffic summaries.
+- Add hosted video elements with transcripts. The clip limit is now 1 MB with a shared site file budget of 2.1 MB.
+- Prepare a release without a signing key, approve its digest and sign it in a separate offline environment. No new database migration or binding is required.
+
 - Added multilingual paths, Latin transliteration, former path suggestions, same-site canonical selection and crawler directives.
 - Generate independent drafts from collection records with a configurable address pattern and atomic version checks.
 - Host short MP4 clips in collection lists with range responses, private previews, page weights and static exports. No new migration or binding is required.

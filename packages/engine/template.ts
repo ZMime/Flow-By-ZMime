@@ -27,6 +27,7 @@ export function layout(input: unknown) {
       (b) =>
         b.fontFile ||
         b.download ||
+        b.clip ||
         b.instance ||
         b.classes?.length ||
         b.image ||

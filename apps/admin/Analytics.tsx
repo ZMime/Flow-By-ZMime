@@ -1,3 +1,7 @@
+import type {
+  WorkspaceSite,
+  workspaceTotals,
+} from "../../packages/core/analytics";
 import { Providers } from "./Providers";
 import { ChartNoAxesCombined } from "lucide-react";
 import { useState } from "react";
@@ -10,13 +14,8 @@ type Result =
       | {
           days: number;
           more: boolean;
-          sites: {
-            id: string;
-            name: string;
-            views: number;
-            forms: number;
-            enabled: boolean;
-          }[];
+          sites: WorkspaceSite[];
+          summary: ReturnType<typeof workspaceTotals>;
         }
     ));
 function Ranking({
@@ -71,9 +70,6 @@ function Detail({
   report: Report;
   select: (path: string) => void;
 }) {
-  const trend = daily(report);
-  const prior = report.previous;
-  const max = Math.max(1, ...trend.map((d) => d.views));
   return (
     <>
       <div className="metrics">
@@ -91,6 +87,33 @@ function Detail({
           </div>
         ))}
       </div>
+      <Timeline report={report} />
+      {!report.path && (
+        <Ranking title="Popular pages" rows={report.pages} select={select} />
+      )}
+      <Ranking title="Traffic sources" rows={report.sources} />
+      <Ranking title="Referrers" rows={report.referrers} />
+      <Ranking title="Devices · estimated" rows={report.devices} />
+      <Ranking title="Countries · estimated" rows={report.countries} />
+      <p>
+        Counts include eligible HTML requests and accepted forms. Worker time
+        measures average response preparation. Unique visitors and browser
+        performance are unavailable.
+      </p>
+    </>
+  );
+}
+function Timeline({
+  report,
+}: {
+  report: Pick<Report, "from" | "days" | "trend" | "previous">;
+}) {
+  const trend = daily(report),
+    prior = report.previous,
+    max = Math.max(1, ...trend.map((r) => r.views));
+  return (
+    <>
+      {" "}
       {prior && (
         <details className="comparison">
           <summary>Previous period · {prior.views} views</summary>
@@ -129,18 +152,6 @@ function Detail({
           </p>
         ))}
       </details>
-      {!report.path && (
-        <Ranking title="Popular pages" rows={report.pages} select={select} />
-      )}
-      <Ranking title="Traffic sources" rows={report.sources} />
-      <Ranking title="Referrers" rows={report.referrers} />
-      <Ranking title="Devices · estimated" rows={report.devices} />
-      <Ranking title="Countries · estimated" rows={report.countries} />
-      <p>
-        Counts include eligible HTML requests and accepted forms. Worker time
-        measures average response preparation. Unique visitors and browser
-        performance are unavailable.
-      </p>
     </>
   );
 }
@@ -208,7 +219,40 @@ export function Analytics({
               </div>
               {"sites" in data ? (
                 <>
-                  <p>Active websites · views and accepted forms</p>
+                  {data.summary ? (
+                    <>
+                      <h3>
+                        {offset || data.more
+                          ? "Websites on this page"
+                          : "Workspace totals"}
+                      </h3>
+                      <p>
+                        {data.summary.views} views · {data.summary.forms}{" "}
+                        accepted forms
+                      </p>
+                      <p>
+                        {data.summary.enabled} of {data.sites.length} websites
+                        collecting data. Totals include retained counts from
+                        sites now switched off.
+                      </p>
+                      <Timeline report={data.summary} />
+                      <a
+                        download
+                        href={
+                          "/api/v1/" +
+                          path +
+                          "?format=csv&days=" +
+                          days +
+                          "&offset=" +
+                          offset
+                        }
+                      >
+                        Download these websites as CSV
+                      </a>
+                    </>
+                  ) : (
+                    <p>No active websites on this page.</p>
+                  )}
                   {data.sites.map((s) => (
                     <div className="listing" key={s.id}>
                       <b>{s.name}</b>
@@ -216,6 +260,9 @@ export function Analytics({
                         {s.views} views · {s.forms}{" "}
                         {s.forms === 1 ? "form" : "forms"} ·{" "}
                         {s.enabled ? "On" : "Off"}
+                        {s.averageMs === null
+                          ? ""
+                          : " · " + s.averageMs + " ms average Worker time"}
                       </p>
                     </div>
                   ))}

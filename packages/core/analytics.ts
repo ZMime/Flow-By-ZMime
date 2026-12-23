@@ -94,3 +94,53 @@ export function daily(
     );
   });
 }
+
+export type WorkspaceSite = Pick<
+  Report,
+  | "from"
+  | "through"
+  | "days"
+  | "enabled"
+  | "views"
+  | "forms"
+  | "previous"
+  | "trend"
+  | "averageMs"
+> & { id: string; name: string };
+export function workspaceTotals(sites: WorkspaceSite[]) {
+  if (!sites.length) return null;
+  const { from, through, days, previous } = sites[0];
+  if (
+    sites.some(
+      (s) =>
+        s.from !== from ||
+        s.through !== through ||
+        s.days !== days ||
+        s.previous?.from !== previous?.from ||
+        s.previous?.through !== previous?.through,
+    )
+  )
+    throw Error("Reporting dates changed. Refresh for a consistent period.");
+  const trend = daily({ from, days, trend: [] });
+  let views = 0,
+    forms = 0,
+    enabled = 0;
+  const prior = previous ? { ...previous, views: 0, forms: 0 } : null;
+  for (const site of sites) {
+    views += site.views;
+    forms += site.forms;
+    enabled += Number(site.enabled);
+    if (prior && site.previous) {
+      prior.views += site.previous.views;
+      prior.forms += site.previous.forms;
+    }
+    for (const day of site.trend) {
+      const match = trend.find((r) => r.label === day.label);
+      if (match) {
+        match.views += day.views;
+        match.forms += day.forms;
+      }
+    }
+  }
+  return { from, through, days, views, forms, trend, enabled, previous: prior };
+}

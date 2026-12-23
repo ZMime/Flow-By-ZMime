@@ -7,14 +7,19 @@ import type { Block } from "../../packages/engine";
 import { access, audit, query, fail, type App, type C } from "./service";
 export const resources = new Hono<App>();
 const id = z.string().regex(/^[a-f0-9]{64}\.(woff2|pdf|txt|mp4)$/);
+export const resourceLimit = 2100000;
 const file = z.strictObject({
   name,
-  data: z.base64().min(4).max(230000),
+  data: z.base64().min(4).max(1333336),
   format: z.enum(["woff2", "pdf", "txt", "mp4"]),
 });
 export const resourceBackup = file.extend({ id });
 export function inspectResource(input: z.infer<typeof file>) {
+  if (input.format !== "mp4" && input.data.length > 230000)
+    fail(400, "Choose a document or font up to 170 KB.");
   const bytes = Buffer.from(input.data, "base64");
+  if (input.format === "mp4" && bytes.length > 1000000)
+    fail(400, "Choose a clip up to 1 MB.");
   if (input.format === "mp4") checkClip(bytes);
   else if (input.format === "woff2") {
     if (
@@ -48,6 +53,7 @@ export const references = (blocks: Block[]) =>
   new Set(
     blocks.flatMap((b) => [
       ...(b.fontFile ? [b.fontFile] : []),
+      ...(b.clip ? [b.clip] : []),
       ...(b.download ? [b.download] : []),
     ]),
   );
@@ -67,7 +73,7 @@ export async function checkResources(
     JSON.stringify([...ids]),
   ).all<{ id: string; bytes: number }>();
   if (rows.results.length !== ids.size)
-    fail(400, "Select fonts and documents from this website.");
+    fail(400, "Select fonts, clips and documents from this website.");
   return rows.results;
 }
 export function resourceHeaders(
@@ -126,12 +132,14 @@ resources.post("/files", async (c) => {
   const saved = await query(
     c,
     `INSERT OR IGNORE INTO site_resources(site,id,name,data,created)
-SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM site_resources WHERE site=?)<12`,
+SELECT ?,?,?,?,? WHERE (SELECT count(*)<12 AND coalesce(sum(length(data)),0)+?<=? FROM site_resources WHERE site=?)`,
     s.id,
     id,
     input.name,
     new Uint8Array(bytes),
     Date.now(),
+    bytes.length,
+    resourceLimit,
     s.id,
   ).run();
   if (
@@ -143,7 +151,10 @@ SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM site_resources WHERE site=?)<12`,
       id,
     ).first())
   )
-    fail(409, "Use up to twelve fonts and documents per site.");
+    fail(
+      409,
+      "Use up to twelve fonts, clips and documents totaling 2.1 MB per site.",
+    );
   if (saved.meta.changes)
     await audit(c, "resource.added." + id, s.workspace, s.id).run();
   return c.json({ id }, saved.meta.changes ? 201 : 200);

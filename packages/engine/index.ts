@@ -18,6 +18,7 @@ export const tags = [
   "p",
   "a",
   "img",
+  "video",
   "rich",
   "collection",
   "form",
@@ -176,6 +177,11 @@ export const block = z.strictObject({
     .optional(),
   text: z.string().max(20000),
   href: path.optional(),
+  clip: z
+    .string()
+    .regex(/^[a-f0-9]{64}\.mp4$/)
+    .optional(),
+  transcript: z.string().max(20000).optional(),
   download: z
     .string()
     .regex(/^[a-f0-9]{64}\.(pdf|txt)$/)
@@ -326,6 +332,11 @@ export const doc = z
       if (
         b.smallImage &&
         (b.tag !== "img" || !b.image || b.smallImage === b.image)
+      )
+        return false;
+      if (
+        (b.clip !== undefined || b.transcript !== undefined) &&
+        b.tag !== "video"
       )
         return false;
       if (b.widget && !["section", "div"].includes(b.tag)) return false;
@@ -624,6 +635,8 @@ export function audit(page: Draft) {
     issues.push("Check alternative text for images.");
   if (blocks.some((b) => b.tag === "img" && !b.image))
     issues.push("Choose an image for each image block.");
+  if (blocks.some((b) => b.tag === "video" && (!b.clip || !b.text.trim())))
+    issues.push("Choose a hosted clip and name each video.");
   if (blocks.length > 100) issues.push("Consider simplifying the page layout.");
   return issues;
 }

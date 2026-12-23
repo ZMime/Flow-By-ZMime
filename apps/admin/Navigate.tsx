@@ -1,0 +1,306 @@
+import { useEffect, useState, useRef } from "react";
+import { Bell, Search, ArrowUpRight } from "lucide-react";
+import type { State, Site } from "../../packages/core";
+import {
+  noticeText,
+  type Notice,
+  type Destination,
+} from "../../packages/core/navigation";
+import { api, Modal } from "./ui";
+type Section = { label: string; detail: string; open: () => void };
+type Props = {
+  state: State;
+  current?: Site;
+  go: (d: Destination) => void;
+  workspace: (id: string, archived?: boolean) => void;
+  action: (label: string) => void;
+};
+type Results<T> = { items: T[]; more: boolean };
+export default function Navigate(props: Props) {
+  const { state, current, go, workspace, action } = props;
+  const [mode, show] = useState(""),
+    [text, set] = useState(""),
+    [offset, page] = useState(0),
+    [index, highlight] = useState(0);
+  const [results, found] = useState<Results<Destination>>(),
+    [alerts, received] = useState<Results<Notice> & { asOf: number }>(),
+    [error, fail] = useState(false),
+    [retry, refresh] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const term = text.trim();
+  useEffect(() => {
+    if (mode === "Find and open") input.current?.focus();
+  }, [mode]);
+  const search = mode === "Find and open";
+  function open(mode: string) {
+    show(mode);
+    set("");
+    page(0);
+    highlight(0);
+    found(undefined);
+    received(undefined);
+    fail(false);
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        !(e.metaKey || e.ctrlKey) ||
+        e.key.toLowerCase() !== "k" ||
+        e.altKey ||
+        e.repeat ||
+        document.querySelector('.designer,[role="dialog"]')
+      )
+        return;
+      e.preventDefault();
+      open("Find and open");
+    }
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    if (!mode) return;
+    let live = true;
+    fail(false);
+    found(undefined);
+    received(undefined);
+    if (search && !term) return;
+    const timer = setTimeout(
+      () => {
+        const load = search
+          ? api<Results<Destination>>("search", { term, offset }).then((r) => {
+              if (live) found(r);
+            })
+          : api<Results<Notice> & { asOf: number }>(
+              "notifications?offset=" + offset,
+            ).then((r) => {
+              if (live) received(r);
+            });
+        void load.catch(() => {
+          if (live) fail(true);
+        });
+      },
+      search ? 240 : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [mode, term, offset, retry]);
+  const commands: Section[] = [];
+  function add(label: string, detail: string, open: () => void) {
+    if (
+      !offset &&
+      (label + " " + detail).toLowerCase().includes(term.toLowerCase())
+    )
+      commands.push({ label, detail, open });
+  }
+  const sites = new Map(
+    state.sites.filter((s) => !s.archived).map((s) => [s.id, s]),
+  );
+  function visit(site: Site, kind: Destination["kind"] = "site") {
+    go({ site: site.id, id: site.id, label: site.name, kind, detail: "" });
+  }
+  if (search) {
+    if (current) {
+      for (const [kind, label] of [
+        ["pages", "Pages"],
+        ["blog", "Blog"],
+        ["collections", "Collections"],
+        ["media", "Media"],
+      ] as const)
+        add(label, current.name, () => visit(current, kind));
+      add("Activity", current.name, () => action("Activity"));
+    }
+    add("All websites", "Overview", () => workspace(""));
+    add("Archived websites", "Overview", () => workspace("", true));
+    add("Account", "Settings", () => action("Account"));
+    add("New workspace", "Create", () => action("New workspace"));
+    if (!current && state.workspaces.length)
+      add("New website", "Create", () => action("New website"));
+    for (const w of state.workspaces)
+      add(w.name, "Workspace", () => workspace(w.id));
+    for (const site of sites.values())
+      add(
+        site.name,
+        "Website · " +
+          (state.workspaces.find((w) => w.id === site.workspace)?.name ??
+            site.role),
+        () => visit(site),
+      );
+    for (const d of results?.items ?? []) {
+      const site = sites.get(d.site);
+      if (site)
+        commands.push({
+          label: d.label,
+          detail: site.name + " · " + d.kind + " · " + d.detail,
+          open: () => go(d),
+        });
+    }
+  }
+  const active = Math.min(index, Math.max(0, commands.length - 1));
+  function choose(i: number) {
+    if (!commands[i]) return;
+    open("");
+    commands[i].open();
+  }
+  function move(i: number) {
+    if (!commands.length) return;
+    const n = (i + commands.length) % commands.length;
+    highlight(n);
+    document.getElementById("jump-" + n)?.scrollIntoView({ block: "nearest" });
+  }
+  const loading = !error && (search ? !!term && !results : !alerts);
+  return (
+    <>
+      <button
+        className="jump-trigger"
+        aria-label="Find and open"
+        aria-keyshortcuts="Control+k Meta+k"
+        onClick={() => open("Find and open")}
+      >
+        <Search />
+        <span>Find and open</span>
+        <kbd aria-hidden="true"></kbd>
+      </button>
+      {state.workspaces.length > 0 && (
+        <button
+          aria-label="Notifications"
+          onClick={() => open("Notifications")}
+        >
+          <Bell />
+        </button>
+      )}
+      {mode && (
+        <Modal title={mode} close={() => open("")}>
+          {search ? (
+            <>
+              <input
+                ref={input}
+                autoFocus
+                role="combobox"
+                aria-label="Search all websites"
+                aria-expanded="true"
+                aria-controls="jump-items"
+                aria-activedescendant={
+                  commands.length ? "jump-" + active : undefined
+                }
+                maxLength={100}
+                placeholder="Page, website, collection or action"
+                value={text}
+                onChange={(e) => {
+                  set(e.target.value);
+                  page(0);
+                  highlight(0);
+                  if (e.target.value.trim() !== term) found(undefined);
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    move(active + (e.key === "ArrowDown" ? 1 : -1));
+                  }
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    choose(active);
+                  }
+                }}
+              />
+              <p className="jump-hint">
+                ↑ ↓ to browse · Enter to open · Esc to close
+              </p>
+              <div
+                id="jump-items"
+                role="listbox"
+                aria-label="Matches"
+                className="jump-items"
+              >
+                {commands.map((r, i) => (
+                  <div
+                    key={i}
+                    id={"jump-" + i}
+                    role="option"
+                    aria-selected={i === active}
+                    onClick={() => choose(i)}
+                    className="jump-item"
+                  >
+                    <span>
+                      {r.label}
+                      <small>{r.detail}</small>
+                    </span>
+                    <ArrowUpRight />
+                  </div>
+                ))}
+              </div>
+              {!loading && !error && !commands.length && (
+                <p role="status">No matches. Try a title or path.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <p>
+                Recent activity and issues on websites you manage. Open a
+                website to review its forms, backups or releases.
+              </p>
+              {alerts && (
+                <small>Checked {new Date(alerts.asOf).toLocaleString()}</small>
+              )}
+              {!alerts?.items.length && alerts && (
+                <p role="status">No current alerts or new forms.</p>
+              )}
+              {alerts?.items.map((n) => (
+                <button
+                  key={n.kind + n.site}
+                  className="jump-item"
+                  onClick={() => {
+                    const site = sites.get(n.site);
+                    if (site) {
+                      open("");
+                      visit(site);
+                    }
+                  }}
+                >
+                  <span>
+                    {n.name} · {n.total}
+                    <small>{noticeText[n.kind]}</small>
+                  </span>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </>
+          )}
+          {loading && <p role="status">Loading…</p>}
+          {error && <p role="alert">Could not load results. Try again.</p>}
+          <div className="row">
+            {offset > 0 && (
+              <button
+                onClick={() => {
+                  page(offset - 20);
+                  highlight(0);
+                  input.current?.focus();
+                }}
+              >
+                Previous
+              </button>
+            )}
+            {(results?.more || alerts?.more) && (
+              <button
+                onClick={() => {
+                  page(offset + 20);
+                  highlight(0);
+                  input.current?.focus();
+                }}
+              >
+                Next
+              </button>
+            )}
+            {(!search || error) && (
+              <button disabled={loading} onClick={() => refresh(retry + 1)}>
+                Refresh
+              </button>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}

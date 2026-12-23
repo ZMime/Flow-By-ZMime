@@ -268,6 +268,22 @@ export function render(
       .map(html)
       .join("");
   }
+  function movie(id: string, text: string) {
+    context.recordFiles?.add(id);
+    const src = escape(resourceBase + id),
+      label = escape(text);
+    return (
+      '<video controls playsinline preload="metadata" style="max-width:100%" aria-label="' +
+      label +
+      '" src="' +
+      src +
+      '"><a href="' +
+      src +
+      '">' +
+      label +
+      "</a></video>"
+    );
+  }
   function html(b: Block): string {
     const attrs = ' id="b' + b.id + '"',
       tag = b.tag === "rich" ? "div" : b.tag;
@@ -396,20 +412,7 @@ export function render(
                   typeof value.id === "string" &&
                   /^[a-f0-9]{64}\.mp4$/.test(value.id)
                 ) {
-                  context.recordFiles?.add(value.id);
-                  const src = escape(resourceBase + value.id),
-                    label = escape(String(value.name));
-                  return (
-                    '<video controls playsinline preload="metadata" style="max-width:100%" aria-label="' +
-                    label +
-                    '" src="' +
-                    src +
-                    '"><a href="' +
-                    src +
-                    '">' +
-                    label +
-                    "</a></video>"
-                  );
+                  return movie(value.id, String(value.name));
                 }
                 if (
                   value.kind === "file" &&
@@ -466,6 +469,22 @@ export function render(
             ? "Choose a collection with items"
             : "") +
         "</div>"
+      );
+    }
+    if (tag === "video") {
+      const transcript = b.transcript?.trim();
+      return (
+        "<figure" +
+        attrs +
+        ">" +
+        (b.clip ? movie(b.clip, b.text) : "Choose a hosted video") +
+        (b.text ? "<figcaption>" + escape(b.text) + "</figcaption>" : "") +
+        (transcript
+          ? '<details><summary>Transcript</summary><p style="white-space:pre-wrap">' +
+            escape(transcript) +
+            "</p></details>"
+          : "") +
+        "</figure>"
       );
     }
     if (tag === "img") {

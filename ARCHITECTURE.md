@@ -102,3 +102,11 @@ Draft paths are lowercase NFC text with Unicode letters, marks and decimal digit
 The collection page generator copies selected scalar values to regular drafts. A single insert checks all record versions, remaining capacity, redirects and existing paths. The database enforces unique paths and stores initial page revisions. RETURNING counts inserted pages independently of history trigger writes. The audit entry is in the same batch.
 
 Hosted MP4 clips reuse site_resources and the existing site, release and backup limits. Container checks require a supported file brand, video handler and media data. They cannot establish codec compatibility or file safety. The release cache holds whole objects. A single byte range is sliced after cache lookup. Private requests require site membership. Release reports count full clip sizes.
+
+## Dashboard discovery and reporting
+
+Search checks active site membership inside the database query. Results include draft titles and paths, collection names, file names, image folder names and alternative text. Document contents, collection cells and submission answers stay out of the index. Search uses literal SQLite substring matching and NFC input. SQLite lowercasing is limited for non-ASCII text. The query is sent in the request body. Search and notification responses use private no-store caching. Notifications query current workspace management grants and return aggregate counts on demand.
+
+Workspace analytics aggregates the same UTC window across up to ten active sites per page. A date mismatch across reports requires a refresh. CSV downloads are manager-only and audited. No visitor identity or tracking script is added.
+
+Video elements reference site-owned MP4 IDs and can include a plain-text transcript. Only the site files endpoint accepts the larger upload envelope. The 1,000,000-byte clip limit and aggregate 2,100,000-byte file budget are checked on upload and recovery. The insert checks count and bytes in one statement. Protected releases continue to reject media.
