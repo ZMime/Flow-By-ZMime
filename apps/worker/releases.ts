@@ -1,3 +1,5 @@
+import { routing } from "./routing";
+import { formKeys } from "./formChallenge";
 import { policy } from "./guard";
 import { protectedPages } from "./pageAccess";
 import { createHash } from "node:crypto";
@@ -11,6 +13,7 @@ export const prefix = (site: string, id: string) =>
 export const pointer = (site: string) => "sites/" + site + "/active.json";
 export type Manifest = {
   peak?: number;
+  challengeHost?: string;
   consent?: boolean;
   locked?: string[];
   shared?: string;
@@ -32,6 +35,18 @@ export async function setLive(
   let consent = false;
   if (id) {
     const manifest = await manifestFor(env, site, id);
+    if (
+      manifest?.challengeHost &&
+      (!formKeys(env) ||
+        manifest.challengeHost === new URL(origin).host ||
+        routing(env.FLOW_DOMAINS, env.FLOW_ADMIN_HOST)[
+          manifest.challengeHost
+        ] !== site)
+    )
+      fail(
+        409,
+        "Check the public form domain and Turnstile keys before activating this release.",
+      );
     const guard = await policy(env, site);
     if (
       guard.strict &&
@@ -209,6 +224,7 @@ export async function exportRelease(c: C) {
               (original: string, attr: string, url: string) => {
                 if (
                   !url.startsWith(base) ||
+                  url.startsWith(base + "_submit/") ||
                   url.startsWith(base + "_preferences?")
                 )
                   return original;

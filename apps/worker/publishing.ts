@@ -52,6 +52,7 @@ import {
   type Landmarks,
 } from "../../packages/engine/design";
 import { measure } from "./analytics";
+import { formKeys } from "./formChallenge";
 import { receive } from "./forms";
 import {
   formReady,
@@ -122,7 +123,7 @@ export async function publicRoute(c: C) {
   if (value.consent && path === "_preferences")
     return preferences(c, id, mapped ? "/" : "/s/" + id + "/");
   const canMeasure = !value.consent || optedIn(c, id);
-  if (c.req.method === "POST") {
+  if (c.req.method === "POST" || path.startsWith("_submit/")) {
     const parts = path.split("/");
     if (
       parts[0] === "_unlock" &&
@@ -142,17 +143,25 @@ export async function publicRoute(c: C) {
         "This form has changed. Refresh the page and try again.",
         409,
       );
-    return receive(c, id, value.id, parts[2], parts[3], canMeasure);
+    return receive(
+      c,
+      id,
+      value.id,
+      parts[2],
+      parts[3],
+      canMeasure,
+      !!mapped && url.protocol === "https:" && url.origin !== value.origin,
+    );
   }
   const target = aliasTarget(map, url, c.env.FLOW_ALIAS_REDIRECTS === "true");
-  if (target) return c.redirect(target, 308);
   const redirect = value.routes?.find((r) => r.from === path);
   if (redirect) {
-    const target = new URL(url.origin);
-    target.pathname = (mapped ? "/" : "/s/" + id + "/") + redirect.to;
-    target.search = url.search;
-    return c.redirect(target.href, redirect.status);
+    const destination = new URL(target ?? url.origin);
+    destination.pathname = (mapped ? "/" : "/s/" + id + "/") + redirect.to;
+    destination.search = url.search;
+    return c.redirect(destination.href, redirect.status);
   }
+  if (target) return c.redirect(target, 308);
   const dir = prefix(id, value.id);
   const resource = /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2|mp4|wav)$/.test(path);
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
@@ -447,10 +456,22 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
   }
   const blog = blogIndex(pages.filter(primaryPage));
   const media = new Set<string>();
+  const challenge = forms.some((b) => b.form?.turnstile);
+  const challengeBlocked =
+    challenge &&
+    (!formKeys(c.env) ||
+      new URL(siteURL(c, s.id)).origin === new URL(c.req.url).origin);
   const base = previewBase ?? siteURL(c, s.id),
     checks = pages.flatMap((p) => publicationIssues(plugins, p)),
     warnings: string[] = [
       ...siteIssues(pages),
+      ...(challengeBlocked
+        ? [
+            "Release blocked. Configure a separate website domain and both public form Turnstile keys.",
+          ]
+        : challenge
+          ? ["Protected forms load Cloudflare Turnstile on a separate page."]
+          : []),
       ...(consent ? ["Site-wide analytics require visitor permission."] : []),
       ...pages
         .filter((p) => locked.includes(p.id))
@@ -613,7 +634,7 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
         preferences: preferenceURL,
         landmarks: landmarks.get(p.id),
       },
-      base + "_submit/" + release + "/" + p.id + "/",
+      previewBase ? undefined : base + "_submit/" + release + "/" + p.id + "/",
       variants,
       blog,
     );
@@ -796,7 +817,10 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     report: {
       guard,
       peak,
+      challengeHost: challenge ? new URL(base).host : undefined,
+      challengeBlocked,
       blocked:
+        challengeBlocked ||
         (guard.strict && peak > guard.budget) ||
         checks.some((check) => check.blocking),
       weights,
@@ -950,13 +974,16 @@ export async function publishRelease(
   if (report.blocked)
     fail(
       409,
-      report.guard.strict && report.peak > report.guard.budget
-        ? "Reduce the largest page to the workspace budget before releasing."
-        : "Resolve blocking extension checks in release review before building a release.",
+      report.challengeBlocked
+        ? "Configure a mapped website domain and both form Turnstile keys."
+        : report.guard.strict && report.peak > report.guard.budget
+          ? "Reduce the largest page to the workspace budget before releasing."
+          : "Resolve blocking extension checks in release review before building a release.",
     );
   const dir = prefix(s.id, id);
   const manifest: Manifest = {
     peak: report.peak,
+    challengeHost: report.challengeHost,
     consent,
     locked,
     shared,

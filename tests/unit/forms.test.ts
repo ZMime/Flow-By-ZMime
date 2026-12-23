@@ -106,3 +106,170 @@ it.each(["select", "radio"] as const)(
     expect(contact.safeParse(f).success).toBe(false);
   },
 );
+
+import { protectedForm, verifyForm } from "../../apps/worker/formChallenge";
+it("isolates the public challenge and requires a single response for its host and action", async () => {
+  const page = starter({
+    name: "Garden",
+    kind: "Blog",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+  });
+  const b = element("form");
+  b.form!.turnstile = true;
+  b.form!.title = "Contact </h1><script>";
+  page.document.blocks.push(b);
+  const base = "https://garden.example/";
+  const submit =
+    base + "_submit/" + crypto.randomUUID() + "/" + crypto.randomUUID() + "/";
+  const url = new URL(submit + b.id);
+  const site = render(page, "en", base, "/", [], undefined, undefined, submit);
+  expect(site).not.toContain("<script");
+  expect(site).not.toContain("<form");
+  expect(site).toContain('href="' + url.href + '"');
+  const html = protectedForm(b.form!, url, b.id, "widget-key");
+  expect(html).toContain('action="' + url.href + '"');
+  expect(html.match(/<script/g)).toHaveLength(1);
+  expect(html).toContain("Contact &lt;/h1&gt;&lt;script&gt;");
+  const action = html.match(/data-action="([^"]+)"/)![1];
+  expect(action).toMatch(/^form_[a-f0-9]{24}$/);
+  for (const change of [
+    {},
+    { success: false },
+    { hostname: "other.example" },
+    { action: "flow_account" },
+  ]) {
+    const data = new URLSearchParams({
+      "cf-turnstile-response": "visitor-response",
+      f0: "Private answer",
+    });
+    const ok = await verifyForm(data, url, "secret", async (_, init) => {
+      expect(String(init?.body)).not.toContain("Private");
+      return Response.json({
+        hostname: url.hostname,
+        success: true,
+        action,
+        ...change,
+      });
+    });
+    expect(ok).toBe(!Object.keys(change).length);
+    expect([...data.keys()]).toEqual(["f0"]);
+  }
+  for (const data of [
+    new URLSearchParams(),
+    new URLSearchParams("cf-turnstile-response=a&cf-turnstile-response=b"),
+  ]) {
+    let called = false;
+    expect(
+      await verifyForm(data, url, "secret", async () => {
+        called = true;
+        throw Error();
+      }),
+    ).toBe(false);
+    expect(called).toBe(false);
+  }
+});
+
+import { Hono } from "hono";
+import { vi } from "vitest";
+import type { App, Bindings } from "../../apps/worker/service";
+import { publicRoute } from "../../apps/worker/publishing";
+it("serves the widget only for live mapped protected forms and stores verified answers alone", async () => {
+  const site = crypto.randomUUID(),
+    release = crypto.randomUUID(),
+    page = crypto.randomUUID(),
+    block = element("form");
+  const origin = "https://garden.example";
+  const path = "/_submit/" + release + "/" + page + "/" + block.id;
+  const writes: unknown[][] = [];
+  const env = {
+    FLOW_DOMAINS: JSON.stringify({ "garden.example": site }),
+    BUCKET: {
+      get: async () => ({
+        json: async () => ({
+          id: release,
+          origin: "https://admin.example",
+          consent: true,
+        }),
+      }),
+    },
+    FLOW_FORM_TURNSTILE_KEY: "widget-key",
+    FLOW_FORM_TURNSTILE_SECRET: "private-key",
+    DB: {
+      prepare: (sql: string) => ({
+        bind: (...args: unknown[]) => ({
+          sql,
+          args,
+          first: async () =>
+            sql.includes("attempts")
+              ? 2
+              : { definition: JSON.stringify(block.form), slug: "" },
+        }),
+      }),
+      batch: async (items: { args: unknown[] }[]) =>
+        writes.push(...items.map((i) => i.args)),
+    },
+  } as unknown as Bindings;
+  const app = new Hono<App>();
+  app.all("*", async (c) => (await publicRoute(c)) ?? c.notFound());
+  const get = () => app.request(origin + path, {}, env);
+  expect((await get()).status).toBe(404);
+  block.form!.turnstile = true;
+  expect(
+    (await app.request("https://admin.example/s/" + site + path, {}, env))
+      .status,
+  ).toBe(503);
+  expect(
+    (
+      await app.request(
+        origin + path,
+        {},
+        { ...env, FLOW_FORM_TURNSTILE_SECRET: undefined },
+      )
+    ).status,
+  ).toBe(503);
+  const response = await get();
+  expect(response.headers.get("content-security-policy")).toContain(
+    "script-src https://challenges.cloudflare.com",
+  );
+  const html = await response.text();
+  expect(html).not.toContain("private-key");
+  const action = html.match(/data-action="([^"]+)"/)![1];
+  const body =
+    "f0=Lin&f1=lin%40example.com&f2=Hello&consent=on&cf-turnstile-response=visitor-response";
+  const post = (host = origin) =>
+    app.request(
+      origin + path,
+      {
+        method: "POST",
+        headers: {
+          Origin: host,
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Length": String(body.length),
+        },
+        body,
+      },
+      env,
+    );
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(Error("unavailable"))
+    .mockResolvedValueOnce(
+      Response.json({ success: true, hostname: "garden.example", action }),
+    );
+  vi.stubGlobal("fetch", send);
+  try {
+    expect((await post("https://other.example")).status).toBe(403);
+    expect(send).not.toHaveBeenCalled();
+    expect((await post()).status).toBe(403);
+    expect(writes).toHaveLength(0);
+    expect((await post()).status).toBe(200);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].at(-1)).toBe(
+      JSON.stringify(["Lin", "lin@example.com", "Hello"]),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -141,6 +141,7 @@ export const contact = z.strictObject({
   submit: z.string().max(48),
   success: z.string().max(400),
   redirect: path.optional(),
+  turnstile: z.boolean().optional(),
   consent: z.string().max(320),
   fields: z
     .array(

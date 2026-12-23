@@ -4,6 +4,7 @@ export async function checkChallenge(
   value: string,
   host: string,
   send: typeof fetch = fetch,
+  action = "flow_account",
 ) {
   if (!value || value.length > 2048) return false;
   const response = await send(
@@ -24,7 +25,7 @@ export async function checkChallenge(
   return (
     result.success === true &&
     result.hostname === host &&
-    result.action === "flow_account"
+    result.action === action
   );
 }
 export async function challenge(c: C) {

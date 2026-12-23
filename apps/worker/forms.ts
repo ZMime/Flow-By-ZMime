@@ -1,3 +1,4 @@
+import { formKeys, formCSP, protectedForm, verifyForm } from "./formChallenge";
 import { configured, enqueue } from "./delivery";
 import { csvCell } from "./csv";
 import { measure } from "./analytics";
@@ -68,16 +69,20 @@ export async function receive(
   page: string,
   block: string,
   canMeasure: boolean,
+  publicDomain: boolean,
 ) {
-  if (
-    c.req.header("content-type")?.split(";")[0].trim().toLowerCase() !==
-    "application/x-www-form-urlencoded"
-  )
-    return c.text("Invalid form encoding.", 415);
-  const size = Number(c.req.header("content-length"));
-  if (!Number.isInteger(size) || size <= 0 || size > 32768)
-    return c.text("Use a smaller message.", 413);
-  await throttle(c, "form:" + site, 12);
+  const submit = c.req.method === "POST";
+  if (submit) {
+    if (
+      c.req.header("content-type")?.split(";")[0].trim().toLowerCase() !==
+      "application/x-www-form-urlencoded"
+    )
+      return c.text("Invalid form encoding.", 415);
+    const size = Number(c.req.header("content-length"));
+    if (!Number.isInteger(size) || size <= 0 || size > 32768)
+      return c.text("Use a smaller message.", 413);
+    await throttle(c, "form:" + site, 12);
+  }
   const row = await query(
     c,
     "SELECT definition,slug FROM release_forms WHERE site=? AND release=? AND page=? AND block=?",
@@ -88,8 +93,32 @@ export async function receive(
   ).first<{ definition: string; slug: string }>();
   if (!row) return c.notFound();
   const f = contact.parse(JSON.parse(row.definition));
-  const values = checkSubmission(f, new URLSearchParams(await c.req.text()));
   c.header("Cache-Control", "no-store");
+  const url = new URL(c.req.url);
+  if (!submit && !f.turnstile) return c.notFound();
+  if (f.turnstile) {
+    const keys = formKeys(c.env);
+    if (!publicDomain || !keys)
+      return c.text(
+        "This form is unavailable. Contact the website owner.",
+        503,
+      );
+    if (!submit) {
+      c.header("Content-Security-Policy", formCSP);
+      c.header("X-Robots-Tag", "noindex");
+      c.header("Referrer-Policy", "same-origin");
+      return c.html(protectedForm(f, url, block, keys.key));
+    }
+    if (c.req.header("Origin") !== url.origin)
+      return c.text("Open the form on this website.", 403);
+  }
+  const data = new URLSearchParams(await c.req.text());
+  if (f.turnstile && !(await verifyForm(data, url, formKeys(c.env)!.secret)))
+    return c.text(
+      "Security check expired or failed. Reopen the form and try again.",
+      403,
+    );
+  const values = checkSubmission(f, data);
   c.header(
     "Content-Security-Policy",
     "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",

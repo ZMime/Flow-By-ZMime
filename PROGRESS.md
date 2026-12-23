@@ -5,6 +5,14 @@ Apply migrations through 0036 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Public forms, infrastructure and release discovery
+
+- Added per-form Turnstile with a dedicated mapped-domain page, host and action validation, release checks and isolated script permissions. Ordinary forms keep their existing workflow.
+- Extended the owner report with migration checks through 0036, backup schedule health, recent and upcoming integration key expiry, and optional Workers Analytics. This adds no mandatory configuration.
+- Added duplicate body copy warnings, direct redirects across hostname and path changes, and explicit loop and chain diagnostics. The dashboard and MCP share draft audit results.
+- Extended signed update discovery to three GitHub pages and exact approved tags. Verified MCP access and approval expiry using a deterministic clock and migrated SQLite.
+- Cloudflare widget, quota data, live deployment and external client checks remain with the operator. See TESTING.md for local evidence.
+
 ## Planning
 Empty directory inspected. Initialized main and retained the complete requirements. Owner approved AGPL-3.0-or-later. Initial decisions and acceptance matrix recorded. No remote repository, authorized fresh account or release signing identity selected. All ten phases open.
 

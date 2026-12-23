@@ -22,6 +22,20 @@ export function FormBuilder({
     });
   return (
     <div className="stack">
+      <label>
+        <input
+          type="checkbox"
+          checked={!!form.turnstile}
+          onChange={(e) =>
+            change({ ...form, turnstile: e.target.checked || undefined })
+          }
+        />{" "}
+        Require Cloudflare Turnstile
+      </label>
+      <small>
+        Opens a separate form with a JavaScript security check on your mapped
+        website domain. Configure both public form keys before publishing.
+      </small>
       <details>
         <summary>Replace with a preset</summary>
         <small>
@@ -32,6 +46,7 @@ export function FormBuilder({
           onClick={() =>
             change({
               title: "Newsletter signup",
+              turnstile: form.turnstile,
               submit: "Request signup",
               success: "Thank you. We received your signup request.",
               consent: "I agree to receive newsletters by email.",
@@ -46,6 +61,7 @@ export function FormBuilder({
           onClick={() =>
             change({
               title: "Request a quote",
+              turnstile: form.turnstile,
               submit: "Request quote",
               success: "Thank you. Your request has been received.",
               consent: "I agree to be contacted about this request.",

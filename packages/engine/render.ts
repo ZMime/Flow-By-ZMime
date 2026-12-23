@@ -460,6 +460,18 @@ export function render(
     }
     if (tag === "form" && b.form) {
       const f = b.form;
+      if (f.turnstile && submitBase)
+        return (
+          "<section" +
+          attrs +
+          "><h2>" +
+          escape(f.title) +
+          '</h2><p>This form uses Cloudflare Turnstile and requires JavaScript.</p><a href="' +
+          escape(submitBase + b.id) +
+          '">Open ' +
+          escape(f.title) +
+          "</a></section>"
+        );
       const fields = f.fields
         .map(({ label, type, required, whenChecked, options }, i) => {
           const conditional = whenChecked !== undefined;

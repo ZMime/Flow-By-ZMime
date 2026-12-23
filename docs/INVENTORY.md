@@ -612,13 +612,13 @@ Never hardcode the following in deployments.
 - [x] Temporary redirects.
 - [x] HTTPS enforcement.
 - [ ] WWW normalization.
-- [ ] Duplicate content prevention.
+- [x] Duplicate content prevention. Matching substantial text flagged in draft audits. Canonical alternatives excluded from the sitemap.
 - [x] Hreflang.
 - [x] RSS feeds.
 - [x] Index and noindex controls.
 - [x] Search Console verification.
 - [x] Broken link detection.
-- [ ] Redirect chain detection.
+- [x] Redirect chain detection. Reject loops and intermediate sources and combine alias and path changes.
 - [x] Orphan page detection.
 
 ### Structured data
@@ -756,7 +756,7 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [x] OAuth discovery.
 - [x] PKCE where applicable.
 - [x] Scoped access tokens.
-- [ ] Token expiration. Expiry enforced, clock-boundary integration checks pending.
+- [x] Token expiration. Local OAuth, approval lifetime and external JWT clock boundaries tested.
 - [x] Refresh token rotation.
 - [x] Token revocation.
 - [x] Client authorization.
@@ -963,7 +963,7 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [x] CSV export.
 - [x] Webhooks.
 - [x] Email notifications through optional providers.
-- [ ] Turnstile.
+- [x] Turnstile. Optional isolated public form with server verification. Live widget checks pending.
 - [x] Rate limiting.
 - [x] Spam protection.
 - [x] Consent checkboxes.
@@ -1064,7 +1064,7 @@ Optional type declarations include the visible name, canonical URL and descripti
 
 ### Default update mechanism
 
-- [ ] Discover official releases.
+- [x] Discover official releases. Bounded GitHub discovery and direct approved tag lookup with pinned signature checks. Official publication remains pending.
 - [x] Verify signatures.
 - [x] Download verified release artifacts.
 - [x] Preserve local installation configuration.
@@ -1248,15 +1248,15 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [ ] Deployment status. Running version and recent database tables are visible. Provider deployment state is unverified.
 - [x] Backup status.
 - [x] Update status.
-- [ ] Resource usage.
-- [ ] Relevant Cloudflare limits.
+- [x] Resource usage. Recorded storage, D1 size and optional estimated Worker usage.
+- [x] Relevant Cloudflare limits. Workers Free daily request reference, links and custom storage budgets.
 - [x] Recent errors. Scheduled publication failures and delivery queue counts.
-- [ ] Approaching free-tier limits.
+- [x] Approaching free-tier limits. Optional single Worker request warning. Account totals require Cloudflare.
 - [x] Database capacity. Operator-defined budget and D1 metadata.
 - [x] Storage usage. Recorded data sizes and configurable budget. Provider billing totals require separate verification.
-- [ ] CPU limitations.
-- [ ] Expired credentials.
-- [ ] Failed backups.
+- [x] CPU limitations. Optional Worker analytics reports CPU limit failures. Live account verification pending.
+- [x] Expired credentials. Recent integration key expirations and denied monitoring access.
+- [x] Failed backups. Owner report shows unresolved schedule failures and overdue jobs.
 - [ ] Failed deployments.
 - [ ] DNS conflicts.
 - [x] Failed publishing jobs.

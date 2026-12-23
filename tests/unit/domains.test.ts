@@ -82,3 +82,34 @@ it("binds the route response to the active origin, release, host and fresh nonce
     digest(JSON.stringify(["https://" + host, site, release, nonce])),
   );
 });
+it.each([301, 302])(
+  "combines aliases with %i path changes in one hop",
+  async (status) => {
+    const site = crypto.randomUUID();
+    const c = {
+      env: {
+        FLOW_DOMAINS: JSON.stringify({
+          "one.example": site,
+          "www.one.example": site,
+        }),
+        FLOW_ALIAS_REDIRECTS: "true",
+        BUCKET: {
+          get: async () => ({
+            json: async () => ({
+              origin: "https://admin.example",
+              id: crypto.randomUUID(),
+              routes: [{ from: "old", to: "new", status }],
+            }),
+          }),
+        },
+      },
+      req: { method: "GET", url: "https://www.one.example/old?src=a%2Bb" },
+      redirect: Response.redirect,
+    } as unknown as C;
+    const response = await publicRoute(c);
+    expect(response?.status).toBe(status);
+    expect(response?.headers.get("location")).toBe(
+      "https://one.example/new?src=a%2Bb",
+    );
+  },
+);

@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Added optional public form Turnstile protection, Worker analytics estimates and owner warnings for backup and integration key health. See DEPLOYMENT.md for the optional settings.
+- Added duplicate copy, redirect chain and loop diagnostics. Alias and path redirects now share one hop.
+- Expanded signed release discovery and added exact approved tag lookup. No release keys or deployment bindings changed.
+
 - Added site-wide header and footer assignments for authored pages and posts. Existing drafts keep their own component trees.
 - Added a draft SEO audit, internal link suggestions and workspace page budgets with optional enforcement. Apply additive D1 migration 0036. No new bindings are needed.
 - Added scoped CSS dimension variables, keyboard skip links, field-specific errors, immutable caching for public hashed assets and per-page diagnostics in release review and MCP.

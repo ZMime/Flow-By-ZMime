@@ -86,7 +86,7 @@ test("scheduled checks save verified metadata without a patch and retain it on a
   expect(log).toHaveBeenCalledOnce();
   expect(put).toHaveBeenCalledOnce();
   const urls = [
-    "https://api.github.com/repos/ZMime/Flow-By-ZMime/releases?per_page=30",
+    "https://api.github.com/repos/ZMime/Flow-By-ZMime/releases?per_page=30&page=1",
     "https://github.com/ZMime/Flow-By-ZMime/releases/download/v123.0.1/flow.json",
     "https://github.com/ZMime/Flow-By-ZMime/releases/download/v123.0.1/flow.sig",
   ];

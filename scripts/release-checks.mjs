@@ -94,27 +94,49 @@ export async function discover(
   metadataOnly = false,
 ) {
   channel.parse(track);
-  const entries = JSON.parse(
-    (
-      await read(
-        "https://api.github.com/repos/" + repo + "/releases?per_page=30",
-        4000000,
-      )
-    ).toString(),
-  );
+  const endpoint = "https://api.github.com/repos/" + repo + "/releases";
+  const entries = [];
+  if (exact) {
+    safeVersion.parse(exact);
+    if (
+      !semver.gt(exact, current) ||
+      (semver.prerelease(exact)?.[0] ?? "stable") !== track
+    )
+      return null;
+    const entry = JSON.parse(
+      (await read(endpoint + "/tags/v" + exact, 4000000)).toString(),
+    );
+    assert(entry.tag_name === "v" + exact, "Unexpected release tag");
+    if (entry.assets?.some((a) => a.name === "flow.json")) entries.push(entry);
+  } else {
+    // Bound both the release history and memory used by scheduled checks.
+    for (let page = 1; page <= 3; page++) {
+      const batch = JSON.parse(
+        (
+          await read(endpoint + "?per_page=30&page=" + page, 4000000)
+        ).toString(),
+      );
+      assert(
+        Array.isArray(batch) && batch.length <= 30,
+        "Invalid release list",
+      );
+      for (const item of batch)
+        if (item?.assets?.some((a) => a.name === "flow.json"))
+          entries.push({ draft: item.draft, tag_name: item.tag_name });
+      if (batch.length < 30) break;
+    }
+  }
   const tags = entries
     .filter(
       (r) =>
         !r.draft &&
         safeVersion.safeParse(r.tag_name?.slice(1)).success &&
         r.tag_name.startsWith("v") &&
-        semver.gt(r.tag_name.slice(1), current) &&
-        r.assets?.some((a) => a.name === "flow.json"),
+        semver.gt(r.tag_name.slice(1), current),
     )
     .map((r) => r.tag_name.slice(1))
     .sort(semver.rcompare);
   for (const v of tags) {
-    if (exact && v !== exact) continue;
     if ((semver.prerelease(v)?.[0] ?? "stable") !== track) continue;
     const base =
       "https://github.com/" + repo + "/releases/download/v" + v + "/";

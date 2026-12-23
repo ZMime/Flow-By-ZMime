@@ -1124,6 +1124,45 @@ test("CMS relationships, display fields and isolated recovery", async ({
     );
   });
 
+  await test.step("Reject releases without the protected form configuration", async () => {
+    const formSite =
+      "sites/" +
+      (
+        await (
+          await post("sites", { ...site, name: "Forms", workspace })
+        ).json()
+      ).id +
+      "/";
+    const formPage =
+      formSite + "pages/" + (await get(formSite + "pages"))[0].id;
+    const original = await get(formPage);
+    const contact = element("form");
+    contact.form!.turnstile = true;
+    const save = () =>
+      post(formPage, {
+        kind: original.kind,
+        slug: "",
+        title: original.title,
+        document: {
+          ...original.document,
+          blocks: [...original.document.blocks, contact],
+        },
+        version: original.version,
+        archived: false,
+      });
+    const writes = await Promise.all([save(), save()]);
+    expect(writes.map((r) => r.status()).sort()).toEqual([200, 409]);
+    const gated = await get(formSite + "report");
+    expect(gated.challengeBlocked).toBe(true);
+    expect(
+      (
+        await post(formSite + "publish", {
+          versions: gated.versions,
+          etag: null,
+        })
+      ).status(),
+    ).toBe(409);
+  });
   await test.step("Keep upload limits atomic", async () => {
     const sized = (size: number, fill: number) => {
       const pad = Buffer.alloc(size - sample.length, fill);

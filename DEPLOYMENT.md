@@ -155,3 +155,15 @@ Apply migration 0036 to the existing D1 database before starting this Worker. It
 Before enabling strict mode, review existing release and schedule requirements. A release created before this migration has no peak byte count. Strict workspaces must review and rebuild those releases or explicitly return to advisory mode before reactivation. Failed scheduled activation leaves the live pointer unchanged. Taking a site offline is always possible with publish permission.
 
 Public assets addressed by a content hash now use a one-year immutable cache lifetime. New bytes get a different URL. Previously published copies can remain in browser caches after unpublishing. Keep private files out of public releases.
+
+### Public form protection
+
+This optional feature requires a mapped public HTTPS domain separate from the installation host. Register the public hostname with [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/), including any aliases where the widget should work. Set the public Worker variable `FLOW_FORM_TURNSTILE_KEY` and store its matching private key as the Worker secret `FLOW_FORM_TURNSTILE_SECRET`. Keep the account widget settings separate. No migration or new resource binding is required.
+
+Enable protection in the form editor and review the release. Live visitors follow a link to a dedicated form page. The widget needs JavaScript and submissions are accepted only after server verification. Check the provider's terms, usage limits and privacy requirements before enabling. Missing settings or an unmapped site block new protected releases. Removing the keys disables existing protected forms until restored. To discontinue use, turn protection off on each form and republish first. A static export still links to the running Worker.
+
+### Optional installation metrics
+
+To enable the owner report, store a JSON object as a single Worker secret named `FLOW_WORKER_METRICS`. Set `account` to the 32-character lowercase hexadecimal account ID, `script` to the deployed Worker name, `plan` to `free` or `paid` and `token` to a dedicated account-scoped token with Account Analytics Read only. Keep the entire value out of the repository, browser and logs. Remove the secret to stop requests. Each owner refresh makes one [Workers Analytics query](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/) and consumes Worker and provider quota.
+
+The [Workers Free reference](https://developers.cloudflare.com/workers/platform/limits/) was checked on 2026-12-23 at 100,000 daily requests per account. The warning compares one Worker's estimated requests since midnight UTC to 80% of that allowance. Other Workers can exhaust it earlier. Sample delays, missing rows and permission changes can affect reports. Review the provider dashboard for account-wide consumption, [pricing](https://developers.cloudflare.com/workers/platform/pricing/) and any charges before enabling extra traffic. D1 and R2 warning thresholds remain operator-defined.

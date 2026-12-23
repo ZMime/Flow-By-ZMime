@@ -11,6 +11,34 @@ import { escape } from "./render";
 export type Redirect = { from: string; to: string; status: 301 | 302 };
 export function redirects(pages: Draft[]) {
   const reserved = new Set(pages.map((p) => p.slug));
+  const destinations = new Map<string, string>();
+  for (const page of pages)
+    for (const { from } of page.document.redirects ?? []) {
+      if (destinations.has(from))
+        throw new Error(
+          "Multiple redirects start at /" +
+            from +
+            ". Choose a different redirect source.",
+        );
+      destinations.set(from, page.slug);
+    }
+  for (const [from, to] of destinations) {
+    if (!destinations.has(to)) continue;
+    const visited = new Set([from]);
+    let current = to;
+    while (destinations.has(current) && !visited.has(current)) {
+      visited.add(current);
+      current = destinations.get(current)!;
+    }
+    throw new Error(
+      (visited.has(current) ? "Redirect loop" : "Redirect chain") +
+        " starting at /" +
+        from +
+        " through /" +
+        to +
+        ". Point each old path directly at a live page and choose a different redirect source.",
+    );
+  }
   const routes: Redirect[] = [];
   for (const page of pages) {
     for (const item of page.document.redirects ?? []) {
@@ -20,7 +48,6 @@ export function redirects(pages: Draft[]) {
             item.from +
             " is already in use. Choose a different redirect source.",
         );
-      reserved.add(item.from);
       routes.push({ ...item, to: page.slug });
     }
   }
@@ -130,7 +157,50 @@ export function siteIssues(pages: Draft[]) {
   }
   return issues;
 }
-export function searchAudit(pages: Page[]) {
+function matchingBodies(pages: Page[], layout: Map<string, string[]>) {
+  const first = new Map<string, string>(),
+    duplicates = new Map<string, string>();
+  for (const p of pages) {
+    if (p.document.noindex || p.document.notFound || !primaryPage(p)) continue;
+    const ignore = new Set(layout.get(p.id));
+    const parts: string[] = [];
+    let dynamic = false;
+    for (const b of p.document.blocks) {
+      if (b.parent && ignore.has(b.parent)) ignore.add(b.id);
+      if (ignore.has(b.id)) continue;
+      if (b.tag === "collection") {
+        dynamic = true;
+        break;
+      }
+      if (b.tag === "rich")
+        for (const para of b.rich?.content ?? [])
+          parts.push(para.content?.map((t) => t.text).join("") ?? "");
+      else if (
+        ["p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "li"].includes(
+          b.tag,
+        )
+      )
+        parts.push(b.text);
+    }
+    const body = parts
+      .join(" ")
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/\s+/gu, " ")
+      .trim();
+    if (dynamic || body.length < 160) continue;
+    const key = (p.document.language ?? "") + "|" + body;
+    const slug = first.get(key);
+    if (slug !== undefined) duplicates.set(p.id, slug);
+    else first.set(key, p.slug);
+  }
+  return duplicates;
+}
+export function searchAudit(
+  pages: Page[],
+  layout = new Map<string, string[]>(),
+) {
+  const matches = matchingBodies(pages, layout);
   const paths = new Set(pages.map((p) => p.slug));
   const links = pages.flatMap((p) =>
     p.document.blocks
@@ -151,6 +221,12 @@ export function searchAudit(pages: Page[]) {
   const results = pages.map((p) => {
     const { search, noindex, notFound } = p.document;
     const issues = audit(p);
+    if (matches.has(p.id))
+      issues.push(
+        "Duplicate body text also appears on /" +
+          matches.get(p.id) +
+          ". Review the copy or choose a canonical page.",
+      );
     const indexed = !noindex && !notFound && primaryPage(p);
     if (!primaryPage(p))
       issues.push(

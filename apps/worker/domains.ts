@@ -1,20 +1,8 @@
-import { z } from "zod";
+import { routing } from "./routing";
 import type { C } from "./service";
 import { query } from "./service";
 import { pointer } from "./releases";
-const host = z
-  .string()
-  .min(3)
-  .max(253)
-  .regex(
-    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
-  );
-export function routing(raw: string | undefined, admin?: string) {
-  const map = z.record(host, z.uuid()).parse(JSON.parse(raw || "{}"));
-  if (admin && Object.hasOwn(map, admin.toLowerCase()))
-    throw Error("Admin hostname cannot serve a site.");
-  return map;
-}
+export { routing } from "./routing";
 export function domainMap(c: C) {
   return routing(c.env.FLOW_DOMAINS, c.env.FLOW_ADMIN_HOST);
 }

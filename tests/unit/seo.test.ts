@@ -30,7 +30,11 @@ it("only allows old paths with one live destination and no chain", () => {
   b.document.redirects = [{ from: "old", status: 301 }];
   expect(redirects([a, b])).toEqual([{ from: "old", to: "new", status: 301 }]);
   a.document.redirects = [{ from: "new", status: 302 }];
-  expect(() => redirects([a, b])).toThrow();
+  expect(() => redirects([a, b])).toThrow("Redirect chain");
+  a.slug = "old";
+  expect(() => redirects([a, b])).toThrow("Redirect loop");
+  b.document.redirects = [{ from: "new", status: 301 }];
+  expect(() => redirects([a, b])).toThrow("Multiple redirects");
   expect(siteIssues([a, b]).join(" ")).toContain("Duplicate title");
 });
 it("escapes feed and JSON-LD markup, and omits excluded posts", () => {
@@ -237,4 +241,54 @@ it("reports draft sitemap exclusions, conflicting redirects, broken links and or
   expect(result.broken).toEqual([{ from: "", to: "missing", missing: true }]);
   expect(result.pages[2].suggestions).toEqual(["garden", ""]);
   expect(result.pages[2].issues.join(" ")).toContain("Event markup");
+});
+it("flags repeated substantive body text across indexable pages without counting global layout", () => {
+  const text = "This is a long paragraph of published information. ".repeat(5);
+  const pages = [
+    "",
+    "copy",
+    "hidden",
+    "other",
+    "canonical",
+    "short",
+    "shorter",
+  ].map((slug) => ({
+    ...home(),
+    slug,
+    id: crypto.randomUUID(),
+    archived: 0,
+    updated: 1,
+    version: 1,
+  }));
+  const layout = new Map<string, string[]>();
+  for (const p of pages) {
+    const heading = element("h2", text + p.slug);
+    layout.set(p.id, [heading.id]);
+    p.document.blocks = [
+      heading,
+      element("p", p.slug.startsWith("short") ? "Hello" : text),
+    ];
+  }
+  pages[1].document.blocks[1] = {
+    ...element("rich"),
+    rich: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: text.toUpperCase().replaceAll(" ", "  ") },
+          ],
+        },
+      ],
+    },
+  };
+  pages[2].document.noindex = true;
+  pages[3].document.language = "fr";
+  pages[4].document.search = { canonical: "", schema: "WebPage" };
+  expect(
+    searchAudit(pages, layout)
+      .pages.filter((p) => p.issues.some((i) => i.includes("Duplicate body")))
+      .map((p) => p.slug),
+  ).toEqual(["copy"]);
 });

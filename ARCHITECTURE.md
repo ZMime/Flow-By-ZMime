@@ -128,3 +128,9 @@ Migration 0036 adds an optional versioned policy per workspace. The API checks w
 ## Shared page landmarks
 
 Site design records can reference a header and footer component by ID. The component root must match its chosen landmark. Whole-page compilation inserts temporary instances with deterministic IDs outside the authored tree and runs the usual component expansion limits. The renderer places those roots before and after main. Linked component and layout changes increment the existing design revision, which requires a full release. Library merges preserve existing assignments. Generated archive pages and system screens keep separate templates.
+
+### Public form challenges and infrastructure telemetry
+
+Protected forms use the release form registry on a mapped public origin. Published HTML links to a dedicated no-store, noindex page with its own script and frame policy. A digest of the release, page and block path binds the widget action. The Siteverify response must match both action and hostname. Keys remain installation settings. The release manifest records the required host for activation checks.
+
+Only the installation owner can request aggregate Worker metrics. The fixed GraphQL endpoint receives the configured account, script and UTC time bounds. The response exposes aggregate counts and a bounded status to the dashboard. An optional provider failure leaves local D1 and R2 checks available.

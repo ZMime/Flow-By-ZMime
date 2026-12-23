@@ -16,10 +16,13 @@ export async function draftSearchAudit(c: C, site: string) {
   const design = await designFor(c, site);
   const protectedIds = await protectedPages(c.env, site);
   const pages = rows.map(decode);
+  const layout = new Map<string, string[]>();
   const errors: string[] = [];
   for (const p of pages) {
     try {
-      p.document = resolveSiteDocument(p.document, design.data).document;
+      const resolved = resolveSiteDocument(p.document, design.data);
+      p.document = resolved.document;
+      layout.set(p.id, Object.values(resolved.landmarks));
     } catch {
       errors.push(
         "/" +
@@ -30,7 +33,7 @@ export async function draftSearchAudit(c: C, site: string) {
     if (protectedIds.has(p.id) || p.document.notFound)
       p.document.noindex = true;
   }
-  const result = searchAudit(pages);
+  const result = searchAudit(pages, layout);
   result.site.push(...errors);
   return result;
 }

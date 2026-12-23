@@ -132,6 +132,39 @@ test("authenticates the manifest before fetching assets and rejects replay or ta
   );
   assert.ok(!fetched.some((path) => path.endsWith(".patch")));
 });
+test("discovers a signed direct upgrade behind newer listings or by exact approved tag", async () => {
+  const { release } = fixture();
+  const entry = { tag_name: "v1.0.1", assets: [{ name: "flow.json" }] };
+  const requests = [];
+  const read = async (url) => {
+    requests.push(url);
+    if (url.includes("/tags/")) return Buffer.from(JSON.stringify(entry));
+    if (url.includes("page=1"))
+      return Buffer.from(JSON.stringify(Array(30).fill({ draft: true })));
+    if (url.includes("page=2")) return Buffer.from(JSON.stringify([entry]));
+    if (url.endsWith(".json")) return release.data;
+    if (url.endsWith(".sig")) return release.signature;
+    return release.patch;
+  };
+  assert.deepEqual(await discover("1.0.0", publicKey, "stable", read), release);
+  assert.equal(requests.length, 5);
+  requests.length = 0;
+  await assert.rejects(discover("1.0.0", publicKey, "stable", read, "bad/tag"));
+  assert.equal(await discover("1.0.0", publicKey, "beta", read, "1.0.1"), null);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(
+    await discover("1.0.0", publicKey, "stable", read, "1.0.1"),
+    release,
+  );
+  assert.equal(
+    requests[0],
+    "https://api.github.com/repos/ZMime/Flow-By-ZMime/releases/tags/v1.0.1",
+  );
+  await assert.rejects(
+    discover("1.0.0", publicKey, "stable", read, "1.0.2"),
+    /Unexpected release tag/,
+  );
+});
 test("checks and installs only compatible releases, keeps bindings, recovers and blocks an automatic retry", () => {
   const { user, release } = fixture();
   const before = git(user, "rev-parse", "HEAD");

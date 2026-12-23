@@ -384,3 +384,11 @@ Under **Size and positioning**, enter one name and dimension per line, such as `
 Create a header or footer in the designer, add its contents and save that selection as a component. Remove the original from the page if you only want one copy. In **Site library → Global header and footer**, select the matching component. The choice saves to the shared site library immediately. Choose None to clear it. The editing canvas shows local elements. Preview includes the global layout.
 
 Review and publish the whole website to apply a changed shared layout. Global elements count toward the existing size, nesting and form limits. Protected pages still require text-only layouts. Headers and footers appear outside the main landmark on authored pages and posts. Generated blog archives, password prompts and system pages keep their own layout. Merging a shared library keeps the destination site's selections.
+
+### Protected forms and owner checks
+
+Enable Turnstile on individual forms after the operator registers the site domain. Review the site before publishing. The form opens separately so only visitors opening it load Cloudflare's challenge. If verification expires, open the form again and complete a fresh check. A draft preview cannot send responses.
+
+Open Infrastructure as installation owner to check public form configuration, backup failures, schedules overdue by over an hour and recent schema changes. Refresh for today's Worker estimates if configured. For CPU failures, review the Worker logs at the affected time before changing capacity. An empty report can also mean an incorrect Worker name.
+
+The draft SEO report compares at least 160 characters of normalized heading and paragraph text within the same language setting. It excludes shared headers and footers, collection pages, canonical alternatives and pages excluded from indexing. Review suggested matches before choosing a canonical URL. Redirect sources must be unique and must go directly to live pages.

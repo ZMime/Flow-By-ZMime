@@ -15,6 +15,9 @@ export type Bindings = {
   FLOW_REPORT_PROVIDERS?: string;
   FLOW_FORM_DELIVERY?: string;
   FLOW_RELEASE_WEBHOOKS?: string;
+  FLOW_WORKER_METRICS?: string;
+  FLOW_FORM_TURNSTILE_KEY?: string;
+  FLOW_FORM_TURNSTILE_SECRET?: string;
   FLOW_TURNSTILE_KEY?: string;
   FLOW_TURNSTILE_SECRET?: string;
   FLOW_ACCOUNT_EMAIL?: string;

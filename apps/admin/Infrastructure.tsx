@@ -32,7 +32,58 @@ function Capacity({ title, data }: { title: string; data: Budget }) {
     </div>
   );
 }
+type Metrics = Awaited<
+  ReturnType<typeof import("../worker/workerMetrics").workerMetrics>
+>;
+function WorkerUsage({ data }: { data: Metrics }) {
+  if (data.state !== "ready")
+    return (
+      <p role={data.state === "disabled" ? undefined : "alert"}>
+        {
+          {
+            disabled: "Worker usage monitoring is off.",
+            invalid: "Check the FLOW_WORKER_METRICS secret format.",
+            denied:
+              "Cloudflare denied access. Check token expiry and Analytics Read permissions.",
+            empty:
+              "No samples today. Check the Worker name and allow time for analytics to arrive.",
+            unavailable:
+              "Worker usage unavailable. Check Cloudflare Analytics access and retry.",
+          }[data.state]
+        }
+      </p>
+    );
+  return (
+    <section className="listing">
+      <h3>Worker usage since midnight UTC</h3>
+      <p>
+        Estimated for this Worker · {data.requests.toLocaleString()} requests ·{" "}
+        {data.errors.toLocaleString()} errors ·{" "}
+        {data.subrequests.toLocaleString()} subrequests
+      </p>
+      {data.limit && (
+        <p role={data.warning ? "alert" : undefined}>
+          {data.warning &&
+            "This Worker alone has reached at least 80% of the daily allowance. "}
+          Workers Free reference · {data.limit.toLocaleString()} requests per
+          day across the account. Check current account usage in Cloudflare.
+        </p>
+      )}
+      {data.cpuFailures > 0 && (
+        <p role="alert">
+          {data.cpuFailures.toLocaleString()} requests exceeded the CPU limit.
+          Check Worker logs and review expensive routes.
+        </p>
+      )}
+    </section>
+  );
+}
 type Report = {
+  worker: Metrics;
+  integrationKeys: { expired: number; expiring: number } | null;
+  formProtection: string;
+  schedules: { enabled: number; failed: number; overdue: number } | null;
+
   version: string;
   databaseBudget: Budget;
   storageBudget: Budget;
@@ -104,7 +155,25 @@ export function Infrastructure() {
                   Analytics storage {data.analytics ? "configured" : "disabled"}
                 </p>
               </section>
+              <WorkerUsage data={data.worker} />
+              <a
+                href="https://developers.cloudflare.com/workers/platform/limits/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Check current Workers limits
+              </a>
               <h3>Deployment checks</h3>
+              <p
+                role={
+                  data.formProtection === "incomplete" ? "alert" : undefined
+                }
+              >
+                Public form Turnstile · {data.formProtection}
+              </p>
+              {!data.schedules && (
+                <p role="alert">Check database migrations through 0036.</p>
+              )}
               <p>
                 {data.stats.versionTables === 3
                   ? "Library, ownership and release delivery tables detected."
@@ -118,6 +187,24 @@ export function Infrastructure() {
                 </p>
               ) : (
                 <p role="alert">Unable to check the domain configuration.</p>
+              )}
+              {data.integrationKeys && (
+                <p
+                  role={
+                    data.integrationKeys.expired ||
+                    data.integrationKeys.expiring
+                      ? "alert"
+                      : undefined
+                  }
+                >
+                  Integration keys · {data.integrationKeys.expired} expired in
+                  the past week · {data.integrationKeys.expiring} expire in the
+                  next week.{" "}
+                  {!!(
+                    data.integrationKeys.expired ||
+                    data.integrationKeys.expiring
+                  ) && "Review and rotate affected keys with the site manager."}
+                </p>
               )}
               <h3>Delivery queues</h3>
               {data.delivery ? (
@@ -135,6 +222,21 @@ export function Infrastructure() {
                 <p>Delivery status unavailable</p>
               )}
               <h3>Backups and storage</h3>
+              {data.schedules && (
+                <p
+                  role={
+                    data.schedules.failed || data.schedules.overdue
+                      ? "alert"
+                      : undefined
+                  }
+                >
+                  {data.schedules.enabled} enabled backup schedules ·{" "}
+                  {data.schedules.failed} failed on the last attempt ·{" "}
+                  {data.schedules.overdue} overdue by more than an hour.{" "}
+                  {!!(data.schedules.failed || data.schedules.overdue) &&
+                    "Check scheduled triggers, owner permissions and R2 access."}
+                </p>
+              )}
               <Capacity title="D1 database" data={data.databaseBudget} />
               <Capacity
                 title="Recorded R2 images, backups and releases"

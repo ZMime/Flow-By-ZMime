@@ -2376,6 +2376,14 @@ test("installation, recovery and tenant boundaries", async ({
     expect(report.databaseBudget.bytes).toBeGreaterThan(0);
     expect(report.storageBudget.bytes).toBeGreaterThan(0);
     expect(report.stats.versionTables).toBe(3);
+    expect(report.stats.recentTables).toBe(4);
+    expect(report.integrationKeys).toMatchObject({
+      expired: 0,
+      expiring: expect.any(Number),
+    });
+    expect(report.schedules).toMatchObject({ failed: 0, overdue: 0 });
+    expect(report.worker).toEqual({ state: "disabled" });
+    expect(report.formProtection).toBe("disabled");
     expect(report.routing).toEqual({ hosts: 0, inactive: 0 });
     expect(report.delivery.pendingReleases).toBe(0);
     expect(report.stats.media).toBeGreaterThan(0);

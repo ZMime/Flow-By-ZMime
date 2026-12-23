@@ -153,3 +153,19 @@ Lighthouse 13.9.0 and HeadlessChrome 159 ran three cold, simulated mobile loads 
 | Studio | 4.5 ms |
 
 The other eight medians were zero. Across the 39 network reports there were no script requests. The 18 long tasks reported on runs with positive TBT were all unattributed. The source remains unresolved. No thresholds were changed. Field latency and interaction metrics require separate testing.
+
+### Protected forms and infrastructure pass
+
+All 13 deterministic starter files matched the prior run byte for byte. Across 39 isolated localhost loads there were no script requests. Every starter had median performance, accessibility and SEO scores of 100, zero median layout shift and median first and largest contentful paint between 601 and 602 ms. The Lighthouse CI command failed the zero median total blocking time assertion on seven templates.
+
+| Starter | Median TBT |
+| --- | ---: |
+| Agency | 1.5 ms |
+| Blank | 11 ms |
+| Business | 32 ms |
+| Journal | 4.5 ms |
+| Portfolio | 15 ms |
+| Services | 8 ms |
+| Soon | 10.5 ms |
+
+The other six medians were zero. The preceding run of these same files missed this threshold on Blank, Portfolio and Services. The source of variation remains unresolved. No thresholds changed. The separate Turnstile widget page is outside the static starter measurements.

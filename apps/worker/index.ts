@@ -40,6 +40,8 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { getCookie, setCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
+import { workerMetrics } from "./workerMetrics";
+import { formKeys } from "./formChallenge";
 import { z } from "zod";
 import {
   access,
@@ -307,6 +309,7 @@ api.get("/infrastructure", async (c) => {
     c,
     `SELECT
     (SELECT count(*) FROM sites WHERE archived=0) sites,
+    (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('backup_schedules','integration_writes','page_access','performance_policy')) recentTables,
     (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('release_events','site_transfers','workspace_libraries')) versionTables,
     (SELECT count(*) FROM sites s WHERE s.archived=0 AND NOT EXISTS(SELECT 1 FROM backups b WHERE b.site=s.id)) unprotected,
     (SELECT max(created) FROM backups) latest,
@@ -331,8 +334,41 @@ api.get("/infrastructure", async (c) => {
     c,
     "SELECT state,updated FROM scheduled_publications WHERE state IN ('conflict','revoked','failed') ORDER BY updated DESC LIMIT 10",
   ).all();
+  const now = Date.now(),
+    week = 7 * 86400000;
   return c.json({
     stats,
+    integrationKeys:
+      stats.recentTables === 4
+        ? await query(
+            c,
+            `SELECT
+ count(CASE WHEN k.expires<=? THEN 1 END) expired,
+ count(CASE WHEN k.expires>? THEN 1 END) expiring
+ FROM sites s JOIN integration_keys k ON k.site=s.id JOIN users u ON k.actor=u.id AND k.epoch=u.epoch
+ WHERE s.archived=0 AND k.expires>? AND k.expires<=?`,
+            now,
+            now,
+            now - week,
+            now + week,
+          ).first()
+        : null,
+    schedules:
+      stats.recentTables === 4
+        ? await query(
+            c,
+            `SELECT count(*) enabled,
+    count(CASE WHEN last_failure>coalesce(last_success,0) THEN 1 END) failed,
+    count(CASE WHEN due<? THEN 1 END) overdue FROM backup_schedules WHERE enabled=1`,
+            Date.now() - 3600000,
+          ).first()
+        : null,
+    worker: await workerMetrics(c.env.FLOW_WORKER_METRICS),
+    formProtection: formKeys(c.env)
+      ? "configured"
+      : c.env.FLOW_FORM_TURNSTILE_KEY || c.env.FLOW_FORM_TURNSTILE_SECRET
+        ? "incomplete"
+        : "disabled",
     routing,
     delivery,
     version,

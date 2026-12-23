@@ -72,3 +72,15 @@ The isolated CMS run publishes a two-image comparison inside a figure and checks
 ## Release review and accessibility
 
 The local CMS scenario verifies manager-only workspace policy changes, invalid budgets, conflicting creates, stale reviews, strict publication denial and activation refusal with an unchanged live ETag. The site browser run verifies viewer access to the assigned draft SEO report and denial on a different site. It checks field-specific public errors without submitted answers, responsive dimension variables, conflicting design writes and assignment of shared header and footer components. The keyboard scenario tabs to Skip to content and checks focus on the main heading. The static checks cover all 13 generated starter pages. See PERFORMANCE_BUDGETS.md for the separate Lighthouse results.
+
+## Protected forms, infrastructure, updates and SEO
+
+Node 24 local verification passed strict TypeScript, 137 unit tests, 11 update and recovery cases, the production build, Worker dry run, 13 static starter checks and seven local Worker browser scenarios. The independent signed upgrade rehearsal preserved owner configuration and restored the original source. The production dependency audit reported no known vulnerabilities.
+
+- The form route test uses simulated Siteverify and database responses. It checks wrong-origin rejection, unavailable provider, domain separation, missing keys, action and host matching, duplicate responses and answer-only storage. Local D1 integration tests race two saves and reject publishing without configuration. The first combined scenario reached the write throttle. The extra saves now run in the separate CMS test database.
+- The owner report test checks permissions and schema coverage through migration 0036. Simulated GraphQL responses cover the free request threshold, paid plans, CPU failures, missing samples, denied access, malformed results and provider errors. Validate plan limits and real provider dimensions against the deployment account.
+- The MCP transport test uses an in-memory database with all migrations, temporary signing material and a fixed clock. It checks the last valid millisecond and exact expiry for external access, managed access and pending approval lifetime.
+- Update tests exercise paginated release discovery, explicit tag mismatch and independent signed installation. Redirect tests cover permanent and temporary alias redirects with query preservation, chain and loop diagnostics. SEO tests exclude canonical, hidden, short, translated and global layout content.
+- No Cloudflare account or release publication was used. Test the live widget on a dedicated public domain and compare Worker totals with the provider dashboard after deployment.
+
+The separate Lighthouse CI run failed the strict zero median TBT assertion on seven starters. See PERFORMANCE_BUDGETS.md for the measurements. All 13 deterministic HTML files matched the previous fixture hashes.
