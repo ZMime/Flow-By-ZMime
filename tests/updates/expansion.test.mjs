@@ -32,7 +32,7 @@ const target = {
   database: randomUUID(),
   admin: "https://owner.example.org",
 };
-function setup(t) {
+function setup(t, operations = spec) {
   const root = mkdtempSync(join(tmpdir(), "flow-schema-test-"));
   cpSync("migrations", root, { recursive: true });
   const db = new DatabaseSync(":memory:");
@@ -56,7 +56,7 @@ function setup(t) {
   db.prepare(oldWrite).run("first");
   const n = initial.length + 1,
     name = String(n).padStart(4, "0") + "_expand.sql",
-    sql = expansion(spec);
+    sql = expansion(operations);
   writeFileSync(join(root, name), sql);
   const report = { applied: [name], ledger: true, to: n };
   const plan = migrationPlan(root, [{ name, sql }], report);
@@ -92,6 +92,8 @@ function setup(t) {
       db.exec("ROLLBACK");
       throw e;
     }
+    if (flags.stopAfterFill && batch[0].sql.startsWith("UPDATE"))
+      throw Error("lost fill receipt");
     if (write && flags.lost) throw Error("response lost");
     if (flags.incomplete && !write) delete result.at(-1).results;
     return Response.json({ success: true, result });
@@ -207,5 +209,57 @@ test("missing checkpoint ledger or unrelated pending migrations fail planning", 
       ...report,
       applied: ["old.sql", plan.name],
     }),
+  );
+});
+
+const fill = {
+  op: "add",
+  table: "sites",
+  column: { name: "flow_tier", type: "INTEGER" },
+  backfill: 1,
+};
+test("backfills only new compatible nullable columns and skips tables with revision triggers", () => {
+  for (const operation of [
+    { ...fill, table: "pages" },
+    { ...fill, table: "users" },
+    { ...fill, backfill: "bad" },
+    { ...fill, column: { ...fill.column, default: 0 } },
+    { ...fill, column: { ...fill.column, type: "TEXT" }, backfill: "a';" },
+  ])
+    assert.throws(() => expansion([operation]));
+});
+test("backfill resumes after lost acknowledgement, preserves concurrent values and has bounded batches", async (t) => {
+  const f = setup(t, [fill]);
+  const insert = f.db.prepare(f.oldWrite);
+  for (let i = 0; i < 600; i++) insert.run("old" + i);
+  f.flags.stopAfterFill = true;
+  await assert.rejects(f.api.apply(), /lost fill/);
+  assert.equal(await f.api.inspect(), "backfilling");
+  const count = (value) =>
+    f.db
+      .prepare("SELECT count(*) AS n FROM sites WHERE flow_tier IS ?")
+      .get(value).n;
+  assert.equal(count(1), 250);
+  f.db.exec("UPDATE sites SET flow_tier=9 WHERE id='old599'");
+  f.flags.stopAfterFill = false;
+  await Promise.all([f.api.apply(), f.api.apply()]);
+  assert.equal(count(9), 1);
+  assert.equal(count(1), 600);
+  assert.equal(count(null), 0);
+  assert.equal(f.writes(), 1);
+  assert.equal(await f.api.inspect(), "applied");
+});
+test("a pending fill stops on changed installation or denied authorization", async (t) => {
+  const f = setup(t, [fill]);
+  f.flags.lost = true;
+  await assert.rejects(f.api.apply(), /response lost/);
+  f.flags.denied = true;
+  await assert.rejects(f.api.apply(), /permissions/);
+  f.flags.denied = false;
+  f.db.exec("UPDATE installations SET origin='https://moved.example.org'");
+  await assert.rejects(f.api.apply(), /installation/);
+  assert.equal(
+    f.db.prepare("SELECT flow_tier FROM sites").get().flow_tier,
+    null,
   );
 });

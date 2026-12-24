@@ -14,6 +14,12 @@ import {
 } from "./service";
 
 const file = "installation/update-notice.json";
+const failureFile = "installation/update-failure.json";
+const failed = z.object({
+  failedAt: z.int().positive(),
+  installed: z.string(),
+  channel: z.string(),
+});
 const pair = z.strictObject({
   data: z.base64().max(5464),
   signature: z.base64().max(88),
@@ -79,6 +85,16 @@ async function check(env: Bindings) {
     "github",
   );
 }
+async function recordFailure(env: Bindings) {
+  await env.BUCKET.put(
+    failureFile,
+    JSON.stringify({
+      failedAt: Date.now(),
+      installed: version,
+      channel: track(env),
+    }),
+  ).catch(() => {});
+}
 export async function dailyCheck(env: Bindings, time: number) {
   if (
     !env.FLOW_RELEASE_PUBLIC_KEY ||
@@ -95,6 +111,7 @@ export async function dailyCheck(env: Bindings, time: number) {
   try {
     await check(env);
   } catch {
+    await recordFailure(env);
     console.warn("Flow release check failed. Last verified notice retained.");
   }
 }
@@ -120,6 +137,18 @@ notices.get("/updates/status", async (c) => {
     mode: mode(env),
   };
   if (!status.configured) return c.json(status);
+  if (status.mode !== "offline") {
+    try {
+      const attempt = await env.BUCKET.get(failureFile);
+      if (attempt) {
+        const item = failed.parse(await attempt.json());
+        if (item.installed === version && item.channel === status.channel)
+          Object.assign(status, { failedAt: item.failedAt });
+      }
+    } catch {
+      /* A diagnostic must not prevent verification of the signed notice. */
+    }
+  }
   const object = await env.BUCKET.get(file);
   if (!object) return c.json(status);
   try {
@@ -159,6 +188,7 @@ notices.post("/updates/check", async (c) => {
   try {
     await check(c.env);
   } catch {
+    await recordFailure(c.env);
     fail(503, "Release check failed. Last verified notice retained.");
   }
   await audit(c, "updates.checked").run();

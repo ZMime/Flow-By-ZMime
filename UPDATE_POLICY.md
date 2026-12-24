@@ -89,3 +89,9 @@ After a timeout, lost activation response, changed deployment, failed rollback o
 The inactive [workflow template](config/flow-rollout.yml) is for protected private clones only. Review it before copying it under .github/workflows. Provide an isolated, ephemeral self-hosted runner labelled flow-operator with the toolchain above, protected read-only release and checkpoint mounts and no unrelated credentials. Restrict the runner to trusted owner jobs. Require approval on the flow-rollouts environment. Use the same concurrency group as the source update manager.
 
 Configure FLOW_RELEASE_DIRECTORY, FLOW_RECOVERY_CHECKPOINT, FLOW_RELEASE_PUBLIC_KEY and FLOW_ROLLOUT_ACCOUNT as protected variables with the desired channel and policy. Dispatch on the protected default branch with the current deployment UUID and an empty approval field to plan. For an explicitly authorized switch, enable FLOW_ENABLE_ROLLOUT=true, provide FLOW_ROLLOUT_TOKEN as a protected secret and dispatch again with the exact digest. The template skips the upstream repository and never runs on a pull request. Retain private job logs for recovery. No workflow is installed by the CLI.
+
+### Recovery indicators
+
+When a signed plan includes a [resumable fill](DATA_MIGRATION_POLICY.md#resumable-fills-for-new-columns), review the generated SQL, target and batch statements. A failure can leave a compatible schema with pending data. Inspect and replan before switching traffic. A code rollback retains any values already written.
+
+If a release check fails, Updates can show the last failed attempt separately from verified metadata. The status object records the time, installed version and channel without provider error bodies. Check connectivity, channel, key and signature and retry. A newer successful check clears the warning. A failed check never authorizes installing a release.

@@ -32,3 +32,15 @@ Review and test the generated migration against old and new code before signing.
 The [rollout controller](UPDATE_POLICY.md#verified-worker-rollout) requires the default [D1 migrations ledger](https://developers.cloudflare.com/d1/reference/migrations/) for expansions. The approval digest covers the statements and checkpoint. Before traffic switches, the controller compares the installation origin, exact schema and ledger with the rehearsal, checks foreign keys and rechecks index limits. A guarded ledger insert and the expansion statements share a [D1 query batch](https://developers.cloudflare.com/api/d1/methods/query/). A fresh inspection must confirm the entire expected result. The controller also checks the previous Worker before switching traffic.
 
 After a lost response, inspect the deployment and database. A retry recognizes a fully applied expansion. Stop for investigation if the ledger or schema only partially matches. Code rollback keeps added columns and tables. Validate these behaviors in an isolated Cloudflare account before relying on them. Local tests use SQLite and Wrangler’s local D1 binding with a simulated HTTP transport.
+
+### Resumable fills for new columns
+
+Use a literal `backfill` on an add operation when old rows must receive a stored value. For example, include this object in the expansion plan array.
+
+```json
+{"op":"add","table":"sites","column":{"name":"flow_source","type":"TEXT"},"backfill":"Existing"}
+```
+
+Use the matching text or integer type and reserve NULL for pending rows. Omit a default. This feature supports sites and compatible flow_ tables up to 10,000 rows. Updating pages would fire the revision trigger, so the generator rejects a fill there. New writers must provide the value on insert. Keep readers compatible with NULL until every old writer has retired and the rows have been checked again.
+
+The signed rollout applies the schema and ledger first, then fills at most 250 remaining rows per batch, up to 40 batches per field per attempt. Batches guard the installation origin, ledger and row limit. A committed value is the checkpoint. Review the receipts and any concurrent changes after an interruption. Replan against the same release and checkpoint and authorize the reviewed digest. The controller recognizes a matching expansion with pending rows as `backfilling` and resumes without overwriting non-null values. The ledger alone cannot confirm completion. The generated SQL for offline replay or direct Wrangler migration uses one ordinary UPDATE per fill. Only the signed controller batches the work.

@@ -101,6 +101,12 @@ try {
             },
           },
           {
+            op: "add",
+            table: "sites",
+            column: { name: "flow_source_" + number, type: "TEXT" },
+            backfill: "Existing",
+          },
+          {
             op: "index",
             name: "flow_queue_" + number,
             table: "pages",
@@ -311,7 +317,8 @@ try {
   assert.equal(plan.sites, 1);
   assert.equal(plan.migration.name, migration);
   assert.equal(plan.migration.pending, true);
-  assert.equal(plan.migration.statements.length, 3);
+  assert.equal(plan.migration.statements.length, 4);
+  assert.equal(plan.migration.backfills.length, 1);
   assert.equal(plan.configuration, checksum(config));
   assert.equal(plan.head, next.commit);
   await assert.rejects(

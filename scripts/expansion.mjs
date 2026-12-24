@@ -34,6 +34,10 @@ const operations = z
         op: z.literal("add"),
         table: z.union([z.enum(["pages", "sites"]), feature]),
         column,
+        // Null means pending for this field until the signed rollout completes.
+        backfill: z
+          .union([z.int(), z.string().regex(/^[A-Za-z0-9 _.-]{0,96}$/)])
+          .optional(),
       }),
       z.strictObject({
         op: z.literal("index"),
@@ -90,6 +94,42 @@ function render(item) {
       );
   }
 }
+export function fillStatement(item) {
+  if (item.op !== "add" || item.backfill === undefined) return;
+  // pages has an unconditional version/audit trigger on UPDATE. Only sites
+  // and tables defined by this grammar are safe for an in-place fill.
+  if (
+    item.table === "pages" ||
+    item.column.default !== undefined ||
+    (item.column.type === "INTEGER") !== (typeof item.backfill === "number")
+  )
+    throw Error(
+      "Backfill needs a compatible new nullable column on sites or a Flow expansion table.",
+    );
+  const table = "[" + item.table + "]",
+    field = "[" + item.column.name + "]";
+  const value =
+    typeof item.backfill === "number"
+      ? item.backfill
+      : "'" + item.backfill + "'";
+  const missing = field + " IS NULL";
+  const sql =
+    "UPDATE " + table + " SET " + field + "=" + value + " WHERE " + missing;
+  return {
+    table: item.table,
+    column: item.column.name,
+    sql,
+    batch:
+      sql +
+      " AND rowid IN (SELECT rowid FROM " +
+      table +
+      " WHERE " +
+      missing +
+      " ORDER BY rowid LIMIT 250)",
+    check:
+      "SELECT 1 AS pending FROM " + table + " WHERE " + missing + " LIMIT 1",
+  };
+}
 const header = "-- flow-expand-v1 ";
 export function expansion(input) {
   const items = operations.parse(input);
@@ -97,7 +137,12 @@ export function expansion(input) {
     header +
     JSON.stringify(items) +
     "\n" +
-    items.map((x) => render(x) + ";\n").join("")
+    items
+      .map((x) => {
+        const fill = fillStatement(x);
+        return render(x) + ";\n" + (fill ? fill.sql + ";\n" : "");
+      })
+      .join("")
   );
 }
 export function parseExpansion(file, sql, number) {

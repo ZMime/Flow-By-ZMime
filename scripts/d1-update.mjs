@@ -2,7 +2,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { parseExpansion } from "./expansion.mjs";
+import { parseExpansion, fillStatement } from "./expansion.mjs";
 import { history } from "./rehearsal.mjs";
 
 function requireState(ok, message) {
@@ -48,11 +48,18 @@ export function migrationPlan(root, additions, report) {
         .filter(([type]) => type === "table")
         .map(([, name]) => name),
     );
-    const bounded = new Set();
+    const bounded = new Set(),
+      fills = [];
     for (const step of steps) {
       if (step.op === "index" && existing.has(step.table))
         bounded.add(step.table);
       db.exec(step.sql);
+      const fill = fillStatement(step);
+      if (fill) {
+        if (existing.has(fill.table)) bounded.add(fill.table);
+        db.exec(fill.sql);
+        fills.push(fill);
+      }
     }
     const after = snapshot(db, entries);
     return {
@@ -60,6 +67,7 @@ export function migrationPlan(root, additions, report) {
       before,
       after,
       bounded: [...bounded],
+      fills,
       steps: steps.map((x) => x.sql),
       pending: report.applied.length === 1,
     };
@@ -132,14 +140,24 @@ export function d1Updater(target, token, plan, log, send = fetch) {
       "Wrong installation or foreign key errors.",
     );
     const state = { schema: shape(schema), ledger: ledger.map((r) => r.name) };
-    if (isDeepStrictEqual(state, plan.after)) return "applied";
+    if (isDeepStrictEqual(state, plan.after)) {
+      if (plan.fills.length) {
+        requireState(
+          large.every((rows) => !rows.length),
+          "Large backfill requires an operator upgrade.",
+        );
+        const work = await batch(plan.fills.map((f) => ({ sql: f.check })));
+        if (work.some((rows) => rows.length)) return "backfilling";
+      }
+      return "applied";
+    }
     requireState(
       plan.pending && isDeepStrictEqual(state, plan.before),
       "Unexpected D1 schema or ledger.",
     );
     requireState(
       large.every((rows) => !rows.length),
-      "Large index build requires an operator upgrade.",
+      "Large index build or backfill requires an operator upgrade.",
     );
     return "pending";
   }
@@ -174,6 +192,47 @@ export function d1Updater(target, token, plan, log, send = fetch) {
         ],
         true,
       );
+    }
+    if (plan.fills.length && (await inspect()) === "backfilling") {
+      for (const fill of plan.fills) {
+        // A completed row is its own checkpoint. Concurrent edits that chose
+        // a value win, including when a committed batch lost its response.
+        const guard = [
+          "(SELECT origin FROM installations WHERE singleton=1)=?",
+          "(SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1)=?",
+          "(SELECT count(*) FROM d1_migrations)=CAST(? AS INTEGER)",
+          "NOT EXISTS(SELECT 1 FROM [" + fill.table + "] LIMIT 1 OFFSET 10000)",
+        ].join(" AND ");
+        for (let round = 1; round <= 40; round++) {
+          const [changed, remaining] = await batch([
+            {
+              sql: fill.batch + " AND " + guard + " RETURNING 1 AS filled",
+              params: [
+                target.admin,
+                plan.name,
+                String(plan.after.ledger.length),
+              ],
+            },
+            { sql: fill.check },
+          ]);
+          requireState(
+            changed.length <= 250 && changed.every((r) => r.filled === 1),
+            "Unexpected backfill receipt.",
+          );
+          log("migration-backfill", {
+            name: plan.name,
+            table: fill.table,
+            column: fill.column,
+            round,
+            rows: changed.length,
+          });
+          if (!remaining.length) break;
+          requireState(
+            changed.length > 0 && round < 40,
+            "Backfill stopped. Verify the installation, ledger and row count before retry.",
+          );
+        }
+      }
     }
     requireState(
       (await inspect()) === "applied",

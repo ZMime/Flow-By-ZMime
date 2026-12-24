@@ -84,11 +84,45 @@ test("scheduled checks save verified metadata without a patch and retain it on a
   await dailyCheck(env, due + 86400000);
   expect(request).toHaveBeenCalledTimes(6);
   expect(log).toHaveBeenCalledOnce();
-  expect(put).toHaveBeenCalledOnce();
+  expect(put.mock.calls.map(([key]) => key)).toEqual([
+    "installation/update-notice.json",
+    "installation/update-failure.json",
+  ]);
+  expect(JSON.parse(put.mock.calls[1][1])).toEqual({
+    installed: version,
+    channel: "stable",
+    failedAt: expect.any(Number),
+  });
   const urls = [
     "https://api.github.com/repos/ZMime/Flow-By-ZMime/releases?per_page=30&page=1",
     "https://github.com/ZMime/Flow-By-ZMime/releases/download/v123.0.1/flow.json",
     "https://github.com/ZMime/Flow-By-ZMime/releases/download/v123.0.1/flow.sig",
   ];
   expect(request.mock.calls.map(([url]) => url)).toEqual([...urls, ...urls]);
+});
+
+test("an unavailable release service only records a redacted failure and retries within a fixed bound", async () => {
+  const { env, request, put } = setup();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.useFakeTimers();
+  try {
+    request
+      .mockRejectedValueOnce(Error("offline"))
+      .mockImplementation(() =>
+        Promise.resolve(new Response("private outage detail", { status: 503 })),
+      );
+    const pending = dailyCheck(env, due);
+    await vi.runAllTimersAsync();
+    await pending;
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(put).toHaveBeenCalledOnce();
+    expect(put.mock.calls[0][0]).toBe("installation/update-failure.json");
+    expect(put.mock.calls[0][1]).not.toContain("private");
+    request.mockResolvedValueOnce(Response.json([]));
+    await dailyCheck(env, due + 86400000);
+    expect(put.mock.calls[1][0]).toBe("installation/update-notice.json");
+    expect(JSON.parse(put.mock.calls[1][1]).release).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

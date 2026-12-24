@@ -220,6 +220,10 @@ export async function command(dir, args, env, token, d1Token) {
           ? {
               name: migration.name,
               statements: migration.steps,
+              backfills: migration.fills.map((fill) => ({
+                statement: fill.batch,
+                maximumRows: 10000,
+              })),
               pending: migration.pending,
             }
           : null,

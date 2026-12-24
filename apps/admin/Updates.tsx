@@ -7,6 +7,7 @@ type Status = {
   channel: string;
   mode: string;
   checked?: number;
+  failedAt?: number;
   source?: string;
   invalid?: boolean;
   release?: {
@@ -57,6 +58,15 @@ export function Updates() {
                 </p>
               ) : (
                 <>
+                  {data.failedAt && data.failedAt > (data.checked ?? 0) && (
+                    <p role="alert">
+                      The update check failed on{" "}
+                      {new Date(data.failedAt).toLocaleString()}. Check
+                      connectivity, the release key and channel, then retry.
+                      Your installation is unchanged. Any notice below is from
+                      an earlier check.
+                    </p>
+                  )}
                   {data.invalid && (
                     <p role="alert">
                       The saved notice expired or could not be verified.
@@ -81,7 +91,8 @@ export function Updates() {
                         </code>
                       </details>
                     </section>
-                  ) : data.checked ? (
+                  ) : data.checked &&
+                    !(data.failedAt && data.failedAt > data.checked) ? (
                     <p>No direct signed release found.</p>
                   ) : null}
                   {data.checked && (
