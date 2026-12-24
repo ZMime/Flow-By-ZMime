@@ -293,12 +293,13 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
                 <button onClick={dismiss}>Dismiss steps</button>
               </section>
             )}
-            <Publish site={current} key={"publish" + current.id} />
-            <Content
-              site={current}
-              jump={jump?.site === current.id ? jump : undefined}
-              key={current.id + sequence}
-            />
+            <Publish site={current} key={"publish" + current.id}>
+              <Content
+                site={current}
+                jump={jump?.site === current.id ? jump : undefined}
+                key={current.id + sequence}
+              />
+            </Publish>
           </>
         ) : (
           <>

@@ -1,6 +1,9 @@
 # Changes
 ## Unreleased
 
+- Added draft switching, visual collection insertion and sibling dragging to the designer. Compare revisions before loading them and open release review without leaving the editor.
+- Named sections, articles and groups now carry their accessible labels in generated HTML. Existing releases remain unchanged until the website owner publishes again.
+
 - Added setup shortcuts, a searchable task guide, keyboard navigation and a manager report for storage and backup limits.
 - Added read-only domain planning, duplicate mapping rejection and cache failure fallback. Review FLOW_DOMAINS for duplicate keys before upgrading.
 - Added an offline schema rehearsal to the recovery utility. This version needs no new migration or deployment binding.

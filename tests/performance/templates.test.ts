@@ -25,6 +25,10 @@ it.each(templates)("renders %s within the initial HTML budget", (template) => {
   const html = render(page, "en", "https://example.org/", "_media/", []);
   expect(Buffer.byteLength(html)).toBeLessThan(200000);
   expect(html).not.toContain("<script");
+  expect(html.match(/<main>/g)).toHaveLength(1);
+  expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+  expect(html).toContain('<link rel="canonical" href="https://example.org/"');
+  expect(html).not.toMatch(/modulepreload|\/assets\/Designer-|data-reactroot/);
   mkdirSync("output/performance", { recursive: true });
   writeFileSync("output/performance/" + template.toLowerCase() + ".html", html);
 });

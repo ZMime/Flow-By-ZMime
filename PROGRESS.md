@@ -5,6 +5,13 @@ Apply migrations through 0036 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Designer drafts, release review and document comparison
+
+- The designer can switch between saved pages and posts, insert a CMS list with an explicit field selection, and reorder unlocked siblings with a mouse or pen. The navigator remains available for keyboard and touch input.
+- Draft release review shares the dashboard's permission checks, scope control and final confirmation. Unsaved drafts and mismatched page revisions cannot open the release report from the designer.
+- Version history compares changes to layers and page settings by ID. Loading a version still requires saving the draft. The renderer now includes accessible labels on sections, articles and named groups.
+- Extended regression coverage across the shared document schema, editor, compiled pages, template fixtures and existing integration paths. Custom script execution, remote deployment, field metrics and third-party client verification remain open.
+
 ## Guided management, capacity and migration rehearsal
 
 - Added a role-aware task guide and palette actions. Setup now offers optional domain and MCP steps on the first website. Added keyboard tab controls, a dashboard skip link, focus return and mobile navigation controls.

@@ -402,3 +402,13 @@ Open **Task guide** on the overview for account and workspace help. Open a websi
 **Site usage** shows recorded storage, revisions and submission counts for managers. The backup meters include archived pages and all collection records. Warnings start at 80%. A full meter still fits the count limit. An over-limit website needs a separate database and object backup. File encoding and content can exceed the eight million byte snapshot limit even when individual counts fit.
 
 In **Domains**, enter only a hostname such as www.example.org and choose **Check mapping**. Share the proposed entry with the operator to merge with existing mappings. The check cannot verify DNS ownership or issue certificates. Once configured, check the active release address and use **Check HTTPS route**. In **MCP**, review registered clients, then start the connection from your chosen client and approve its permissions separately.
+
+### Working across drafts in the designer
+
+Choose **Browse drafts** to search active pages and posts in the current website. Save or undo changes before switching. Switching starts a new undo history. In **Versions**, compare a saved revision to the current draft. The list reports changes to page settings and individual layers. Loading an earlier revision changes the editor copy. Save to make it a new draft revision.
+
+Use **CMS collections** to choose a source, up to six fields and a record limit. Start with fields that are safe to publish. The list is inserted into the selected container or alongside the selected element. The binding settings let you change fields later.
+
+Select an unlocked layer and drag it onto an unlocked sibling with a mouse or pen to reorder them. The marker shows where the layer will go. Escape cancels. Touch and keyboard users can reorder layers in the navigator. Preview and published pages have no editor drag handlers.
+
+**Review release** checks the saved revision before opening the website review. The default includes every active draft. Choose **Only this draft** when a live website already exists. Confirm the scope, review performance and resolve warnings before staging, scheduling or publishing. Only authorized publishers and managers can confirm a release.

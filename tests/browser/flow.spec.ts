@@ -323,10 +323,47 @@ test("installation, recovery and tenant boundaries", async ({
   await styledHeading.hover();
   await expect(styledHeading).toHaveCSS("text-decoration-line", "underline");
   await button("Desktop");
+  await button("Review release");
+  await expect(
+    page.getByRole("button", { name: "Open release review" }),
+  ).toBeDisabled();
+  await button("Close");
   await button("Save draft");
   await expect(page.getByText("v3", { exact: true })).toBeVisible();
   await page.screenshot({ path: "output/playwright/designer.png" });
+  const reportURL = "**/api/v1/sites/" + a + "/report";
+  await page.route(
+    reportURL,
+    (route) => route.fulfill({ json: { versions: [home.id + ":4"] } }),
+    { times: 1 },
+  );
+  await button("Review release");
+  await button("Open release review");
+  await expect(
+    page.getByText(/This draft changed during review/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Review website" }),
+  ).toHaveCount(0);
+  await button("Review release");
+  await button("Open release review");
+  await expect(
+    page.getByRole("dialog", { name: "Review website" }),
+  ).toBeVisible();
+  await button("Close");
+  await button("Toggle fullscreen");
+  await expect(
+    page.getByRole("button", { name: "Toggle fullscreen" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await button("Toggle fullscreen");
+  await expect(
+    page.getByRole("button", { name: "Toggle fullscreen" }),
+  ).toHaveAttribute("aria-pressed", "false");
   await button("Versions");
+  await button("Compare v1");
+  await expect(
+    page.getByRole("region", { name: "Revision changes" }),
+  ).toContainText("Changes since v1");
   await page.getByRole("button", { name: /Load v1/ }).click();
   await button("Save draft");
   await expect(page.getByText("v4", { exact: true })).toBeVisible();

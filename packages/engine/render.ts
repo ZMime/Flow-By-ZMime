@@ -796,8 +796,11 @@ export function render(
       "<" +
       tag +
       attrs +
-      (tag === "nav" && b.label
-        ? ' aria-label="' + escape(b.label) + '"'
+      (b.label && ["nav", "section", "article", "div"].includes(tag)
+        ? (tag === "div" ? ' role="group"' : "") +
+          ' aria-label="' +
+          escape(b.label) +
+          '"'
         : "") +
       (tag === "a" && b.download
         ? ' download href="' + escape(resourceBase + b.download) + '"'

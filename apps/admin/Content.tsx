@@ -106,6 +106,11 @@ export default function Content({
     return (
       <Suspense fallback={<p role="status">Opening designer…</p>}>
         <Designer
+          key={editing.id}
+          switchPage={(next) => {
+            T(next.kind === "post" ? "Blog" : "Pages");
+            E(next);
+          }}
           site={site}
           page={editing}
           close={() => {

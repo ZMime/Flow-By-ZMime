@@ -269,25 +269,25 @@ Never hardcode the following in deployments.
 - [x] Central design canvas.
 - [x] Right style panel.
 - [x] Element settings panel.
-- [ ] Pages panel.
-- [ ] CMS collections panel.
+- [x] Pages panel. Active page and post switcher.
+- [x] CMS collections panel. Field selection and record limits.
 - [x] Assets panel.
 - [x] Components panel.
 - [x] Interactions panel.
 - [x] Responsive breakpoint controls.
 - [x] Preview mode.
-- [ ] Publish controls.
+- [x] Publish controls. Saved revision review and publisher confirmation.
 - [x] Undo and redo.
 - [x] Search and command palette.
 - [x] Keyboard shortcuts.
 - [x] Zoom controls.
-- [ ] Fullscreen mode.
+- [x] Fullscreen mode. Supported browsers.
 - [x] Canvas resizing.
 - [x] Context menus.
 
 ### Canvas engine
 
-- [ ] Drag and drop.
+- [x] Drag and drop. Pointer reorder among unlocked siblings in the canvas. Touch uses the navigator.
 - [x] Nested elements.
 - [x] Element selection.
 - [x] Multi-selection. Siblings in Selection tools.
@@ -332,7 +332,7 @@ Never hardcode the following in deployments.
 - [x] Navigation.
 - [x] Header.
 - [x] Footer.
-- [ ] Main.
+- [x] Main. One generated main landmark per starter.
 - [x] Article.
 - [x] Aside.
 - [x] Figure.
@@ -503,26 +503,28 @@ Never hardcode the following in deployments.
 
 ## 15. Shared document engine
 
-- [ ] Element IDs.
-- [ ] Element types.
-- [ ] Parent-child relationships.
-- [ ] Attributes.
-- [ ] Text content.
-- [ ] Styles.
-- [ ] Responsive overrides.
-- [ ] CSS classes.
-- [ ] Component references.
-- [ ] CMS bindings.
-- [ ] Interactions.
-- [ ] Accessibility properties.
-- [ ] SEO properties.
-- [ ] Visual designer.
-- [ ] REST API.
-- [ ] MCP server.
-- [ ] Publishing engine.
-- [ ] Import/export tools.
-- [ ] Version history.
-- [ ] Template system.
+Local schema 1 coverage includes draft validation and history, editor mutations, layout import, SDK and MCP requests, and render tests with design, metadata and collection records. Future schema upgrades need explicit compatibility tests.
+
+- [x] Element IDs.
+- [x] Element types.
+- [x] Parent-child relationships.
+- [x] Attributes.
+- [x] Text content.
+- [x] Styles.
+- [x] Responsive overrides.
+- [x] CSS classes.
+- [x] Component references.
+- [x] CMS bindings.
+- [x] Interactions.
+- [x] Accessibility properties.
+- [x] SEO properties.
+- [x] Visual designer.
+- [x] REST API.
+- [x] MCP server.
+- [x] Publishing engine.
+- [x] Import/export tools.
+- [x] Version history.
+- [x] Template system.
 
 ## 16. Content management
 
@@ -1371,13 +1373,13 @@ Optional type declarations include the visible name, canonical URL and descripti
 
 ## 41. Performance acceptance criteria
 
-- [ ] Contain semantic server-generated HTML.
-- [ ] Be readable without JavaScript where functionality permits.
-- [ ] Avoid loading the React administration runtime.
+- [x] Contain semantic server-generated HTML. Static fixtures.
+- [x] Be readable without JavaScript where functionality permits. Static fixtures.
+- [x] Avoid loading the React administration runtime. Static fixtures.
 - [ ] Avoid unnecessary render-blocking resources.
 - [ ] Meet defined performance budgets under documented test conditions.
-- [ ] Provide correct image dimensions.
-- [ ] Support responsive images.
+- [x] Provide correct image dimensions. Static fixtures.
+- [x] Support responsive images. Static fixtures.
 - [ ] Provide correct metadata.
 - [ ] Provide valid HTTP status codes.
 - [ ] Support keyboard navigation.

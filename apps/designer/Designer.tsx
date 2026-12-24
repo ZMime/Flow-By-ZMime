@@ -1,3 +1,7 @@
+import { useContext } from "react";
+import { DesignerReview } from "../admin/Publish";
+import { PagePanel, CollectionPanel, RevisionPanel } from "./Panels";
+import { canvasDrag } from "./canvasDrag";
 import { Selection } from "./Selection";
 import { staticEmbed, embedTags } from "../../packages/engine/render";
 import { TableEditor } from "./TableEditor";
@@ -258,12 +262,24 @@ function Styles({
 export default function Designer({
   site,
   page,
+  switchPage,
   close,
 }: {
   site: Site;
   page: Page;
+  switchPage: (page: Page) => void;
   close: () => void;
 }) {
+  const review = useContext(DesignerReview);
+  const editor = useRef<HTMLDivElement>(null);
+  const [only, scope] = useState(false);
+  const [fullscreen, full] = useState(false);
+  useEffect(() => {
+    const update = () => full(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", update);
+    update();
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
   const [design, setDesign] = useState<Design>(initial),
     [collections, setCollections] = useState<Collection[]>([]),
     [records, setRecords] = useState<RecordsByCollection>({});
@@ -452,6 +468,7 @@ export default function Designer({
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"]')) return;
       if (e.metaKey || e.ctrlKey) {
         if (e.key.toLowerCase() === "k" && !modal && !view) {
           e.preventDefault();
@@ -478,7 +495,12 @@ export default function Designer({
     return () => window.removeEventListener("keydown", keys);
   });
 
-  const commands: [string, () => void][] = [];
+  const commands: [string, () => void][] = [
+    ["Browse pages and posts", () => M("Website drafts")],
+    ["Review release", () => M("Release options")],
+  ];
+  if (editable)
+    commands.push(["Insert CMS collection", () => M("CMS collections")]);
   if (b) {
     const locked = locks.current.has(b.id);
     commands.push([
@@ -551,13 +573,16 @@ export default function Designer({
         location.origin + "/api/v1/" + base + "files/",
       );
   return (
-    <div className="designer">
+    <div ref={editor} className="designer">
       <header>
         <div className="row">
           <button aria-label="Close designer" onClick={leave}>
             <ArrowLeft />
           </button>
-          <strong>{page.title}</strong>
+          <strong>{d.title}</strong>
+          <button disabled={busy} onClick={() => M("Website drafts")}>
+            Browse drafts
+          </button>
           <small>{dirty ? "Unsaved" : "v" + version}</small>
         </div>
         <div className="row">
@@ -621,7 +646,8 @@ export default function Designer({
           )}
           {document.fullscreenEnabled && (
             <button
-              onClick={(e) => {
+              aria-pressed={fullscreen}
+              onClick={() => {
                 const root = document.documentElement;
                 void (
                   document.fullscreenElement
@@ -678,6 +704,11 @@ export default function Designer({
               </button>
             </>
           )}
+          {review && !page.archived && (
+            <button disabled={busy} onClick={() => M("Release options")}>
+              Review release
+            </button>
+          )}
         </div>
       </header>
       {error}
@@ -690,6 +721,12 @@ export default function Designer({
         {!view && (
           <aside>
             <h2>Navigator</h2>
+            <button disabled={busy} onClick={() => M("CMS collections")}>
+              CMS collections
+            </button>
+            <small>
+              Drag a selected layer onto a sibling in the canvas to reorder it.
+            </small>
             <Selection blocks={blocks} active={b} select={S} edit={edit} />
             <div className="row">
               <select
@@ -900,6 +937,11 @@ export default function Designer({
             srcDoc={content}
             onLoad={(e) => {
               const frame = e.currentTarget.contentDocument;
+              if (frame && !view)
+                canvasDrag(frame, blocks, selected, locks.current, (target) => {
+                  if (frame.defaultView)
+                    edit((draft) => move(draft, selected, target));
+                });
               if (!view)
                 frame?.addEventListener("contextmenu", (e) => {
                   const id = (e.target as HTMLElement)
@@ -1738,7 +1780,78 @@ export default function Designer({
       </div>
       {modal && (
         <Modal title={modal} close={() => M("")}>
-          {modal === "Designer commands" ? (
+          {modal === "Website drafts" ? (
+            <PagePanel
+              base={base}
+              id={page.id}
+              dirty={dirty}
+              switchPage={switchPage}
+            />
+          ) : modal === "CMS collections" ? (
+            <CollectionPanel
+              options={collections}
+              insert={(binding) => {
+                const el = element(
+                  "collection",
+                  "",
+                  {},
+                  b && containers.includes(b.tag) ? b.id : (b?.parent ?? null),
+                );
+                el.binding = binding;
+                if (
+                  !edit((v) => {
+                    v.document.blocks.push(el);
+                  })
+                )
+                  return false;
+                S(el.id);
+                M("");
+                return true;
+              }}
+            />
+          ) : modal === "Release options" ? (
+            <>
+              <p>
+                {dirty
+                  ? "Save or undo changes before reviewing this release."
+                  : "Review the saved version of this draft and check the release scope before confirming."}
+              </p>
+              {page.archived && <p>Restore this draft before reviewing it.</p>}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={only}
+                  onChange={(e) => scope(e.target.checked)}
+                />{" "}
+                Only this draft
+              </label>
+              <p>
+                {only
+                  ? "Requires an existing live website. Other drafts keep their live versions."
+                  : "The review includes all active drafts on this website."}
+              </p>
+              <button
+                disabled={busy || dirty || !!page.archived || !review}
+                className="primary"
+                onClick={() => {
+                  M("");
+                  if (review)
+                    void run(async () => {
+                      await review(
+                        page.id,
+                        version,
+                        only,
+                        () =>
+                          store.getState().present === saved &&
+                          !!editor.current,
+                      );
+                    });
+                }}
+              >
+                Open release review
+              </button>
+            </>
+          ) : modal === "Designer commands" ? (
             <Commands actions={commands} close={() => M("")} />
           ) : modal === "Mobile crop" ||
             modal === "Choose image" ||
@@ -1781,30 +1894,22 @@ export default function Designer({
               }}
             />
           ) : (
-            <>
-              {versions.map((v) => (
-                <button
-                  className="listing"
-                  key={v.version}
-                  onClick={() =>
-                    run(async () => {
-                      const old = await api<
-                        Pick<Draft, "slug" | "title" | "document">
-                      >(path + "/versions/" + v.version);
-                      edit((draft) => {
-                        Object.assign(draft, old);
-                      });
-                      S("");
-                      M("");
-                    })
-                  }
-                >
-                  Load v{v.version} · {v.title} · /{v.slug} ·{" "}
-                  {new Date(v.created).toLocaleString()}
-                </button>
-              ))}
-              <p>Review and save to restore as a new version.</p>
-            </>
+            <RevisionPanel
+              current={d}
+              versions={versions}
+              path={path}
+              restore={(revision) => {
+                if (
+                  !edit((value) => {
+                    Object.assign(value, revision);
+                  })
+                )
+                  return false;
+                S("");
+                M("");
+                return true;
+              }}
+            />
           )}
         </Modal>
       )}

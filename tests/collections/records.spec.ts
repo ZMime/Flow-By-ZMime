@@ -1108,8 +1108,40 @@ test("CMS relationships, display fields and isolated recovery", async ({
     const block = (await get(base + "pages/" + entry.id)).document.blocks[0];
     expect(block.text).toBe(text.text);
     expect(block.id).not.toBe(text.id);
+    await button("CMS collections");
+    await page.getByLabel("CMS source").selectOption(guideId);
+    await expect(
+      page.getByRole("button", { name: "Insert collection list" }),
+    ).toBeDisabled();
+    await page
+      .getByRole("dialog")
+      .getByLabel("Description", { exact: true })
+      .check();
+    await button("Insert collection list");
+    await expect(
+      page.getByRole("combobox", { name: "Collection", exact: true }),
+    ).toHaveValue(guideId);
+    await button("Undo");
     await page.getByLabel("Element type").selectOption("table");
     await button("Add element");
+    const canvas = page.frameLocator('iframe[title="Page canvas"]');
+    const table = canvas.locator("[id]:has(>table)");
+    await expect(table).toHaveAttribute("data-flow-movable", "true");
+    const fromBox = await table.boundingBox();
+    const toBox = await canvas.locator("#b" + block.id).boundingBox();
+    if (!fromBox || !toBox) throw Error("Canvas layers are missing");
+    await page.mouse.move(fromBox.x + 55, fromBox.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(toBox.x + 55, toBox.y + 10, { steps: 12 });
+    await page.mouse.up();
+    await expect(
+      canvas.locator("main [id]").first().locator("table"),
+    ).toHaveCount(1);
+    await button("Undo");
+    await expect(canvas.locator("main [id]").first()).toHaveAttribute(
+      "id",
+      "b" + block.id,
+    );
     await page.getByLabel("Table caption").fill("Hours");
     await page.getByLabel("Heading 1", { exact: true }).fill("Weekday");
     await page.getByLabel("Weekday", { exact: true }).fill("Monday");
@@ -1133,6 +1165,15 @@ test("CMS relationships, display fields and isolated recovery", async ({
           (await get(base + "pages/" + entry.id)).document.blocks.at(-1).clip,
       )
       .toBe(clip);
+    await button("Browse drafts");
+    await page.getByLabel("Find pages and posts").fill("For members");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /For members/ })
+      .click();
+    await expect(page.locator(".designer header strong")).toHaveText(
+      "For members",
+    );
     expect((await p.get("/s/" + source.id + "/team/design")).status()).toBe(
       404,
     );

@@ -140,3 +140,9 @@ Only the installation owner can request aggregate Worker metrics. The fixed Grap
 The dashboard and command palette share a role-filtered task list. Each shortcut opens an existing tool, with authorization repeated on the Worker. Optional setup actions are held in memory for the first website. The domain planner reads the existing mapping and returns only the requested site's proposed entry. The public cache separates origin, site, release and file. A cache read failure falls back to the current release in R2.
 
 The manager capacity endpoint aggregates counts and recorded sizes in one read. It shares its thresholds with the backup parser and capture code. Credentials, form answers and raw documents stay out of the response. The offline migration rehearsal runs separately from the Worker and the signed installer.
+
+### Designer navigation and release review
+
+The page chooser and revision history read existing site-scoped endpoints. Switching to a new page remounts the editor for that page ID. Comparison uses stable block IDs and ignores object key ordering. The collection picker inserts a single schema-validated block into the existing undo history. Pointer reordering is limited to siblings in the editable same-origin sandbox and shares the navigator move operation.
+
+The dashboard and designer use the same release controls. The designer requires its saved page ID and version in the returned review, checks the editor is still mounted and rejects changes made while the report was loading. Confirmation uses the existing Worker permission, version and active-release checks.

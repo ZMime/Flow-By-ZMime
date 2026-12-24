@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, type ReactNode, useEffect, useState } from "react";
 import { UploadCloud, ExternalLink, History } from "lucide-react";
 import { can, type Site } from "../../packages/core";
 import { Modal, api, useTask } from "./ui";
@@ -41,7 +41,23 @@ type Report = {
   versions: string[];
   base: string;
 };
-export default function Publish({ site }: { site: Site }) {
+export const DesignerReview = createContext<
+  | ((
+      id: string,
+      version: number,
+      only: boolean,
+      current: () => boolean,
+    ) => Promise<void>)
+  | null
+>(null);
+export default function Publish({
+  site,
+  children,
+}: {
+  site: Site;
+  children?: ReactNode;
+}) {
+  const [expected, expectRevision] = useState("");
   const [search, setSearch] =
     useState<
       ReturnType<typeof import("../../packages/engine/seo").searchAudit>
@@ -80,6 +96,33 @@ export default function Publish({ site }: { site: Site }) {
       await refresh();
     });
   }, []);
+  async function reviewDesigner(
+    id: string,
+    version: number,
+    only: boolean,
+    current: () => boolean,
+  ) {
+    if (busy || report || past)
+      throw Error("Wait for the current release check to finish.");
+    const releases = await refresh();
+    if (only && !releases.active)
+      throw Error(
+        "Publish the whole website before releasing an individual draft.",
+      );
+    const next = await api<Report>(
+      base + "report" + (only ? "?page=" + id : ""),
+    );
+    const revision = id + ":" + version;
+    if (!current() || !next.versions.includes(revision))
+      throw Error(
+        "This draft changed during review. Save your work or reopen the latest version and try again.",
+      );
+    expectRevision(revision);
+    choose(only ? id : "");
+    setMode("publish");
+    setTime("");
+    R(next);
+  }
   function activate(id: string | null) {
     if (
       !confirm(
@@ -160,6 +203,7 @@ export default function Publish({ site }: { site: Site }) {
                 const current = await refresh();
                 if (single && !current.active)
                   throw Error("The website is offline. Review a full release.");
+                expectRevision("");
                 setMode("publish");
                 setTime("");
                 R(
@@ -175,6 +219,9 @@ export default function Publish({ site }: { site: Site }) {
           </button>
         </div>
       </div>
+      <DesignerReview.Provider value={reviewDesigner}>
+        {children}
+      </DesignerReview.Provider>
       {search && (
         <Modal title="Draft SEO audit" close={() => setSearch(undefined)}>
           <p>
@@ -361,6 +408,12 @@ export default function Publish({ site }: { site: Site }) {
               )}
             </>
           )}
+          {expected && !report.versions.includes(expected) && (
+            <p role="alert">
+              The designer revision has changed. Close this review and reopen
+              the latest draft.
+            </p>
+          )}
           {report.warnings.map((w, i) => (
             <p key={i}>{w}</p>
           ))}
@@ -368,7 +421,11 @@ export default function Publish({ site }: { site: Site }) {
           {allowed && (
             <button
               className="primary"
-              disabled={busy || report.blocked}
+              disabled={
+                busy ||
+                report.blocked ||
+                (!!expected && !report.versions.includes(expected))
+              }
               onClick={() =>
                 run(async () => {
                   if (

@@ -116,3 +116,20 @@ it("bounds CSS variables to dimension literals and local references", () => {
   ])
     expect(style.safeParse(invalid).success).toBe(false);
 });
+it("publishes accessible labels on named containers without injecting markup", () => {
+  const page = starter({
+    name: "Orchid",
+    kind: "Blog",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+  });
+  page.document.blocks = (["section", "nav", "article", "div"] as const).map(
+    (tag) => ({ ...element(tag), label: 'Events "today" & more' }),
+  );
+  const html = render(page, "en", "https://example.org/", "/", []);
+  expect(
+    html.match(/aria-label="Events &quot;today&quot; &amp; more"/g),
+  ).toHaveLength(4);
+  expect(html.match(/role="group"/g)).toHaveLength(1);
+});
