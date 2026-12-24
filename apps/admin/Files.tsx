@@ -1,5 +1,20 @@
 import { useEffect, useState } from "react";
 import { api, useTask } from "./ui";
+export async function saveResource(path: string, file: File) {
+  if (/\.(wav|mp4|webp|avif)$/i.test(file.name)) {
+    if (file.size > 1000000) throw Error("Choose an image or clip up to 1 MB.");
+    if (/\.(webp|avif)$/i.test(file.name))
+      (await createImageBitmap(file)).close();
+  } else if (file.size > 170000) throw Error("Choose a file up to 170 KB.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return await api<{ id: string }>(path, {
+    name: file.name.slice(0, 80),
+    format: file.name.split(".").pop()?.toLowerCase(),
+    data: btoa(binary),
+  });
+}
 export function Files({
   base,
   edit,
@@ -24,39 +39,28 @@ export function Files({
       <summary>Fonts, documents and clips ({items.length}/12)</summary>
       <p>
         Upload licensed WOFF2 fonts, trusted PDF or UTF-8 text files up to 170
-        KB, or MP4 and PCM WAV clips up to 1 MB. Files share 2.1 MB per website.
-        Use an audio or video element or a Hosted video field in Collections.
-        Include captions or a transcript for spoken content. Select a hosted
-        font on an element or a download on a link. Only referenced files go
-        live. Uploading a replacement keeps the original for earlier revisions.
+        KB, WebP or AVIF images, or MP4 and PCM WAV clips up to 1 MB. Files
+        share 2.1 MB per website. Use an audio or video element or a Hosted
+        video field in Collections. Include captions or a transcript for spoken
+        content. Select a hosted font on an element or a download on a link.
+        Only referenced files go live. Uploading a replacement keeps the
+        original for earlier revisions.
       </p>
       <meter aria-label="File space used" min={0} max={2100000} value={used} />
       <small>{(2100000 - used).toLocaleString()} bytes available</small>
       {edit && (
         <label>
-          Add font, document or clip
+          Add font, document, clip or image
           <input
             type="file"
-            accept=".woff2,.pdf,.txt,.mp4,.wav"
+            accept=".woff2,.pdf,.txt,.mp4,.wav,.webp,.avif"
             disabled={busy}
             onChange={(e) => {
               const file = e.currentTarget.files?.[0];
               e.currentTarget.value = "";
               if (file)
                 void run(async () => {
-                  if (/\.(wav|mp4)$/i.test(file.name)) {
-                    if (file.size > 1000000)
-                      throw Error("Choose a clip up to 1 MB.");
-                  } else if (file.size > 170000)
-                    throw Error("Choose a file up to 170 KB.");
-                  const bytes = new Uint8Array(await file.arrayBuffer());
-                  let binary = "";
-                  for (const byte of bytes) binary += String.fromCharCode(byte);
-                  await api(path, {
-                    name: file.name.slice(0, 80),
-                    format: file.name.split(".").pop()?.toLowerCase(),
-                    data: btoa(binary),
-                  });
+                  await saveResource(path, file);
                   await refresh();
                 });
             }}

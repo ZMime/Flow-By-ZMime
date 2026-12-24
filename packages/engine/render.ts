@@ -279,8 +279,9 @@ export function render(
         "</nav>";
   page.document = resolveDocument(page.document, context.library).document;
   const { blocks, noindex, description } = page.document;
-  let css =
-    "*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}h1,h2,h3{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}p{margin:.6em 0}img{height:auto;max-width:100%}a{color:inherit}";
+  const baseCSS =
+    "*{box-sizing:border-box}html{font:18px/1.6 system-ui;color:#22212c}body{margin:0;overflow-wrap:anywhere}main{max-width:1200px;padding:clamp(16px,4vw,64px);margin:auto}";
+  let css = "";
   for (const font of new Set(blocks.map((b) => b.fontFile).filter(Boolean))) {
     if (!font) continue;
     const family = "flow" + font.slice(0, 64);
@@ -297,7 +298,11 @@ export function render(
       )
       .join("");
   }
-  if (blocks.some((b) => b.tag === "form"))
+  if (
+    blocks.some(
+      (b) => b.tag === "form" && b.form && !(b.form.turnstile && submitBase),
+    )
+  )
     css +=
       "form{max-width:36rem}form label{display:block;margin:.8rem 0}form select,form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form select,form input:not([type=checkbox]):not([type=radio]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
   for (const key of devices) {
@@ -334,7 +339,7 @@ export function render(
   }
   if (blocks.some((b) => b.tag === "details"))
     css +=
-      "summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:.5rem}";
+      "summary{cursor:pointer;font-weight:600;min-height:44px;padding-block:.4em}details[open]>summary{margin-bottom:.5rem}";
   if (selected === undefined) css += motionCSS(blocks) + widgetCSS(blocks);
   if (selected !== undefined)
     css +=
@@ -373,14 +378,47 @@ export function render(
   const outside = new Set(Object.values(context.landmarks ?? {}));
   for (const b of blocks)
     if (b.parent && outside.has(b.parent)) outside.add(b.id);
+  const hidden = new Set<string>();
+  const byId = new Map(blocks.map((b) => [b.id, b]));
+  const firstPanel = new Set<string>();
+  for (const b of blocks) {
+    if (!b.parent) continue;
+    const parent = byId.get(b.parent);
+    if (!parent) continue;
+    if (
+      hidden.has(parent.id) ||
+      parent.tag === "button" ||
+      parent.widget === "dialog" ||
+      parent.widget === "lightbox" ||
+      (parent.tag === "details" && !parent.expanded)
+    )
+      hidden.add(b.id);
+    if (parent.widget === "tabs" || parent.widget === "carousel") {
+      if (firstPanel.has(parent.id)) hidden.add(b.id);
+      firstPanel.add(parent.id);
+    }
+  }
   const skipTarget =
     selected === undefined
-      ? blocks.find((b) => b.tag === "h1" && !outside.has(b.id))
+      ? blocks.find(
+          (b) => b.tag === "h1" && !outside.has(b.id) && !hidden.has(b.id),
+        )
       : undefined;
   if (selected === undefined)
     css +=
-      ":focus-visible{outline:3px solid #1655cf;outline-offset:3px;box-shadow:0 0 0 3px white}.flow-skip{position:absolute;inset-inline-start:1rem;top:-10rem;z-index:2147483647;padding:.65em 1em;color:white;background:#172347}.flow-skip:focus{top:1rem}";
-  let prioritized = false;
+      ":focus-visible{outline:3px solid #1655cf;outline-offset:3px;box-shadow:0 0 0 3px white}";
+  const skipCSS =
+    ".flow-skip{position:absolute;inset-inline-start:1rem;top:-10rem;z-index:2147483647;padding:.65em 1em;color:white;background:#172347}.flow-skip:focus{top:1rem}";
+  let prioritized = false,
+    preload = "";
+  const preferred = blocks.find(
+    (b) =>
+      b.priority &&
+      !hidden.has(b.id) &&
+      !outside.has(b.id) &&
+      assets.some((a) => a.id === b.image),
+  );
+
   function html(b: Block): string {
     const attrs =
         ' id="b' + b.id + '"' + (b === skipTarget ? ' tabindex="-1"' : ""),
@@ -741,8 +779,44 @@ export function render(
       const a = assets.find((a) => a.id === b.image);
       const small = assets.find((x) => x.id === b.smallImage);
       const crop = small && b.mobileCrop;
-      const priority = a && !prioritized;
-      if (priority) prioritized = true;
+      const modern = b.modernImage;
+      const mime = modern?.endsWith(".avif") ? "image/avif" : "image/webp";
+      const priority =
+        a &&
+        !hidden.has(b.id) &&
+        !prioritized &&
+        (!preferred || preferred === b);
+      const responsive = a
+        ? small && !crop
+          ? ' srcset="' +
+            escape(media + small.id) +
+            " " +
+            small.width +
+            "w, " +
+            escape(media + a.id) +
+            " " +
+            a.width +
+            'w" sizes="(max-width: ' +
+            a.width +
+            "px) 100vw, " +
+            a.width +
+            'px"'
+          : ""
+        : "";
+      if (priority && a) {
+        prioritized = true;
+        if (!crop)
+          preload =
+            '<link rel="preload" as="image" href="' +
+            escape(modern ? resourceBase + modern : media + a.id) +
+            '"' +
+            (modern
+              ? ' type="' + mime + '"'
+              : responsive
+                  .replace(" srcset=", " imagesrcset=")
+                  .replace(" sizes=", " imagesizes=")) +
+            ">";
+      }
       return a
         ? (crop
             ? '<picture><source media="(max-width: ' +
@@ -756,23 +830,15 @@ export function render(
               '" height="' +
               small.height +
               '">'
-            : "") +
-            "<img" +
-            (small && !crop
-              ? ' srcset="' +
-                escape(media + small.id) +
-                " " +
-                small.width +
-                "w, " +
-                escape(media + a.id) +
-                " " +
-                a.width +
-                'w" sizes="(max-width: ' +
-                a.width +
-                "px) 100vw, " +
-                a.width +
-                'px"'
+            : modern
+              ? '<picture><source type="' +
+                mime +
+                '" srcset="' +
+                escape(resourceBase + modern) +
+                '">'
               : "") +
+            "<img" +
+            responsive +
             attrs +
             (priority
               ? ' fetchpriority="high"'
@@ -786,7 +852,7 @@ export function render(
             '" height="' +
             a.height +
             '">' +
-            (crop ? "</picture>" : "")
+            (crop || modern ? "</picture>" : "")
         : selected !== undefined
           ? "<div" + attrs + ">Choose an image</div>"
           : "";
@@ -967,6 +1033,11 @@ export function render(
           "</footer>"
         : "";
   prioritized = !!featured;
+  if (featured)
+    preload =
+      '<link rel="preload" as="image" href="' +
+      escape(media + featured.id) +
+      '">';
   const roots = blocks.filter((b) => b.parent === null);
   const header = roots.find((b) => b.id === context.landmarks?.header);
   const footer = roots.find((b) => b.id === context.landmarks?.footer);
@@ -987,6 +1058,45 @@ export function render(
         skipTarget.id +
         '">Skip to content</a>'
       : "";
+  const body =
+    skip +
+    top +
+    "<main>" +
+    switcher +
+    crumbs +
+    (event
+      ? '<p><time datetime="' +
+        event.startDate +
+        '">' +
+        event.startDate +
+        "</time> · " +
+        escape(event.location.name) +
+        "</p>"
+      : "") +
+    (page.kind === "post"
+      ? "<article>" + details + cover + contents + content + tags + "</article>"
+      : content) +
+    "</main>" +
+    bottom;
+  const tagsUsed = new Set(
+    Array.from(body.matchAll(/<([a-z][a-z0-9]*)\b/g), (m) => m[1]),
+  );
+  if (tagsUsed.has("nav") && tagsUsed.has("details") && tagsUsed.has("a"))
+    css += "nav details a{min-height:44px;padding-block:.4em}";
+  const headingSelectors = ["h1", "h2", "h3"]
+    .filter((tag) => tagsUsed.has(tag))
+    .join(",");
+  css =
+    baseCSS +
+    (headingSelectors
+      ? headingSelectors +
+        "{line-height:1.12;letter-spacing:-.04em;margin:.5em 0}"
+      : "") +
+    (tagsUsed.has("p") ? "p{margin:.6em 0}" : "") +
+    (tagsUsed.has("img") ? "img{height:auto;max-width:100%}" : "") +
+    (tagsUsed.has("a") ? "a{color:inherit}" : "") +
+    css +
+    (skip ? skipCSS : "");
   return (
     '<!doctype html><html lang="' +
     escape(lang) +
@@ -1032,28 +1142,17 @@ export function render(
       : "") +
     metadata +
     crumbList +
+    Object.entries(search?.head ?? {})
+      .map(
+        ([key, value]) =>
+          '<meta name="' + escape(key) + '" content="' + escape(value!) + '">',
+      )
+      .join("") +
+    preload +
     "<style>" +
     css +
     "</style></head><body>" +
-    skip +
-    top +
-    "<main>" +
-    switcher +
-    crumbs +
-    (event
-      ? '<p><time datetime="' +
-        event.startDate +
-        '">' +
-        event.startDate +
-        "</time> · " +
-        escape(event.location.name) +
-        "</p>"
-      : "") +
-    (page.kind === "post"
-      ? "<article>" + details + cover + contents + content + tags + "</article>"
-      : content) +
-    "</main>" +
-    bottom +
+    body +
     "</body></html>"
   );
 }

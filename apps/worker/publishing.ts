@@ -7,7 +7,13 @@ import { passwordForm, protectedPages, unlock } from "./pageAccess";
 import { settings } from "./providers";
 import { checkResources, resourceHeaders } from "./resources";
 import { host as domainName } from "./routing";
-import { domainMap, siteURL, aliasTarget, domainStatus } from "./domains";
+import {
+  domainMap,
+  siteURL,
+  aliasTarget,
+  redirectsAlias,
+  domainStatus,
+} from "./domains";
 import {
   hashBytes,
   checkedRoutes,
@@ -154,7 +160,7 @@ export async function publicRoute(c: C) {
       !!mapped && url.protocol === "https:" && url.origin !== value.origin,
     );
   }
-  const target = aliasTarget(map, url, c.env.FLOW_ALIAS_REDIRECTS === "true");
+  const target = aliasTarget(map, url, c.env.FLOW_ALIAS_REDIRECTS);
   const redirect = value.routes?.find((r) => r.from === path);
   if (redirect) {
     const destination = new URL(target ?? url.origin);
@@ -164,7 +170,8 @@ export async function publicRoute(c: C) {
   }
   if (target) return c.redirect(target, 308);
   const dir = prefix(id, value.id);
-  const resource = /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2|mp4|wav)$/.test(path);
+  const resource =
+    /^_files\/[a-f0-9]{64}\.(pdf|txt|woff2|mp4|wav|webp|avif)$/.test(path);
   const png = /^_media\/[0-9a-f]{64}$/.test(path);
   const xml =
       /^sitemap-[a-z]{2}(-[A-Z]{2})?\.xml$/.test(path) ||
@@ -664,6 +671,9 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     const pageBytes =
       clips +
       fonts +
+      resources
+        .filter((x) => p.document.blocks.some((b) => b.modernImage === x.id))
+        .reduce((n, x) => n + x.bytes, 0) +
       htmlBytes +
       assets
         .filter(
@@ -886,7 +896,7 @@ publishing.get("/domains/plan", async (c) => {
   const role =
     !primary || primary === name
       ? "primary"
-      : c.env.FLOW_ALIAS_REDIRECTS === "true"
+      : redirectsAlias(primary, name, c.env.FLOW_ALIAS_REDIRECTS)
         ? "redirect"
         : "alias";
   return c.json({

@@ -4,7 +4,7 @@ import { copyLayout } from "../../packages/engine/template";
 import { materialize, DraftImport, type Imported } from "./DraftImport";
 import { translationStatus } from "../../packages/engine/coverage";
 import { uploadImage, convertImage } from "./imageTools";
-import { Files } from "./Files";
+import { Files, saveResource } from "./Files";
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
   Copy,
@@ -33,6 +33,7 @@ export default function Content({
   site: Site;
   jump?: Destination;
 }) {
+  const [savedFile, setSavedFile] = useState("");
   const [policy, setPolicy] = useState<{
     id: string;
     title: string;
@@ -181,11 +182,13 @@ export default function Content({
         {tab === "Media" ? (
           <>
             <Files
+              key={savedFile}
               base={base}
               edit={edit}
-              focus={jump?.kind === "file" ? jump.id : undefined}
+              focus={savedFile || (jump?.kind === "file" ? jump.id : undefined)}
             />
             <Media
+              onFile={setSavedFile}
               base={base}
               edit={edit}
               initial={jump?.kind === "image" ? jump.label : undefined}
@@ -502,9 +505,11 @@ export function Media({
   base,
   edit,
   pick,
+  onFile,
   initial,
 }: {
   initial?: string;
+  onFile?: (id: string) => void;
   base: string;
   edit: boolean;
   pick?: (asset: Asset) => void;
@@ -799,7 +804,8 @@ export function Media({
                       e.preventDefault();
                       const values = new FormData(e.currentTarget);
                       void run(async () => {
-                        const format = String(values.get("format")),
+                        const output = String(values.get("format")),
+                          format = output.replace("save-", ""),
                           width = Number(values.get("width"));
                         const blob = await convertImage(
                           url(i),
@@ -820,6 +826,12 @@ export function Media({
                             );
                           await upload(blob, filename);
                           await refresh();
+                        } else if (onFile && output.startsWith("save-")) {
+                          const saved = await saveResource(
+                            base + "files",
+                            new File([blob], filename, { type: blob.type }),
+                          );
+                          onFile(saved.id);
                         } else {
                           const download = document.createElement("a");
                           download.href = URL.createObjectURL(blob);
@@ -848,12 +860,22 @@ export function Media({
                       Output format
                       <select name="format">
                         <option value="png">Save smaller PNG in library</option>
+                        {onFile && (
+                          <>
+                            <option value="save-webp">
+                              Save WebP in Files
+                            </option>
+                            <option value="save-avif">
+                              Save AVIF in Files
+                            </option>
+                          </>
+                        )}
                         <option value="webp">Download WebP</option>
                         <option value="avif">Download AVIF</option>
                       </select>
                     </label>
                     <label>
-                      Download quality (%)
+                      Conversion quality (%)
                       <input
                         required
                         type="number"

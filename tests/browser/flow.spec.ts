@@ -297,6 +297,34 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(
     page.frameLocator("iframe").getByRole("heading", { name: "Hello world" }),
   ).toHaveCSS("font-size", "29px");
+  await page.getByText("Search and sharing", { exact: true }).click();
+  await page.getByText("Page head metadata", { exact: true }).click();
+  const meta = page.getByRole("textbox", { name: "Head tags", exact: true });
+  await meta.fill('<meta name="theme-color" content="blue">');
+  await expect(
+    page.getByRole("button", { name: "Apply metadata" }),
+  ).toBeDisabled();
+  await meta.fill('<meta name="theme-color" content="#245872">');
+  await page.getByRole("button", { name: "Apply metadata" }).click();
+  await expect(
+    page.frameLocator("iframe").locator('meta[name="theme-color"]'),
+  ).toHaveAttribute("content", "#245872");
+  await page.getByText("Search and sharing", { exact: true }).click();
+  await page.getByText("Paste CSS declarations", { exact: true }).click();
+  const css = page.getByRole("textbox", {
+    name: "CSS declarations",
+    exact: true,
+  });
+  await css.fill("letter-spacing: 2px; opacity: 4;");
+  await expect(
+    page.getByRole("button", { name: "Apply CSS", exact: true }),
+  ).toBeDisabled();
+  await css.fill("letter-spacing: 2px; line-height: 1.25;");
+  await page.getByRole("button", { name: "Apply CSS", exact: true }).click();
+  await expect(page.frameLocator("iframe").locator("h1")).toHaveCSS(
+    "letter-spacing",
+    "2px",
+  );
   await page.getByText("Size and positioning", { exact: true }).click();
   const dim = page.getByLabel("width", { exact: true });
   const properties = page.getByLabel("CSS custom properties");

@@ -146,3 +146,7 @@ The manager capacity endpoint aggregates counts and recorded sizes in one read. 
 The page chooser and revision history read existing site-scoped endpoints. Switching to a new page remounts the editor for that page ID. Comparison uses stable block IDs and ignores object key ordering. The collection picker inserts a single schema-validated block into the existing undo history. Pointer reordering is limited to siblings in the editable same-origin sandbox and shares the navigator move operation.
 
 The dashboard and designer use the same release controls. The designer requires its saved page ID and version in the returned review, checks the editor is still mounted and rejects changes made while the report was loading. Confirmation uses the existing Worker permission, version and active-release checks.
+
+## Published image alternatives
+
+A draft image may pair its PNG asset with a site-scoped WebP or AVIF file ID. This uses the existing content-addressed file store and release manifest. The browser checks decodability during upload. The Worker checks container structure, dimensions and size without decoding compressed pixels. The static exporter rewrites picture sources and matching preload URLs while keeping canonical references absolute. Backups include the file in the existing resource list. Older versions may reject the new file formats or discard the optional block fields when editing, so keep a backup before rolling back.

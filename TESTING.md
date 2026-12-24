@@ -3,6 +3,14 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Image delivery, routing and customization
+
+- Final local run passed TypeScript, 155 unit tests, 14 update and recovery tests, production build, Worker dry run, 13 static fixtures and 7 Chromium scenarios. The signed installation rehearsal preserved owner configuration and verified exact source rollback. The production dependency audit reported no known vulnerabilities. Cloudflare deployment and remote verification remain with the owner.
+- The collection scenario covers saving a WebP through the browser encoder, uploading WebP and AVIF fixtures, guest denial, truncated inputs, simultaneous duplicate writes, site isolation, browser decoding, correct response types, relative ZIP sources and preloads. The renderer tests cover selected priority, closed disclosures, responsive sizes, crop fallback, generated CSS and post cover precedence.
+- Routing tests exercise www normalization in both directions, path and query preservation, unrelated aliases, different sites, unmapped hosts, HTTP methods and redirect combination. No provider configuration was changed.
+- The designer checks cover applying validated metadata and styles and rejecting invalid entries. Unit cases cover markup filtering, repeated keys, unsupported properties, malformed values and six example paths. Keyboard tests cover native menu order, accordion behavior and modal focus return.
+- Lighthouse collected three local runs per starter. All 13 medians were 100 for performance, accessibility and SEO, with zero layout shift and first and largest contentful paints below 602 ms. The strict total blocking time check failed on Journal (2 ms) and Services (13.5 ms). The other eleven medians were zero. Both failing fixtures contained no scripts. The long tasks had no attribution. Keep the zero target and remeasure on deployment.
+
 ## Reproducible tests
 
 - pnpm test runs 129 unit tests and ten update-manager and recovery tests, including a populated in-memory SQLite migration interrupted between schema changes and recording the migration. This exercises rollback and retry under SQLite transactions. It does not simulate the hosted D1 migration service.

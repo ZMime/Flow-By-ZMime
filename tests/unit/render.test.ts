@@ -133,3 +133,132 @@ it("publishes accessible labels on named containers without injecting markup", (
   ).toHaveLength(4);
   expect(html.match(/role="group"/g)).toHaveLength(1);
 });
+
+it("prioritizes a selected hero, follows responsive sizes and excludes unused base styles", () => {
+  const page = starter({
+    name: "Hero",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+    kind: "Business",
+  });
+  const [first, image, smallImage] = ["a", "b", "c"].map((x) => x.repeat(64));
+  const assets = [first, image, smallImage].map((id, i) => ({
+    id,
+    width: i === 2 ? 300 : 600,
+    height: 300,
+    name: "Garden",
+    bytes: 80,
+  }));
+  const output = () => render(page, "en", "/", "/media/", assets);
+  expect(output()).not.toContain("img{height:auto");
+  expect(output()).not.toContain(".flow-skip");
+  const hero = {
+    ...element("img", "Hero"),
+    image,
+    smallImage,
+    priority: true,
+    mobileCrop: false,
+  };
+  page.document.blocks.push(
+    { ...element("img", "Earlier"), image: first },
+    hero,
+  );
+  const html = output();
+  expect(html.match(/rel="preload"/g)).toHaveLength(1);
+  expect(html).toContain(
+    'imagesrcset="/media/' +
+      smallImage +
+      " 300w, /media/" +
+      image +
+      ' 600w" imagesizes="(max-width: 600px) 100vw, 600px"',
+  );
+  expect(html).toContain('fetchpriority="high" src="/media/' + image + '"');
+  const details = element("details", "More");
+  page.document.blocks.unshift(details, {
+    ...element("img", "Hidden", {}, details.id),
+    image: first,
+    priority: true,
+  });
+  expect(output()).toContain('fetchpriority="high" src="/media/' + image + '"');
+  hero.mobileCrop = true;
+  expect(output()).not.toContain('rel="preload"');
+});
+
+import { declarations } from "../../packages/engine/declarations";
+it("imports bounded CSS declarations atomically into typed styles", () => {
+  expect(
+    declarations(
+      "padding: 0; margin: 12px; line-height: 1.5; color: #222222; width: calc(100% - 1rem);",
+    ).value,
+  ).toEqual({
+    padding: 0,
+    margin: 12,
+    lineHeight: 1.5,
+    color: "#222222",
+    width: "calc(100% - 1rem)",
+  });
+  for (const item of [
+    "opacity:4",
+    "left:1rem",
+    "margin:2px; MARGIN:0",
+    "a{color:red}",
+    "width:url(image)",
+    "transition-ms:200",
+    "font-size:9px",
+    "unknown:0",
+    "background-color: red !important",
+    "padding:1px; display:invalid",
+  ])
+    expect(declarations(item).value).toBeUndefined();
+});
+it.each([
+  "about",
+  "services/web-design",
+  "blog/article-name",
+  "category/category-name",
+  "author/author-name",
+  "products/product-name",
+])("preserves canonical paths and navigation for /%s", (slug) => {
+  const page = starter({
+    name: "Garden",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+    kind: "Business",
+  });
+  page.slug = slug;
+  page.document.blocks.push({ ...element("a", "Link"), href: slug });
+  const html = render(page, "en", "https://garden.example/", "/media/", []);
+  expect(html).toContain(
+    'rel="canonical" href="https://garden.example/' + slug + '"',
+  );
+  expect(html).toContain('href="https://garden.example/' + slug + '">Link</a>');
+});
+
+import { parseHead } from "../../packages/engine/head";
+it("rebuilds approved page metadata and rejects unsupported or duplicate tags", () => {
+  const page = starter({
+    name: "Garden",
+    template: "Blank",
+    locale: "en",
+    timezone: "UTC",
+    kind: "Business",
+  });
+  const input =
+    '<meta name="author" content="A & B">\n<meta name="theme-color" content="#245872">';
+  page.document.search = { head: parseHead(input) };
+  const html = render(page, "en", "/", "/media/", []);
+  expect(html).toContain('<meta name="author" content="A &amp; B">');
+  expect(html).toContain('<meta name="theme-color" content="#245872">');
+  for (const invalid of [
+    input + "\n" + input,
+    '<meta name="robots" content="index">',
+    '<meta name="theme-color" content="red">',
+    '<meta name="author" content="A" extra="B">',
+    "<script>",
+    '<meta name="author" content="<b>">',
+  ])
+    expect(parseHead(invalid)).toBeUndefined();
+  expect(parseHead("")).toEqual({});
+});

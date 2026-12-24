@@ -1,6 +1,12 @@
 # Changes
 ## Unreleased
 
+- Added validated CSS paste, highlighted static HTML and structured author, application name, theme color and color scheme metadata for individual pages.
+
+- Save WebP and AVIF alternatives in Media, select them in the designer and publish with PNG fallback. Image priority, matching preloads and fewer unused base styles apply on the next publish.
+- Mapped public HTTP reads redirect to HTTPS. Set FLOW_ALIAS_REDIRECTS=www for redirects between a primary host and its mapped www counterpart. Existing true mode still covers every alias.
+- Improved the labels and touch targets of generated disclosure patterns. No migrations or new bindings are required.
+
 - Added draft switching, visual collection insertion and sibling dragging to the designer. Compare revisions before loading them and open release review without leaving the editor.
 - Named sections, articles and groups now carry their accessible labels in generated HTML. Existing releases remain unchanged until the website owner publishes again.
 

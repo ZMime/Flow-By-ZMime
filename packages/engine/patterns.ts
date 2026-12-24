@@ -75,7 +75,7 @@ export function pattern(name: Pattern) {
     name === "Dropdown"
   ) {
     const nav = add("nav", "", undefined, { ...row, padding: 16 });
-    nav.label = "Main navigation";
+    nav.label = name === "Dropdown" ? "Explore" : "Main navigation";
     const menu =
       name === "Navigation bar"
         ? nav
@@ -126,7 +126,10 @@ export function pattern(name: Pattern) {
   } else if (name === "FAQ" || name === "Accordion") {
     const parent = add("section", "", undefined, { display: "grid", gap: 12 });
     if (name === "FAQ") add("h2", "Frequently asked questions", parent);
-    else parent.widget = "accordion";
+    else {
+      parent.widget = "accordion";
+      parent.label = "Frequently asked questions";
+    }
     for (const [q, a] of [
       ["How do I start?", "Describe the first step."],
       ["Where can I find you?", "Add your location or service area."],

@@ -91,7 +91,10 @@ test("section patterns support keyboard navigation and independent native contro
   await page.keyboard.press("Escape");
   await expect(page.getByText("Open daily")).toBeHidden();
   const summary = page.locator("summary");
+  const faq = page.getByRole("region", { name: "Frequently asked questions" });
+  await expect(faq.locator("summary")).toHaveCount(3);
   await summary.nth(0).press("Enter");
+  await expect(summary.nth(0)).toBeFocused();
   await expect(page.getByText("Describe the first step.")).toBeVisible();
   await summary.nth(1).press("Space");
   await expect(page.getByText("Describe the first step.")).toBeHidden();
@@ -111,7 +114,9 @@ test("section patterns support keyboard navigation and independent native contro
   await expect(page.locator(".flow-panel").nth(1)).toBeVisible();
   const open = page.getByRole("button", { name: "More information" });
   await open.press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const modal = page.getByRole("dialog", { name: "More information" });
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog")).toBeHidden();
   await expect(open).toBeFocused();
@@ -119,6 +124,14 @@ test("section patterns support keyboard navigation and independent native contro
   await expect(page.locator(".flow-slide").nth(1)).toBeInViewport({
     ratio: 0.7,
   });
+  const menu = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(menu.getByRole("link")).toHaveCount(0);
+  await summary.last().press("Space");
+  await page.keyboard.press("Tab");
+  await expect(menu.getByRole("link", { name: "Home" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(menu.getByRole("link")).toHaveCount(0);
   await summary.last().press("Space");
   await expect(page.getByRole("link", { name: "Contact" })).toBeVisible();
 });

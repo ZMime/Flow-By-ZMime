@@ -136,7 +136,7 @@ The local Lighthouse CI suite produced 39 reports with Lighthouse 13.9.0 and Hea
 
 ## Static release review
 
-Workspace policy defaults to a 200,000-byte advisory limit. The estimate counts UTF-8 HTML including inline CSS and structured data, unique referenced PNGs including mobile variants and icons, local fonts and full clips. Generated archive HTML also participates in the peak. It is a conservative estimate for typical transfer and cannot predict cache hits or compressed sizes.
+Workspace policy defaults to a 200,000-byte advisory limit. The estimate counts UTF-8 HTML including inline CSS and structured data, unique referenced PNGs including mobile variants and icons, unique WebP or AVIF alternatives, local fonts and full clips. Generated archive HTML also participates in the peak. It is a conservative estimate for typical transfer and cannot predict cache hits or compressed sizes.
 
 Diagnostics flag more than 30,000 bytes of CSS, 10,000 bytes of inline executable JavaScript or 800 generated elements. They also identify blocking stylesheets and scripts, external scripts, third-party origins and media missing intrinsic dimensions. The compiler scans only its own constrained output. It does not fetch external URLs. Only the combined page budget can be enforced through this policy.
 

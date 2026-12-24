@@ -159,7 +159,11 @@ An empty slot keeps the original content. Filling it substitutes another compone
 Under Transfer library, export a JSON copy of shared colors, classes and components. Review all text, form definitions and links before sharing. Remove image references and collection bindings first. In another site, choose the file, review the names and confirm Add to site library. Transfers are independent copies limited to 245 KB. Duplicate names or identifiers within each category block the merge. Existing drafts and live releases remain unchanged.
 
 ## Responsive images and conversion
-In Media, open Image details and set a narrower output width. Save a PNG copy to the library or download WebP or AVIF at your chosen quality. Download formats depend on your browser encoder. The library and static release use PNG. A download does not change the website.
+In **Media → Image details**, choose the output width and quality. Save a smaller PNG to the library, download a WebP or AVIF, or save that format directly to Files. Encoding depends on browser support. You can also upload an existing still image in the files section of Media. Each alternative can use up to 1 MB and shares the 12-file, 2.1 MB site limit.
+
+In the designer, choose an image and select **Modern alternative**. Use the same subject and proportions as the original. Flow includes the PNG fallback for browsers without support. A small image or mobile crop replaces the alternative. Replacing the original also clears the alternative.
+
+Choose **Prioritize this image** for the main image visitors see when the page opens. A post cover takes precedence. Otherwise Flow uses the selected visible image or the first eligible image in the main content. The page preloads one matching source except when using a separate mobile crop. Preview on a phone and desktop before publishing. The static ZIP includes both image formats.
 
 In the designer, choose a full image and then Choose small image. Use the same proportions. The browser selects a source based on the viewport and pixel density. Both files count toward release limits. Replacing the main image clears its small alternative. Check the alternative text after replacement.
 
@@ -412,3 +416,11 @@ Use **CMS collections** to choose a source, up to six fields and a record limit.
 Select an unlocked layer and drag it onto an unlocked sibling with a mouse or pen to reorder them. The marker shows where the layer will go. Escape cancels. Touch and keyboard users can reorder layers in the navigator. Preview and published pages have no editor drag handlers.
 
 **Review release** checks the saved revision before opening the website review. The default includes every active draft. Choose **Only this draft** when a live website already exists. Confirm the scope, review performance and resolve warnings before staging, scheduling or publishing. Only authorized publishers and managers can confirm a release.
+
+## Adding markup and styles
+
+- To style an element, select it and the intended breakpoint, then open **Paste CSS declarations**. Try `padding: 12px; color: #234567; line-height: 1.5;`. Use semicolons between declarations, six-digit hex colors, pixels for spacing, and ordinary CSS property names. Width and height support the dimensions available in Style. Review the validated list and choose **Apply CSS**. Undo reverses the whole change. Other style properties stay in place.
+- For page metadata, open **Page & SEO → Search and sharing → Page head metadata**. Enter one tag per line, for example `<meta name="theme-color" content="#245872">`. The other supported names are `application-name`, `author` and `color-scheme`. Use plain text for names and light or dark for color schemes. Clear the field and apply to remove these tags.
+- Use the embed element for simple body markup such as `<blockquote>Fresh daily<br><cite>Garden Café</cite></blockquote>`. The source view highlights tags. Check nesting, use lowercase tag names and omit attributes.
+
+Review the result at every breakpoint before saving. Text may become unreadable or controls may disappear with an unsuitable declaration. Never put private details in published metadata. The editors accept a restricted vocabulary and reject executable markup, remote resources and arbitrary stylesheet rules.

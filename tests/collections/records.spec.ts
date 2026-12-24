@@ -582,6 +582,14 @@ test("CMS relationships, display fields and isolated recovery", async ({
   await button("Page access For members");
   await expect(page.getByLabel("New page password")).toHaveValue("");
   await button("Close");
+  await page.getByRole("tab", { name: "Media", exact: true }).click();
+  const photo = page.locator("figure").filter({ hasText: "Garden" }).first();
+  await photo.getByText("Image details").click();
+  await photo.getByLabel("Output format").selectOption("save-webp");
+  await photo.getByRole("button", { name: "Convert image" }).click();
+  await expect(
+    page.getByRole("link", { name: /Garden.*\.webp/i }),
+  ).toBeVisible();
   await page.getByRole("tab", { name: "Collections", exact: true }).click();
   await page.getByRole("button", { name: /Guides/ }).click();
   await button("New item");
@@ -730,6 +738,32 @@ test("CMS relationships, display fields and isolated recovery", async ({
         })
       ).json()
     ).id;
+    // 16x16 green still images encoded with Pillow.
+    const alternatives: string[] = [];
+    for (const [format, data] of [
+      [
+        "webp",
+        "UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoQABAAAUAmJaACdLoB+AADsAD+82mX/mwIGaH0wf+mkeNI8aR8poAA",
+      ],
+      [
+        "avif",
+        "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAHgAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAEAAAABAAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAJm1kYXQSAAoGGAz/2BCAMhIUAAMMMMQAAHidbSDV198cbHQ=",
+      ],
+    ]) {
+      const input = { format, data, name: "Garden " + format };
+      expect((await g(base + "files", input)).status()).toBe(404);
+      expect(
+        (
+          await post(base + "files", { ...input, data: data.slice(0, 24) })
+        ).status(),
+      ).toBe(400);
+      const uploads = await Promise.all([
+        post(base + "files", input),
+        post(base + "files", input),
+      ]);
+      expect(uploads.map((r) => r.status()).sort()).toEqual([200, 201]);
+      alternatives.push((await uploads[0].json()).id);
+    }
     const figure = element("figure", "Garden in spring");
     const comparison = {
       ...element("div", "", {}, figure.id),
@@ -746,6 +780,12 @@ test("CMS relationships, display fields and isolated recovery", async ({
           tour,
           element("consent"),
           element("form"),
+          ...alternatives.map((modernImage, i) => ({
+            ...element("img", "Garden " + i),
+            image: crop,
+            modernImage,
+            priority: i === 0,
+          })),
           figure,
           comparison,
           {
@@ -904,11 +944,26 @@ test("CMS relationships, display fields and isolated recovery", async ({
         .locator("figcaption"),
     ).toHaveText("Garden in spring");
     await expect(cinema.getByRole("img", { name: "Verified" })).toBeVisible();
+    for (const [i, key] of alternatives.entries()) {
+      const img = cinema.getByRole("img", { name: "Garden " + i, exact: true });
+      await img.scrollIntoViewIfNeeded();
+      expect(
+        await img.evaluate(async (el: HTMLImageElement) => {
+          await el.decode();
+          return el.currentSrc;
+        }),
+      ).toContain("_files/" + key);
+      expect(
+        (await visitor.request.get(publicRoot + "_files/" + key)).headers()[
+          "content-type"
+        ],
+      ).toBe("image/" + key.split(".")[1]);
+    }
     await cinema.setViewportSize({ width: 390, height: 810 });
     await expect
       .poll(() =>
         cinema
-          .locator("picture img")
+          .getByRole("img", { name: "Morning" })
           .evaluate((el: HTMLImageElement) => el.currentSrc),
       )
       .toContain("_media/" + crop);
@@ -1051,6 +1106,14 @@ test("CMS relationships, display fields and isolated recovery", async ({
     expect(strFromU8(zip["404.html"])).toContain("Try another address");
     expect(strFromU8(zip["duplicate-guide/index.html"])).toContain(
       'srcset="../_media/' + crop + '.png 32w"',
+    );
+    const exported = strFromU8(zip["duplicate-guide/index.html"]);
+    for (const key of alternatives) {
+      expect(exported).toContain('srcset="../_files/' + key + '"');
+      expect(zip["_files/" + key]).toBeDefined();
+    }
+    expect(exported).toContain(
+      'as="image" href="../_files/' + alternatives[0] + '"',
     );
     expect(zip["sitemap-index.xml"]).toBeDefined();
     expect(strFromU8(zip["duplicate-guide/index.html"])).toContain(

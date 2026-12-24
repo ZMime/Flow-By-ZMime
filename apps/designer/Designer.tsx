@@ -10,6 +10,7 @@ import {
   patterns,
   type Pattern,
 } from "../../packages/engine/patterns";
+import { Declarations, HeadEditor } from "./Declarations";
 import { AdvancedStyles } from "./AdvancedStyles";
 import { Interactions } from "./Interactions";
 import { Linked } from "./Components";
@@ -1137,13 +1138,33 @@ export default function Designer({
                   </small>
                 )}
                 {b.tag === "embed" && (
-                  <small
-                    role={staticEmbed(b.text) === null ? "alert" : undefined}
-                  >
-                    {staticEmbed(b.text) === null ? "Check the markup. " : ""}
-                    Use balanced lowercase HTML without attributes. Supported
-                    tags include {embedTags.join(", ")}.
-                  </small>
+                  <>
+                    <pre
+                      aria-label="HTML source"
+                      style={{
+                        overflowWrap: "anywhere",
+                        whiteSpace: "pre-wrap",
+                      }}
+                    >
+                      {b.text
+                        .split(/(<\/?[a-z]+>)/g)
+                        .map((part, i) =>
+                          part.startsWith("<") ? (
+                            <strong key={i}>{part}</strong>
+                          ) : (
+                            part
+                          ),
+                        )}
+                    </pre>
+                    <small
+                      role={staticEmbed(b.text) === null ? "alert" : undefined}
+                    >
+                      {staticEmbed(b.text) === null ? "Check the markup. " : ""}
+                      Use balanced lowercase HTML without attributes. Supported
+                      tags include {embedTags.join(", ")}. Review readability
+                      and page size. Scripts and external resources are blocked.
+                    </small>
+                  </>
                 )}
                 {b.tag === "svg" && (
                   <label>
@@ -1214,6 +1235,57 @@ export default function Designer({
                     </button>
                     {b.image && (
                       <>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!!b.priority}
+                            onChange={(e) => {
+                              const active = e.currentTarget.checked;
+                              edit((v) => {
+                                for (const item of v.document.blocks) {
+                                  delete item.priority;
+                                  if (active && item.id === selected)
+                                    item.priority = true;
+                                }
+                              });
+                            }}
+                          />
+                          Prioritize this image
+                        </label>
+                        <small>
+                          Choose the main visible image. A post cover takes
+                          precedence.
+                        </small>
+                        {!b.smallImage && (
+                          <label>
+                            Modern alternative
+                            <select
+                              value={b.modernImage ?? ""}
+                              onChange={(e) =>
+                                update({
+                                  modernImage: e.target.value || undefined,
+                                })
+                              }
+                            >
+                              <option value="">PNG only</option>
+                              {resources
+                                .filter(
+                                  (x) =>
+                                    x.id.endsWith(".webp") ||
+                                    x.id.endsWith(".avif"),
+                                )
+                                .map((x) => (
+                                  <option key={x.id} value={x.id}>
+                                    {x.name}
+                                  </option>
+                                ))}
+                            </select>
+                            <small>
+                              Upload a matching WebP or AVIF in Files. Choosing
+                              a small image replaces this alternative.
+                            </small>
+                          </label>
+                        )}
                         <button onClick={() => M("Responsive image")}>
                           {b.smallImage
                             ? "Change small image"
@@ -1366,6 +1438,12 @@ export default function Designer({
                   </label>
                 )}
                 <Interactions block={b} update={update} />
+                <Declarations
+                  key={"css" + b.id + device}
+                  apply={(changes) =>
+                    update({ [device]: { ...b[device], ...changes } })
+                  }
+                />
                 <Styles
                   key={b.id + device}
                   value={b[device] ?? {}}
@@ -1572,6 +1650,18 @@ export default function Designer({
                     </label>
                   ),
                 )}
+                <HeadEditor
+                  key={page.id + JSON.stringify(d.document.search?.head)}
+                  value={d.document.search?.head}
+                  apply={(head) =>
+                    edit((v) => {
+                      v.document.search = {
+                        ...v.document.search,
+                        head: Object.keys(head).length ? head : undefined,
+                      };
+                    })
+                  }
+                />
                 {(["title", "socialTitle", "socialDescription"] as const).map(
                   (key) => (
                     <label key={key}>
@@ -1867,7 +1957,11 @@ export default function Designer({
                     );
                     return;
                   }
-                  update({ smallImage: a.id, mobileCrop: true });
+                  update({
+                    modernImage: undefined,
+                    smallImage: a.id,
+                    mobileCrop: true,
+                  });
                 } else if (modal === "Responsive image") {
                   const full = assets.find((x) => x.id === b?.image);
                   if (
@@ -1881,9 +1975,14 @@ export default function Designer({
                     );
                     return;
                   }
-                  update({ smallImage: a.id, mobileCrop: undefined });
+                  update({
+                    modernImage: undefined,
+                    smallImage: a.id,
+                    mobileCrop: undefined,
+                  });
                 } else
                   update({
+                    modernImage: undefined,
                     image: a.id,
                     smallImage: undefined,
                     mobileCrop: undefined,

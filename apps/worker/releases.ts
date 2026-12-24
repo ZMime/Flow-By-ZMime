@@ -199,6 +199,7 @@ export async function exportRelease(c: C) {
         .replace(/<(a|img|source|link|video|audio)\b[^>]*>/g, (tag) => {
           if (
             tag.startsWith("<link") &&
+            !tag.includes('rel="preload"') &&
             !tag.includes('rel="icon"') &&
             !tag.includes('type="application/rss+xml"')
           )
@@ -212,6 +213,8 @@ export async function exportRelease(c: C) {
                   .split(", ")
                   .map((entry) => {
                     const [url, width] = entry.split(" ");
+                    if (url.startsWith(base + "_files/"))
+                      return root + entry.slice(base.length);
                     return url.startsWith(base + "_media/")
                       ? root + url.slice(base.length) + ".png " + width
                       : entry;

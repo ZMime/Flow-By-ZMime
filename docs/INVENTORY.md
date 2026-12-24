@@ -143,7 +143,7 @@ Never hardcode the following in deployments.
 - [x] Primary domains. Configured hostname mappings tested locally. Provider provisioning is separate.
 - [x] Domain aliases. Configured hostname mappings tested locally. Provider provisioning is separate.
 - [x] Permanent redirects.
-- [ ] HTTPS enforcement.
+- [x] HTTPS enforcement. Mapped public GET and HEAD upgrade to HTTPS. Other nonlocal HTTP requests are rejected.
 - [ ] SSL status monitoring.
 - [ ] DNS verification.
 - [ ] Domain ownership verification.
@@ -493,10 +493,10 @@ Never hardcode the following in deployments.
 
 ### Custom code
 
-- [ ] Custom HTML.
-- [ ] Custom CSS.
+- [ ] Custom HTML. Highlighted, allowlisted static body fragments only.
+- [ ] Custom CSS. Validated per-element declarations only.
 - [ ] Custom JavaScript.
-- [ ] Head code.
+- [ ] Head code. Four named metadata tags only.
 - [ ] Body code.
 - [ ] Page-specific code.
 - [ ] Site-wide code.
@@ -613,7 +613,7 @@ Local schema 1 coverage includes draft validation and history, editor mutations,
 - [x] Permanent redirects.
 - [x] Temporary redirects.
 - [x] HTTPS enforcement.
-- [ ] WWW normalization.
+- [x] WWW normalization. Optional www mode on same-site mapped hosts.
 - [x] Duplicate content prevention. Matching substantial text flagged in draft audits. Canonical alternatives excluded from the sitemap.
 - [x] Hreflang.
 - [x] RSS feeds.
@@ -642,12 +642,14 @@ Optional type declarations include the visible name, canonical URL and descripti
 
 ### SEO-friendly URLs
 
-- [ ] /about
-- [ ] /services/web-design
-- [ ] /blog/article-name
-- [ ] /category/category-name
-- [ ] /author/author-name
-- [ ] /products/product-name
+Example paths cover authored slugs, canonical metadata and internal links.
+
+- [x] /about
+- [x] /services/web-design
+- [x] /blog/article-name
+- [x] /category/category-name
+- [x] /author/author-name
+- [x] /products/product-name
 - [x] Human-readable slugs.
 - [x] Unicode slugs.
 - [x] Optional transliteration for common Latin characters.
@@ -693,7 +695,7 @@ Optional type declarations include the visible name, canonical URL and descripti
 
 - [x] Static-first rendering.
 - [x] Critical CSS.
-- [ ] Unused CSS elimination.
+- [ ] Unused CSS elimination. Base tag styles are conditional. Complete selector coverage remains open.
 - [x] CSS deduplication. Plain rules within each breakpoint.
 - [x] CSS minification.
 - [ ] JavaScript minification.
@@ -701,14 +703,14 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [x] No unnecessary render-blocking scripts.
 - [x] Responsive images.
 - [x] srcset and sizes.
-- [ ] WebP and AVIF support.
+- [x] WebP and AVIF support. Still alternatives with PNG fallback.
 - [x] Lazy loading below the fold.
-- [ ] Correct LCP image prioritization.
+- [ ] Correct LCP image prioritization. Author selection and static heuristics implemented. Verify actual LCP on devices.
 - [x] Image width and height attributes.
 - [ ] Font subsetting where supported.
 - [x] Font-display optimization.
 - [x] Local font hosting.
-- [ ] Selective preloading.
+- [x] Selective preloading. Main image, including responsive sources. Separate phone crops skip preload.
 - [x] Content-hashed assets.
 - [x] Immutable asset caching.
 - [ ] Brotli and gzip where supported.
@@ -733,15 +735,15 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [ ] Keyboard navigation.
 - [x] Visible focus indicators. Generated website pages.
 - [ ] Accessible forms.
-- [ ] Accessible dialogs.
+- [x] Accessible dialogs. Generated native dialog pattern with keyboard close and focus return.
 - [ ] Appropriate ARIA attributes.
 - [ ] Semantic landmarks.
 - [ ] Screen-reader compatibility.
 - [x] Color contrast validation. Static text and solid backgrounds.
 - [x] Reduced-motion support.
-- [ ] Accessible menus.
+- [x] Accessible menus. Generated disclosure navigation with native keyboard controls.
 - [x] Accessible tabs. Dashboard content tabs with arrow keys, Home and End.
-- [ ] Accessible accordions.
+- [x] Accessible accordions. Named disclosure group with native keyboard support.
 - [x] Skip navigation links. Navigation to the main heading on generated pages.
 - [x] Accessible error messages. Public form responses.
 

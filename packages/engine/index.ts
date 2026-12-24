@@ -1,3 +1,4 @@
+import { headTags } from "./head";
 import { pagePath as path } from "./paths";
 import { advanced, dimension } from "./advanced";
 import { motion } from "./motion";
@@ -244,6 +245,11 @@ export const block = z.strictObject({
     .string()
     .regex(/^[a-f0-9]{64}\.woff2$/)
     .optional(),
+  modernImage: z
+    .string()
+    .regex(/^[a-f0-9]{64}\.(webp|avif)$/)
+    .optional(),
+  priority: z.boolean().optional(),
   smallImage: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -322,6 +328,7 @@ export const doc = z
     search: z
       .strictObject({
         title: z.string().trim().min(1).max(120).optional(),
+        head: headTags.optional(),
         socialTitle: z.string().trim().min(1).max(120).optional(),
         socialDescription: z.string().trim().min(1).max(320).optional(),
         breadcrumbs: z.boolean().optional(),
@@ -384,6 +391,9 @@ export const doc = z
     const ids = new Set<string>();
     for (const b of d.blocks) {
       if (b.icon !== undefined && b.tag !== "svg") return false;
+      if ((b.modernImage || b.priority) && (b.tag !== "img" || !b.image))
+        return false;
+      if (b.modernImage && b.smallImage) return false;
       if (b.mobileCrop && !b.smallImage) return false;
       if (
         b.smallImage &&

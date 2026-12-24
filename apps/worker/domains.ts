@@ -13,28 +13,58 @@ export function siteURL(c: C, id: string) {
     ? "https://" + primary + "/"
     : new URL(c.req.url).origin + "/s/" + id + "/";
 }
+export function redirectsAlias(
+  primary: string,
+  host: string,
+  mode: boolean | string | undefined,
+) {
+  return (
+    primary !== host &&
+    (mode === true ||
+      mode === "true" ||
+      (mode === "www" &&
+        (host === "www." + primary || primary === "www." + host)))
+  );
+}
 export function aliasTarget(
   map: Record<string, string>,
   url: URL,
-  enabled: boolean,
+  enabled: boolean | string | undefined,
 ) {
   if (!enabled || !Object.hasOwn(map, url.host)) return;
   const primary = Object.keys(map).find((key) => map[key] === map[url.host]);
-  if (!primary || primary === url.host) return;
+  if (!primary || !redirectsAlias(primary, url.host, enabled)) return;
   const dest = new URL("https://" + primary);
   dest.pathname = url.pathname;
   dest.search = url.search;
   return dest.href;
 }
+export function httpsTarget(
+  map: Record<string, string>,
+  url: URL,
+  method: string,
+  mode?: string,
+) {
+  if (
+    url.protocol !== "http:" ||
+    !["GET", "HEAD"].includes(method) ||
+    !Object.hasOwn(map, url.host)
+  )
+    return;
+  const dest = new URL("https://" + url.host);
+  dest.pathname = url.pathname;
+  dest.search = url.search;
+  return aliasTarget(map, dest, mode) ?? dest.href;
+}
 export async function domainStatus(c: C, id: string) {
   const names = Object.entries(domainMap(c))
     .filter(([, target]) => target === id)
-    .map(([host], i) => ({
+    .map(([host], i, entries) => ({
       host,
       role:
         i === 0
           ? "primary"
-          : c.env.FLOW_ALIAS_REDIRECTS === "true"
+          : redirectsAlias(entries[0][0], host, c.env.FLOW_ALIAS_REDIRECTS)
             ? "redirect"
             : "alias",
     }));

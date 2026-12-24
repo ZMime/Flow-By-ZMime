@@ -1,6 +1,6 @@
 import { searchContent, notifications } from "./navigation";
 import { pageAccess, limitUnlock } from "./pageAccess";
-import { domainMap } from "./domains";
+import { domainMap, httpsTarget } from "./domains";
 import { mediaOrigin } from "../../packages/core/importMedia";
 import { ownership } from "./ownership";
 export { SiteInsights } from "./insights";
@@ -182,7 +182,15 @@ app.use("*", async (c, next) => {
       "default-src 'none';connect-src " + origin + ";frame-ancestors 'none'",
     );
   }
-  if (!local(url) && url.protocol !== "https:") return c.notFound();
+  if (!local(url) && url.protocol !== "https:") {
+    const target = httpsTarget(
+      domainMap(c),
+      url,
+      c.req.method,
+      c.env.FLOW_ALIAS_REDIRECTS,
+    );
+    return target ? c.redirect(target, 308) : c.notFound();
+  }
   const published = await publicRoute(c);
   if (published) return published;
   if (

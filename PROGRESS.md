@@ -5,6 +5,17 @@ Apply migrations through 0036 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Validated page customization
+
+The designer accepts CSS declarations for the current element and breakpoint as one undoable edit. The page head editor accepts four named metadata fields. Both show validated syntax and convert input into structured data. Body embeds highlight source and continue rebuilding allowed tags. Site-wide snippets, unrestricted stylesheets and executable website scripts remain open. Added regression checks for all six example URL shapes as authored page paths.
+
+## Image delivery, keyboard controls and domain routing
+
+- Media accepts WebP and AVIF alternatives through upload or browser conversion. The designer links an alternative to a PNG, or uses a smaller PNG or phone crop. Previews, publication, budget reports and static exports use the selected resources.
+- Page authors can choose a priority image. The renderer skips headers, footers, closed panels and inactive tabs for automatic selection. It emits matching responsive preload attributes and omits base styles for absent tags. Actual LCP remains a field measurement.
+- Mapped public HTTP reads upgrade to HTTPS. The optional www mode redirects only the mapped counterpart of the primary for the same site. The domain planner and status list use the same decision.
+- Generated menus, accordion groups and dialogs have keyboard and focus regression coverage. Independent assistive technology testing and live provider checks remain open.
+
 ## Designer drafts, release review and document comparison
 
 - The designer can switch between saved pages and posts, insert a CMS list with an explicit field selection, and reorder unlocked siblings with a mouse or pen. The navigator remains available for keyboard and touch input.

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { routing, aliasTarget } from "../../apps/worker/domains";
+import { routing, aliasTarget, httpsTarget } from "../../apps/worker/domains";
 it("isolates primary hosts by site and preserves paths and queries", () => {
   const a = crypto.randomUUID(),
     b = crypto.randomUUID();
@@ -15,6 +15,18 @@ it("isolates primary hosts by site and preserves paths and queries", () => {
   expect(aliasTarget(map, url, true)).toBe(
     "https://two.example//third.example/path?lang=en",
   );
+  expect(aliasTarget(map, url, "www")).toBeUndefined();
+  expect(aliasTarget(map, url, "false")).toBeUndefined();
+  expect(
+    aliasTarget(map, new URL("https://www.one.example/post?q=1"), "www"),
+  ).toBe("https://one.example/post?q=1");
+  const bare = new URL("https://one.example/post");
+  expect(
+    aliasTarget({ "www.one.example": a, "one.example": a }, bare, "www"),
+  ).toBe("https://www.one.example/post");
+  expect(
+    aliasTarget({ "www.one.example": b, "one.example": a }, bare, "www"),
+  ).toBeUndefined();
   expect(aliasTarget(map, url, false)).toBeUndefined();
   expect(aliasTarget(map, new URL("https://www.one.example/page"), true)).toBe(
     "https://one.example/page",
@@ -24,6 +36,22 @@ it("isolates primary hosts by site and preserves paths and queries", () => {
   ).toBeUndefined();
   expect(
     aliasTarget(map, new URL("https://absent.example/"), true),
+  ).toBeUndefined();
+});
+it("upgrades reads only on mapped HTTP hosts and respects the alias mode", () => {
+  const site = crypto.randomUUID(),
+    map = { "one.example": site, "www.one.example": site };
+  const url = new URL("http://www.one.example//other.example/a?b=c%2Bd");
+  expect(httpsTarget(map, url, "GET", "www")).toBe(
+    "https://one.example//other.example/a?b=c%2Bd",
+  );
+  expect(httpsTarget(map, url, "HEAD")).toBe(
+    "https://www.one.example//other.example/a?b=c%2Bd",
+  );
+  expect(httpsTarget(map, url, "POST", "true")).toBeUndefined();
+  expect(httpsTarget({}, url, "GET", "true")).toBeUndefined();
+  expect(
+    httpsTarget(map, new URL("https://one.example"), "GET"),
   ).toBeUndefined();
 });
 it("does not accept malformed or administrative hostnames", () => {
@@ -92,7 +120,7 @@ it.each([301, 302])(
           "one.example": site,
           "www.one.example": site,
         }),
-        FLOW_ALIAS_REDIRECTS: "true",
+        FLOW_ALIAS_REDIRECTS: status === 301 ? "www" : "true",
         BUCKET: {
           get: async () => ({
             json: async () => ({
