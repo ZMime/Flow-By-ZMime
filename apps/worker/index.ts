@@ -1,3 +1,4 @@
+import { reserveLogin, resetLogin } from "./loginLimit";
 import { monitor } from "../../packages/core/cloudflare";
 import { searchContent, notifications } from "./navigation";
 import { pageAccess, limitUnlock } from "./pageAccess";
@@ -442,6 +443,7 @@ api.post("/login", async (c) => {
         .optional(),
     })
     .parse(await c.req.json());
+  const releaseAttempt = await reserveLogin(c, data.email);
   const user = await query(
     c,
     "SELECT id,password,epoch FROM users WHERE email=?",
@@ -454,6 +456,7 @@ api.post("/login", async (c) => {
   await c.env.DB.batch([
     session(c, secret, user.id, user.epoch),
     audit(c, "login", null, null, user.id),
+    releaseAttempt,
   ]);
   cookie(c, secret);
   return c.json({ ok: true });
@@ -613,7 +616,10 @@ api.post("/recover", async (c) => {
   ]);
   const res = reset.results[0]?.id;
   if (!res) fail(403, "Check your email and recovery code.");
-  await audit(c, "password.reset", null, null, res).run();
+  await c.env.DB.batch([
+    resetLogin(c, input.email),
+    audit(c, "password.reset", null, null, res),
+  ]);
   cookie(c, "");
   return c.json({ ok: true });
 });

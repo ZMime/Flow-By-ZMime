@@ -53,3 +53,9 @@ Treat snippets and imported settings as trusted publisher source. Syntax checks 
 ## Domain operator boundary
 
 Only the installation owner with site management rights can request provider checks for a hostname already mapped to that site. No endpoint accepts Cloudflare credentials or changes provider state. Keep write tokens strictly local. The operator CLI relies on a trusted current mapping and a single writer across machines. Its lock and fresh checks cannot make separate API requests atomic against other dashboards or deployments. Verify live state after ambiguous responses. Review hosts are public. Do not use them for private drafts.
+
+## Password sign-in limits
+
+After the existing network check, password sign-in reserves one of eight attempts per normalized email over a ten-minute window. This preview default applies before user lookup. Failed password checks and incomplete second factors retain a slot. A successful session releases its own reservation. A 429 response includes Retry-After and repeated blocked requests do not postpone the reset. The attempts table stores a domain-separated email digest. Treat these identifiers as sensitive.
+
+Someone who knows an email can temporarily delay password sign-in. Passkeys and recovery remain separately available, subject to their own checks. Verified recovery clears the email limit. Existing sessions remain usable during throttling.

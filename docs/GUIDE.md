@@ -445,3 +445,7 @@ In the form builder, use **Help text** for a short example or format instruction
 ## Check a website address
 
 In **Domains**, check the primary and published URLs first. If the installation owner enabled provider monitoring and has site management rights, **Check DNS and certificates** shows the zone, binding, relevant record types, conflicts and available certificate dates. Check HTTPS separately after propagation. In **Infrastructure**, expand a deployment to see which Worker versions received traffic. See the [operator guide](../DEPLOYMENT.md#domain-operator-commands) for permissions, external registrars and public review sites.
+
+## If password sign-in asks you to wait
+
+Wait for the number of seconds shown before retrying. Check the email, password and current authenticator code. Moving to another network does not clear the email limit. If you enrolled a passkey, you can use it instead. Use a recovery code only when you need to reset your password.

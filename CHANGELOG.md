@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Password sign-in now limits unsuccessful and in-progress attempts per normalized email across networks. A successful recovery clears the email limit.
+
 - Added optional installation-owner deployment history and domain diagnostics. Operators can validate mappings, check DNS delegation and explicitly attach or detach a production Worker domain. See [operator commands](DEPLOYMENT.md#domain-operator-commands) before use.
 - Added read-only preview and staging hosts for separate public review websites. No new migration is required.
 

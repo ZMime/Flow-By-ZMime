@@ -5,6 +5,10 @@ Apply migrations through 0037 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Password sign-in limits
+
+A temporary account-level limit complements existing network throttling. The same gate applies before looking up a user and covers invalid passwords and failed second factors. Verified recovery clears the limit. No additional migration or service is required.
+
 ## Domain operations and deployment monitoring
 
 - The installation owner can inspect Cloudflare deployment allocations and check zone, DNS, Worker binding, route and certificate information for sites they manage. Monitoring is opt-in via a separate read-only secret.

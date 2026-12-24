@@ -3,6 +3,11 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Password sign-in limits
+
+- The final local run passed 165 unit tests, 14 recovery and update tests, 10 operator tests, 13 performance fixtures and eight Chromium scenarios. Formatting, strict TypeScript, build, Worker dry run and signed installation and rollback also passed.
+- SQLite tests issue simultaneous reservations across case variants and simulated network addresses. They verify independent email limits, Retry-After, window rollover, late session completion, returning a successful slot and clearing the bucket on recovery. The browser regression covers sign-in, second-factor replay rejection, concurrent codes and recovery.
+
 ## Domain checks, deployments and review hosts
 
 - Formatting, strict TypeScript, production build and Wrangler dry run passed. Local suites passed with 163 unit tests, 14 update and recovery tests, 10 domain operator tests, 13 static performance fixtures and eight Chromium scenarios. The separate signed upgrade drill preserved operator configuration and restored the exact source. Earlier Lighthouse zero-blocking-time checks remain open.

@@ -940,7 +940,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] Invitation links.
 - [x] Recovery codes.
 - [x] Optional OAuth login.
-- [ ] Brute-force protection.
+- [x] Brute-force protection. Network throttle and shared email limits for password sign-in, including failed second factors.
 - [x] Turnstile integration.
 
 ### Roles
