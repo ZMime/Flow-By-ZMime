@@ -1012,7 +1012,7 @@ export default function Designer({
                 )
                   return;
                 e.preventDefault();
-                const id = (e.target as HTMLElement).closest("[id]")?.id;
+                const id = (e.target as HTMLElement).closest('[id^="b"]')?.id;
                 if (id && !view)
                   S(expanded?.owners.get(id.slice(1)) ?? id.slice(1));
               });

@@ -1089,15 +1089,14 @@ test("CMS relationships, display fields and isolated recovery", async ({
     ).toBeTruthy();
     expect((await unlock(protection.password)).status()).toBe(403);
     expect((await unlock("replacement-example")).status()).toBe(200);
-    await visitor.close();
     await guest.close();
     const archive = "/s/" + source.id + "/_archive";
     expect(await (await p.get(archive)).text()).toContain(archive + "/2");
     expect(await (await p.get(archive + "/2")).text()).toContain("Entry 0");
     expect((await p.get(archive + "/3")).status()).toBe(404);
-    const zip = unzipSync(
-      await (await p.get(path + base + "releases/" + id + "/export")).body(),
-    );
+    const exportURL = path + base + "releases/" + id + "/export";
+    expect((await visitor.request.get(exportURL)).ok()).toBe(false);
+    const zip = unzipSync(await (await p.get(exportURL)).body());
     expect(
       Object.values(zip).every(
         (bytes) => !Buffer.from(bytes).includes("Private orchid guide"),
@@ -1141,6 +1140,103 @@ test("CMS relationships, display fields and isolated recovery", async ({
     expect(
       (await p.get("/s/" + source.id + "/_files/" + hidden)).status(),
     ).toBe(404);
+    await test.step("Customize a static copy without running the code in Flow", async () => {
+      await button("Releases");
+      await page.getByRole("button", { name: "Customize ZIP" }).first().click();
+      const dialog = page.getByRole("dialog", { name: "Customize static ZIP" });
+      await expect(dialog.locator(".monaco-editor").first()).toBeVisible({
+        timeout: 15000,
+      });
+      await dialog.getByLabel("Plain text editor").check();
+      await expect(
+        dialog.locator('option[value="duplicate-guide/index.html"]'),
+      ).toHaveCount(1);
+      const edit = dialog.getByRole("textbox", { name: "Custom code" });
+      await edit.fill("<aside>Export only</aside>");
+      await dialog.getByLabel("Code section").selectOption("css");
+      await edit.fill("aside { color: #123456; }");
+      await dialog
+        .getByLabel("Apply to")
+        .selectOption("duplicate-guide/index.html");
+      await dialog.getByLabel("Code section").selectOption("javascript");
+      await edit.fill("let broken = ;");
+      await button("Validate and build ZIP");
+      await expect(dialog.getByRole("alert")).toContainText("javascript");
+      await edit.fill('document.title = "Custom script ran";');
+      await button("Validate and build ZIP");
+      const download = dialog.getByRole("button", {
+        name: "Download customized ZIP",
+      });
+      await expect(download).toBeDisabled();
+      await dialog.getByLabel(/I reviewed all code/).check();
+      const saved = page.waitForEvent("download");
+      await download.click();
+      const customized = unzipSync(
+        await (
+          await import("node:fs/promises")
+        ).readFile(await (await saved).path()),
+      );
+      expect(strFromU8(customized["index.html"])).toContain("Export only");
+      expect(strFromU8(customized["index.html"])).toContain(
+        '<link rel="stylesheet" href="_custom/',
+      );
+      expect(strFromU8(customized["index.html"])).not.toContain(
+        '<script defer src="_custom/',
+      );
+      expect(strFromU8(customized["duplicate-guide/index.html"])).toContain(
+        '<script defer src="../_custom/',
+      );
+      const exportedSite = await browser.newContext({
+        serviceWorkers: "block",
+      });
+      try {
+        await exportedSite.route("**/*", (route) => {
+          const url = new URL(route.request().url());
+          const file = decodeURIComponent(url.pathname.slice(1));
+          if (
+            url.origin !== "https://static.example" ||
+            !Object.hasOwn(customized, file)
+          )
+            return route.abort();
+          return route.fulfill({
+            body: Buffer.from(customized[file]),
+            contentType: file.endsWith(".html")
+              ? "text/html; charset=utf-8"
+              : file.endsWith(".js")
+                ? "text/javascript"
+                : file.endsWith(".css")
+                  ? "text/css"
+                  : "application/octet-stream",
+          });
+        });
+        const opened = await exportedSite.newPage();
+        await opened.goto("https://static.example/duplicate-guide/index.html");
+        await expect(opened).toHaveTitle("Custom script ran");
+        await expect(
+          opened.getByText("Export only", { exact: true }),
+        ).toHaveCSS("color", "rgb(18, 52, 86)");
+      } finally {
+        await exportedSite.close();
+      }
+      expect(await page.title()).not.toBe("Custom script ran");
+      expect(
+        await page.locator("aside").filter({ hasText: "Export only" }).count(),
+      ).toBe(0);
+      expect(
+        await (
+          await visitor.request.get(publicRoot + "duplicate-guide")
+        ).text(),
+      ).not.toContain("Export only");
+      page.once("dialog", async (d) => {
+        await d.accept();
+      });
+      await button("Close");
+      await expect(
+        page.getByRole("dialog", { name: "Website releases" }),
+      ).toBeVisible();
+      await button("Close");
+    });
+    await visitor.close();
     expect(strFromU8(zip["_archive/2/index.html"])).toContain(
       "../../blog/entry-0/index.html",
     );

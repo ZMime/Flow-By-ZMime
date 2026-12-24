@@ -154,3 +154,7 @@ A draft image may pair its PNG asset with a site-scoped WebP or AVIF file ID. Th
 ## Retryable MCP draft edits
 
 Migration 0037 keys each receipt by connection and request UUID. Hash the tool name and parsed input, then store only the fingerprint, page, revision, timestamp and relevant element IDs. A connection deletion cascades to its receipts. Every tool invocation still checks the site, user and scope. Read the draft before checking the receipt so a concurrent commit is visible either in that lookup or in the guarded update. The database batch records a receipt only when the versioned page update succeeds. A losing writer rereads the receipt and rejects a fingerprint mismatch. This mechanism is limited to draft revisions and does not authorize publication.
+
+## Static export customization
+
+The admin requests a verified ZIP through the existing publisher export route and fetches it again at build time. A lazy Monaco editor and a separate browser worker keep source editing and compilation local. The worker parses markup with parse5, checks styles with css-tree and minifies classic scripts with Terser. It emits hashed assets and relative links for eligible public pages. It never evaluates the supplied code. Settings travel as local JSON files. No extra bindings, migrations or changes to stored releases are involved.

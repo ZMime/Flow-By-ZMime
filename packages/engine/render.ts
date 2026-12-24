@@ -304,7 +304,7 @@ export function render(
     )
   )
     css +=
-      "form{max-width:36rem}form label{display:block;margin:.8rem 0}form select,form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form select,form input:not([type=checkbox]):not([type=radio]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
+      "form{max-width:36rem}form label{display:block;margin:.8rem 0;min-height:32px}form fieldset{min-width:0}form input:is([type=radio],[type=checkbox]){width:1.35em;height:1.35em;vertical-align:middle}form :user-invalid{outline:2px dashed currentColor;outline-offset:2px}form select,form input,form textarea,form button{font:inherit;padding:.5em;border:1px solid #76767b;border-radius:.35em}form select,form input:not([type=checkbox]):not([type=radio]),form textarea{display:block;width:100%}form button{cursor:pointer;color:white;background:#31275a;padding:.6em 1.2em}";
   for (const key of devices) {
     const styles = breakpointCSS(
       blocks
@@ -511,82 +511,131 @@ export function render(
           "</a></section>"
         );
       const fields = f.fields
-        .map(({ label, type, required, whenChecked, options }, i) => {
-          const conditional = whenChecked !== undefined;
-          if (conditional)
-            css +=
-              "#b" +
-              b.id +
-              ':not(:has(input[name="f' +
-              whenChecked +
-              '"]:checked)) .conditional-' +
+        .map(
+          (
+            { label, type, required, whenChecked, options, hint, purpose },
+            i,
+          ) => {
+            const conditional = whenChecked !== undefined;
+            if (conditional)
+              css +=
+                "#b" +
+                b.id +
+                ':not(:has(input[name="f' +
+                whenChecked +
+                '"]:checked)) .conditional-' +
+                i +
+                "{display:none}";
+            const key = "field-" + b.id + "-" + i;
+            const dependents = f.fields.flatMap((field, n) =>
+              field.whenChecked === i
+                ? [{ id: "field-" + b.id + "-" + n, label: field.label }]
+                : [],
+            );
+            const help = [
+              hint?.trim(),
+              dependents.length
+                ? "Check to show " +
+                  dependents.map((field) => field.label).join(", ") +
+                  "."
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            const note = help
+              ? '<small id="' + key + '-help">' + escape(help) + "</small>"
+              : "";
+            const aria = help ? ' aria-describedby="' + key + '-help"' : "";
+            const autocomplete =
+              type === "email" || type === "tel" ? type : purpose;
+            const attr =
+              (autocomplete ? ' autocomplete="' + autocomplete + '"' : "") +
+              (type === "radio" ? "" : aria) +
+              (dependents.length
+                ? ' aria-controls="' +
+                  dependents.map((field) => field.id).join(" ") +
+                  '"'
+                : "") +
+              ' name="f' +
               i +
-              "{display:none}";
-          const attr =
-            ' name="f' +
-            i +
-            '"' +
-            (required
-              ? conditional
-                ? ' aria-required="true"'
-                : " required"
-              : "");
-          const choices = options?.map((o) => escape(o.trim())) ?? [];
-          if (type === "radio")
+              '"' +
+              (required
+                ? conditional
+                  ? type === "radio"
+                    ? ""
+                    : ' aria-required="true"'
+                  : " required"
+                : "");
+            const choices = options?.map((o) => escape(o.trim())) ?? [];
+            if (type === "radio")
+              return (
+                '<fieldset id="' +
+                key +
+                '"' +
+                aria +
+                (conditional && required
+                  ? ' role="radiogroup" aria-required="true"'
+                  : "") +
+                (conditional ? ' class="conditional-' + i + '"' : "") +
+                "><legend>" +
+                escape(label) +
+                (required ? " *" : "") +
+                "</legend>" +
+                note +
+                choices
+                  .map(
+                    (o) =>
+                      '<label><input type="radio"' +
+                      attr +
+                      ' value="' +
+                      o +
+                      '"> ' +
+                      o +
+                      "</label>",
+                  )
+                  .join("") +
+                (!required
+                  ? '<label><input type="radio"' +
+                    attr +
+                    ' value=""> No selection</label>'
+                  : "") +
+                "</fieldset>"
+              );
+            const control =
+              type === "select"
+                ? "<select" +
+                  attr +
+                  '><option value="">Choose…</option>' +
+                  choices
+                    .map((o) => '<option value="' + o + '">' + o + "</option>")
+                    .join("") +
+                  "</select>"
+                : type === "textarea"
+                  ? '<textarea rows="4" maxlength="2000"' +
+                    attr +
+                    "></textarea>"
+                  : '<input type="' +
+                    (conditional && type === "email"
+                      ? 'text" inputmode="email'
+                      : type) +
+                    '" maxlength="254"' +
+                    attr +
+                    ">";
             return (
-              "<fieldset" +
+              '<div id="' +
+              key +
+              '"' +
               (conditional ? ' class="conditional-' + i + '"' : "") +
-              "><legend>" +
+              "><label>" +
               escape(label) +
               (required ? " *" : "") +
-              "</legend>" +
-              choices
-                .map(
-                  (o) =>
-                    '<label><input type="radio"' +
-                    attr +
-                    ' value="' +
-                    o +
-                    '"> ' +
-                    o +
-                    "</label>",
-                )
-                .join("") +
-              (!required
-                ? '<label><input type="radio"' +
-                  attr +
-                  ' value=""> No selection</label>'
-                : "") +
-              "</fieldset>"
+              control +
+              "</label>" +
+              note +
+              "</div>"
             );
-          const control =
-            type === "select"
-              ? "<select" +
-                attr +
-                '><option value="">Choose…</option>' +
-                choices
-                  .map((o) => '<option value="' + o + '">' + o + "</option>")
-                  .join("") +
-                "</select>"
-              : type === "textarea"
-                ? '<textarea rows="4" maxlength="2000"' + attr + "></textarea>"
-                : '<input type="' +
-                  (conditional && type === "email"
-                    ? 'text" inputmode="email'
-                    : type) +
-                  '" maxlength="254"' +
-                  attr +
-                  ">";
-          return (
-            (conditional
-              ? '<label class="conditional-' + i + '">'
-              : "<label>") +
-            escape(label) +
-            (required ? " *" : "") +
-            control +
-            "</label>"
-          );
-        })
+          },
+        )
         .join("");
       return (
         "<form" +
@@ -597,7 +646,7 @@ export function render(
         (submitBase ? ' action="' + escape(submitBase + b.id) + '"' : "") +
         "><h2>" +
         escape(f.title) +
-        "</h2>" +
+        "</h2><p>Fields marked * are required.</p>" +
         fields +
         '<label hidden style="display:none" aria-hidden="true">Leave blank<input name="website" autocomplete="off" tabindex="-1"></label>' +
         '<label><input type="checkbox" name="consent" required> ' +

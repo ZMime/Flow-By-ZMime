@@ -1,3 +1,4 @@
+import { AxeBuilder } from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 import { starter, element } from "../../packages/engine";
 import { defaultMotion } from "../../packages/engine/motion";
@@ -155,4 +156,81 @@ test("keyboard visitors can skip navigation to the main heading", async ({
   await expect(skip).toBeInViewport();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Hours" })).toBeFocused();
+});
+
+test("form hints, autofill, conditional choices and consent work from the keyboard", async ({
+  page,
+}) => {
+  const draft = starter({
+    name: "Garden",
+    template: "Blank",
+    kind: "Business",
+    locale: "en",
+    timezone: "UTC",
+  });
+  const form = element("form");
+  form.form!.fields = [
+    {
+      type: "text",
+      purpose: "given-name",
+      label: "First name",
+      hint: "Use your preferred name.",
+      required: true,
+    },
+    { type: "checkbox", label: "Request a call", required: false },
+    {
+      type: "tel",
+      label: "Phone",
+      required: true,
+      whenChecked: 1,
+      hint: "Include the country code.",
+    },
+    {
+      type: "radio",
+      label: "Best time",
+      required: true,
+      options: ["Morning", "Evening"],
+      whenChecked: 1,
+    },
+    { type: "email", label: "Email", required: true },
+  ];
+  draft.document.blocks = [element("h1", "Talk to us"), form];
+  await page.setContent(
+    render(draft, "en", "/", "/", [], undefined, undefined, "/send/"),
+  );
+  const contact = page.getByRole("form", { name: "Contact us" });
+  const first = contact.getByRole("textbox", { name: /First name/ });
+  await expect(first).toHaveAccessibleDescription("Use your preferred name.");
+  await expect(first).toHaveAttribute("autocomplete", "given-name");
+  const reveal = contact.getByRole("checkbox", { name: "Request a call" });
+  await expect(reveal).toHaveAccessibleDescription(
+    "Check to show Phone, Best time.",
+  );
+  const phone = contact.getByRole("textbox", { name: /Phone/ });
+  await expect(phone).toHaveCount(0);
+  await reveal.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(phone).toBeFocused();
+  await expect(phone).toHaveAccessibleDescription("Include the country code.");
+  await expect(phone).toHaveAttribute("autocomplete", "tel");
+  await expect(phone).toHaveAttribute("aria-required", "true");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await expect(contact.getByRole("radio", { name: "Evening" })).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(contact.getByRole("textbox", { name: /Email/ })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    contact.getByRole("checkbox", { name: /I agree/ }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    contact.getByRole("button", { name: "Send message" }),
+  ).toBeFocused();
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+  ).toEqual([]);
+  await reveal.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(contact.getByRole("textbox", { name: /Email/ })).toBeFocused();
 });

@@ -1,7 +1,15 @@
-import { createContext, type ReactNode, useEffect, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  createContext,
+  type ReactNode,
+  useEffect,
+  useState,
+} from "react";
 import { UploadCloud, ExternalLink, History } from "lucide-react";
 import { can, type Site } from "../../packages/core";
 import { Modal, api, useTask } from "./ui";
+const StaticCode = lazy(() => import("./StaticCode"));
 type Releases = {
   active: string | null;
   base: string;
@@ -57,6 +65,7 @@ export default function Publish({
   site: Site;
   children?: ReactNode;
 }) {
+  const [code, customize] = useState("");
   const [expected, expectRevision] = useState("");
   const [search, setSearch] =
     useState<
@@ -463,7 +472,12 @@ export default function Publish({
           )}
         </Modal>
       )}
-      {past && (
+      {allowed && code && (
+        <Suspense fallback={<p role="status">Loading export tools…</p>}>
+          <StaticCode url={code} close={() => customize("")} />
+        </Suspense>
+      )}
+      {past && !code && (
         <Modal title="Website releases" close={() => H(false)}>
           {allowed && <p>Static ZIP files link forms to the live website.</p>}
           {!state?.releases.length && <p>No releases yet.</p>}
@@ -500,6 +514,17 @@ export default function Publish({
                     >
                       Download ZIP
                     </a>
+                  )}
+                  {allowed && (
+                    <button
+                      onClick={() =>
+                        customize(
+                          "/api/v1/" + base + "releases/" + r.id + "/export",
+                        )
+                      }
+                    >
+                      Customize ZIP
+                    </button>
                   )}
                   {can(site.role, "manage") && (
                     <a

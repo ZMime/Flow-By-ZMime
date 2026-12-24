@@ -3,6 +3,12 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Export isolation and form controls
+
+- Local checks passed for formatting, TypeScript, 161 unit tests, 14 update and recovery tests, production build, Worker dry run and 13 static performance fixtures. Signed installation preserved the owner configuration and restored exact source on rollback. The production dependency audit reported no known vulnerabilities.
+- All eight Chromium scenarios passed, including the setup race. The CMS scenario opens a downloaded ZIP through a separate mocked static origin, verifies shared styling and page-specific JavaScript, and checks that Flow and the original release remain unchanged.
+- Compiler coverage includes simultaneous independent builds, protected page exclusion, invalid settings, syntax errors, relative assets and accessibility and size warnings. Browser coverage includes access denial, editing help and autofill, undo, keyboard use and an axe scan of generated form markup. Manual screen-reader checks and live Cloudflare tests remain open. The earlier Lighthouse zero-blocking-time failures remain open.
+
 ## MCP validation, retries and activity
 
 - The final local run passed strict TypeScript, 157 unit tests, 14 update and recovery tests, the production build, Worker dry run, 13 static performance fixtures and seven Chromium scenarios. Signed installation preserved the owner configuration and exact source rollback passed. The production dependency audit reported no known vulnerabilities.

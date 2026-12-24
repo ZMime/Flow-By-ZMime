@@ -428,3 +428,16 @@ Review the result at every breakpoint before saving. Text may become unreadable 
 ## Reviewing MCP activity
 
 Open the website and choose **Activity**. Choose **MCP and OAuth** to review tool access and authorization events. A tool call can be a preview, an unsuccessful save or a retry. Choose **MCP draft receipts** to see committed edits made with a request UUID. Each saved action includes the tool, connection, page and revision. Duplicate requests for the same edit produce a single saved action. Older and newer controls navigate within the current filter. Use page history to compare the revision before restoring it. Ordinary draft edits and older clients without request UUIDs still appear under All activity.
+
+## Customize a static export
+
+1. With publishing access, open Releases and choose **Customize ZIP** on a verified release. Keep a copy of the original release.
+2. Choose **All public pages** or one page path under **Apply to**. Shared code precedes page code. The error document and protected placeholders are excluded.
+3. Choose a **Code section**. Head HTML accepts meta and link tags. Body HTML goes at the end of the body. Close all non-void tags. Use the CSS and JavaScript sections for styles and classic scripts. The highlighted editor loads on demand. Select **Plain text editor** for a standard text area.
+4. Use **Save settings** to keep a local JSON copy before closing. **Load settings** replaces your current work after confirmation. Review imported files like source code. Flow keeps edits in this open dialog only.
+5. Choose **Validate and build ZIP**. Fix syntax errors, review warnings and size changes, then confirm your review and select **Download customized ZIP**. CSS and minified, deferred scripts are separate files under _custom. Preserve the directory structure.
+6. Test the archive on an isolated static host. Check keyboard navigation, accessibility, third-party requests and loading time. Anyone can read the added code. Keep secrets out of it and never serve the customized archive on the Flow administration origin. This process leaves the live release unchanged.
+
+## Guide people through a form
+
+In the form builder, use **Help text** for a short example or format instruction (up to 240 characters). For a text input, choose **Autofill purpose** when the field has a matching meaning. Email and telephone fields already supply their purposes. Check each conditional checkbox using the keyboard and verify the follow-up fields appear in the expected order.

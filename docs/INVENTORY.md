@@ -493,13 +493,15 @@ Never hardcode the following in deployments.
 
 ### Custom code
 
-- [ ] Custom HTML. Highlighted, allowlisted static body fragments only.
-- [ ] Custom CSS. Validated per-element declarations only.
-- [ ] Custom JavaScript.
-- [ ] Head code. Four named metadata tags only.
-- [ ] Body code.
-- [ ] Page-specific code.
-- [ ] Site-wide code.
+These checks cover authorized static ZIP customization only. Direct execution of custom scripts on Flow-hosted releases remains outside this workflow.
+
+- [x] Custom HTML.
+- [x] Custom CSS.
+- [x] Custom JavaScript.
+- [x] Head code. Meta and link tags only.
+- [x] Body code.
+- [x] Page-specific code.
+- [x] Site-wide code. All eligible public pages.
 
 ## 15. Shared document engine
 
@@ -698,8 +700,8 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [ ] Unused CSS elimination. Base tag styles are conditional. Complete selector coverage remains open.
 - [x] CSS deduplication. Plain rules within each breakpoint.
 - [x] CSS minification.
-- [ ] JavaScript minification.
-- [ ] Deferred non-critical JavaScript.
+- [x] JavaScript minification. Custom static export scripts.
+- [x] Deferred non-critical JavaScript. Custom static export scripts.
 - [x] No unnecessary render-blocking scripts.
 - [x] Responsive images.
 - [x] srcset and sizes.
@@ -734,7 +736,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 
 - [ ] Keyboard navigation.
 - [x] Visible focus indicators. Generated website pages.
-- [ ] Accessible forms.
+- [x] Accessible forms. Generated forms with keyboard and automated accessibility coverage. Manual review remains open.
 - [x] Accessible dialogs. Generated native dialog pattern with keyboard close and focus return.
 - [ ] Appropriate ARIA attributes.
 - [ ] Semantic landmarks.

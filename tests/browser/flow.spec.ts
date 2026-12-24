@@ -1475,6 +1475,20 @@ test("installation, recovery and tenant boundaries", async ({
   await expect(page.getByLabel("Label", { exact: true })).toHaveCount(1);
   await button("Lead enquiry");
   await page
+    .getByLabel("Help text", { exact: true })
+    .first()
+    .fill("Use your preferred name.");
+  await page.getByLabel("Autofill purpose").first().selectOption("given-name");
+  const nameField = page
+    .frameLocator("iframe")
+    .getByRole("textbox", { name: "Name *", exact: true });
+  await expect(nameField).toHaveAttribute("autocomplete", "given-name");
+  await expect(nameField).toHaveAccessibleDescription(
+    "Use your preferred name.",
+  );
+  await button("Undo");
+  await button("Undo");
+  await page
     .getByRole("combobox", { name: "Type", exact: true })
     .nth(2)
     .selectOption("checkbox");

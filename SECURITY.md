@@ -45,3 +45,7 @@ A protected release contains a public password prompt and a separate private HTM
 Only text and layout content can be protected. Media and form delivery operate under separate permission rules. Copies and restored sites retain the protection requirement without copying a password. Workspace transfers invalidate page passwords. Set replacements before publishing again. Team preview URLs require a signed-in session for the site and do not grant access by themselves.
 
 Public form protection adds a third-party trust boundary on the dedicated form page. Cloudflare's widget script executes alongside the form fields. Keep it on a separate mapped hostname from the administration interface and disclose the integration to visitors. Siteverify receives the secret and response token. Flow removes the token before checking or storing answers. A failed verification or provider outage prevents submission. Keep the optional Worker analytics token read-only, account-scoped and independent of deployment credentials.
+
+## Customized static sites
+
+Treat snippets and imported settings as trusted publisher source. Syntax checks and warnings cannot prove code safe. The admin handles snippets as text and provides no running preview. Keep customized downloads on a separate origin with no shared admin cookies or credentials. Audit external resources and scripts before hosting. Custom scripts can read visitor input on the exported site. Never put private data or credentials in an export.

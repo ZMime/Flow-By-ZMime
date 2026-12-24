@@ -66,9 +66,19 @@ export function FormBuilder({
               success: "Thank you. Your request has been received.",
               consent: "I agree to be contacted about this request.",
               fields: [
-                { label: "Name", type: "text", required: true },
+                {
+                  label: "Name",
+                  type: "text",
+                  purpose: "name",
+                  required: true,
+                },
                 { label: "Work email", type: "email", required: true },
-                { label: "Company", type: "text", required: false },
+                {
+                  label: "Company",
+                  type: "text",
+                  purpose: "organization",
+                  required: false,
+                },
                 { label: "Project brief", type: "textarea", required: true },
               ],
             })
@@ -104,6 +114,7 @@ export function FormBuilder({
                 const type = e.target.value as typeof field.type;
                 patch(i, {
                   type,
+                  purpose: undefined,
                   options:
                     type === "select" || type === "radio"
                       ? (field.options ?? ["First", "Second"])
@@ -116,6 +127,35 @@ export function FormBuilder({
               ))}
             </select>
           </label>
+          <label>
+            Help text
+            <input
+              value={field.hint ?? ""}
+              maxLength={240}
+              onChange={(e) => patch(i, { hint: e.target.value || undefined })}
+            />
+          </label>
+          {field.type === "text" && (
+            <label>
+              Autofill purpose
+              <select
+                value={field.purpose ?? ""}
+                onChange={(e) =>
+                  patch(i, {
+                    purpose: (e.target.value ||
+                      undefined) as typeof field.purpose,
+                  })
+                }
+              >
+                <option value="">Unspecified</option>
+                <option value="name">Full name</option>
+                <option value="given-name">Given name</option>
+                <option value="family-name">Family name</option>
+                <option value="organization">Organization</option>
+                <option value="postal-code">Postal code</option>
+              </select>
+            </label>
+          )}
           {field.options && (
             <label>
               Choices (one per line)

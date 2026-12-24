@@ -34,3 +34,5 @@ See [authenticator setup](DEPLOYMENT.md#optional-authenticator-app-sign-in) befo
 - For an existing preview, preserve all bindings and apply migrations through 0037. See the [upgrade notes](DEPLOYMENT.md).
 - Custom domains require manual operator configuration. Full design systems and additional OAuth client profiles remain on the [backlog](docs/INVENTORY.md).
 - [Signed updates](UPDATE_POLICY.md) use an independent Git checkout and pinned release key. No release keys are bundled. Owners can verify notices offline or opt in to network checks in [Worker settings](DEPLOYMENT.md). [Analytics](DEPLOYMENT.md#optional-analytics) requires an opt-in storage binding and a per-site switch.
+
+See the [guide](docs/GUIDE.md) for form instructions and publisher customization of static exports.

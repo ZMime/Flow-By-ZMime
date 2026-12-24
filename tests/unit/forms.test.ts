@@ -273,3 +273,15 @@ it("serves the widget only for live mapped protected forms and stores verified a
     vi.unstubAllGlobals();
   }
 });
+
+it("checks autofill purpose against the control and caps field descriptions", () => {
+  const form = element("form").form!;
+  expect(form.fields[0].purpose).toBe("name");
+  form.fields[0].hint = "x".repeat(241);
+  expect(contact.safeParse(form).success).toBe(false);
+  form.fields[0].hint = "Family name as printed";
+  form.fields[0].purpose = "family-name";
+  expect(contact.safeParse(form).success).toBe(true);
+  form.fields[0].type = "email";
+  expect(contact.safeParse(form).success).toBe(false);
+});

@@ -149,6 +149,16 @@ export const contact = z.strictObject({
       z
         .strictObject({
           label: z.string().max(80),
+          hint: z.string().max(240).optional(),
+          purpose: z
+            .enum([
+              "name",
+              "given-name",
+              "family-name",
+              "organization",
+              "postal-code",
+            ])
+            .optional(),
           type: z.enum(fieldTypes),
           options: z
             .array(
@@ -164,8 +174,9 @@ export const contact = z.strictObject({
         })
         .refine(
           (f) =>
+            (!f.purpose || f.type === "text") &&
             (f.type === "select" || f.type === "radio") ===
-            (f.options !== undefined),
+              (f.options !== undefined),
         ),
     )
     .min(1)
@@ -470,7 +481,7 @@ export function element(
             consent:
               "I agree to the use of my information to respond to this enquiry.",
             fields: [
-              { label: "Name", type: "text", required: true },
+              { label: "Name", type: "text", purpose: "name", required: true },
               { label: "Email", type: "email", required: true },
               { label: "Message", type: "textarea", required: true },
             ],

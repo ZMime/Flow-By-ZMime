@@ -5,6 +5,12 @@ Apply migrations through 0037 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Customized exports and accessible forms
+
+Publishers can edit and validate custom code for a verified release in Releases → Customize ZIP. Shared and individual page snippets compile locally into a separate static archive. Protected placeholders and the error page stay unchanged. Hosted releases still use the standard renderer. Save a settings file to reuse edits across sessions.
+
+The form designer supports help text and text field autofill purposes. The renderer associates instructions with controls and identifies follow-up questions. Local evidence is in TESTING.md. Manual assistive technology testing and live hosting remain open. Migration 0037 remains current.
+
 ## MCP retries, validation and pagination
 
 - Added migration 0037 for connection-scoped revision receipts and extended the installation report and offline recovery rehearsal. Existing draft history, bindings and published output stay unchanged.

@@ -1,6 +1,9 @@
 # Changes
 ## Unreleased
 
+- Publishers can add validated head and body markup, CSS and deferred JavaScript to independently hosted ZIP exports. Settings can be saved and restored locally.
+- Form fields now support help text, autofill purposes and accessible descriptions of conditional questions.
+
 - Apply additive migration 0037 before starting this Worker. MCP tool calls now reject unknown arguments. List tools expose continuation offsets, and draft editing tools support optional retry UUIDs. Clients should use the published argument names and respect Retry-After. Activity can filter MCP calls and committed draft revisions and browse older entries.
 
 - Added validated CSS paste, highlighted static HTML and structured author, application name, theme color and color scheme metadata for individual pages.

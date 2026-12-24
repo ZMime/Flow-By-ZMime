@@ -910,3 +910,35 @@ input[type="checkbox"] {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
+
+.dialog:has(.static-custom) {
+  width: min(850px, 96vw);
+}
+.static-custom {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.static-custom > * {
+  min-width: 0;
+}
+.static-custom select {
+  max-width: min(320px, 70vw);
+}
+.static-custom .flow-source {
+  height: clamp(200px, 35vh, 420px);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.static-custom .flow-source textarea {
+  padding: 0;
+  border: none;
+  min-height: 0;
+  resize: none;
+}
+.static-custom > textarea {
+  font: 14px/1.5 monospace;
+  width: 100%;
+}

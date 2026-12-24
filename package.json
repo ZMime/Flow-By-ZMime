@@ -24,6 +24,11 @@
     "format": "prettier --write apps packages tests scripts *.ts",
     "performance": "vitest run tests/performance && npx --yes --package @lhci/cli@0.18.0 lhci collect && npx --yes --package @lhci/cli@0.18.0 lhci assert"
   },
+  "pnpm": {
+    "overrides": {
+      "monaco-editor>dompurify": "3.5.2"
+    }
+  },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
@@ -36,17 +41,21 @@
     "@tailwindcss/vite": "^4.1.0",
     "@tiptap/react": "3",
     "@tiptap/starter-kit": "3",
+    "css-tree": "^3.2.1",
     "drizzle-orm": "^0.45.0",
     "fflate": "0.8.4",
     "hono": "^4.10.0",
     "immer": "^11.2.15",
     "jose": "6",
     "lucide-react": "1.94.0",
+    "monaco-editor": "^0.58.0",
     "otpauth": "9",
+    "parse5": "^8.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "semver": "^7.8.6",
     "tailwindcss": "^4.1.0",
+    "terser": "^5.51.4",
     "zod": "^4.2.0",
     "zustand": "^5.1.0"
   },
@@ -54,6 +63,7 @@
     "@axe-core/playwright": "^4.11.0",
     "@cloudflare/workers-types": "^4.20260101.0",
     "@playwright/test": "^1.58.0",
+    "@types/css-tree": "^3.2.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
