@@ -1,3 +1,4 @@
+import { challenge, provesControl } from "../packages/core/domainProof.ts";
 import { Resolver } from "node:dns/promises";
 import { mkdir, rmdir } from "node:fs/promises";
 import { cloudflare, ProviderError } from "../packages/core/cloudflare.ts";
@@ -12,6 +13,8 @@ import { pathToFileURL } from "node:url";
 const help = `pnpm domains validate
 pnpm domains zones
 pnpm domains check HOST
+pnpm domains challenge HOST SITE_ID
+pnpm domains prove HOST SITE_ID
 pnpm domains attach HOST SITE_ID CONFIRMATION
 pnpm domains detach HOST SITE_ID CONFIRMATION
 pnpm domains map HOST CURRENT_SITE_ID NEW_SITE_ID
@@ -55,6 +58,28 @@ async function verifyDNS(report, dns) {
     );
   return { servers, delegated, resolves, problems };
 }
+async function verifyTXT(identity, dns) {
+  const { name } = challenge(identity);
+  try {
+    const aliases = await dns.resolveCname(name).catch((e) => {
+      if (e.code === "ENODATA" || e.code === "ENOTFOUND") return [];
+      throw e;
+    });
+    if (aliases.length)
+      fail("Use a direct TXT record for domain verification.");
+    const values = await dns.resolveTxt(name);
+    if (
+      provesControl(
+        identity,
+        values.map((parts) => parts.join("")),
+      )
+    )
+      return { host: identity.host, site: identity.site, verified: true };
+  } catch (e) {
+    if (e instanceof ProviderError) throw e;
+  }
+  fail("No current DNS proof. Check the TXT record and retry.");
+}
 export async function run(
   args,
   env,
@@ -63,6 +88,30 @@ export async function run(
   dns = new Resolver({ timeout: 3000, tries: 2 }),
 ) {
   const [action, host, site, value] = args;
+  const identity = { admin: env.FLOW_ADMIN_HOST, site, host };
+  if (action === "challenge" || action === "prove") {
+    if (
+      args.length !== 3 ||
+      !hostname.safeParse(identity.admin).success ||
+      !hostname.safeParse(host).success ||
+      !z.uuid().safeParse(site).success ||
+      !env.FLOW_DOMAINS
+    )
+      fail(
+        "Provide the admin hostname, current domain map, custom hostname and site ID.",
+      );
+    const map = routing(env.FLOW_DOMAINS, identity.admin);
+    if (map[host] && map[host] !== site)
+      fail("The hostname is already assigned to another website.");
+    let proof;
+    try {
+      proof = challenge(identity);
+    } catch {
+      fail("Use a valid custom hostname for DNS verification.");
+    }
+    if (action === "challenge") return proof;
+    return verifyTXT(identity, dns);
+  }
   if (action === "validate" && args.length === 1) {
     if (!hostname.safeParse(env.FLOW_ADMIN_HOST).success || !env.FLOW_DOMAINS)
       fail("Set FLOW_ADMIN_HOST and FLOW_DOMAINS.");
@@ -141,6 +190,12 @@ export async function run(
     return await api.change(host, action, value, async (report) => {
       const { problems } = await verifyDNS(report, dns);
       if (problems.length) fail(problems.join(" "));
+      if (action === "attach" && env.FLOW_REQUIRE_DOMAIN_PROOF !== undefined) {
+        if (!["true", "false"].includes(env.FLOW_REQUIRE_DOMAIN_PROOF))
+          fail("Set FLOW_REQUIRE_DOMAIN_PROOF to true or false.");
+        if (env.FLOW_REQUIRE_DOMAIN_PROOF === "true")
+          await verifyTXT(identity, dns);
+      }
     });
   } finally {
     await rmdir(lock);

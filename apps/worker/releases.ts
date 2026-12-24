@@ -71,11 +71,30 @@ export async function setLive(
         fail(409, "Page protection changed. Review a new release.");
     }
   }
-  return env.BUCKET.put(
-    pointer(site),
-    JSON.stringify({ id, origin, routes, activation, consent }),
-    { onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" } },
-  );
+  try {
+    return await env.BUCKET.put(
+      pointer(site),
+      JSON.stringify({ id, origin, routes, activation, consent }),
+      { onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: "*" } },
+    );
+  } catch {
+    // Storage may have committed the pointer before the acknowledgement
+    // was lost. Never repeat a conditional write or assume it succeeded.
+    const current = await env.BUCKET.get(pointer(site)).catch(() => null);
+    const value = await current
+      ?.json<{ activation?: string; id?: string | null; origin?: string }>()
+      .catch(() => null);
+    if (
+      value?.activation === activation &&
+      value.id === id &&
+      value.origin === origin
+    )
+      return current;
+    fail(
+      503,
+      "Live status is uncertain. Check Releases and the public page before trying again. Your saved drafts are unchanged.",
+    );
+  }
 }
 export async function manifestFor(env: Bindings, site: string, id: string) {
   const row = await env.DB.prepare(

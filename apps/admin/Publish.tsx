@@ -427,6 +427,21 @@ export default function Publish({
             <p key={i}>{w}</p>
           ))}
           {error}
+          {error && allowed && (
+            <button
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await refresh();
+                  R(undefined);
+                  H(true);
+                  setChanges(undefined);
+                })
+              }
+            >
+              Check release status
+            </button>
+          )}
           {allowed && (
             <button
               className="primary"

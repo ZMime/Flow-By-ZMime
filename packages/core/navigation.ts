@@ -10,6 +10,9 @@ export type Destination = {
     | "blog"
     | "pages"
     | "media"
+    | "templates"
+    | "components"
+    | "localization"
     | "collections";
   id: string;
   label: string;

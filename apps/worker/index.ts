@@ -6,6 +6,7 @@ import { domainMap, httpsTarget, reviewMap } from "./domains";
 import { mediaOrigin } from "../../packages/core/importMedia";
 import { ownership } from "./ownership";
 export { SiteInsights } from "./insights";
+import { hostingPlan, selectedSites } from "../../packages/core/hosting";
 import { version } from "../../package.json";
 import { budget } from "./usage";
 import { imports } from "./collectionTools";
@@ -350,6 +351,12 @@ api.get("/infrastructure", async (c) => {
     week = 7 * 86400000;
   return c.json({
     stats,
+    publicationIssues: (
+      await query(
+        c,
+        "SELECT action,created FROM (SELECT id,action,created FROM audit_logs ORDER BY id DESC LIMIT 1000) WHERE action IN ('publication.issue.files','publication.issue.database','publication.issue.activation') ORDER BY id DESC LIMIT 10",
+      ).all()
+    ).results,
     integrationKeys:
       stats.recentTables === 5
         ? await query(
@@ -377,6 +384,10 @@ api.get("/infrastructure", async (c) => {
         : null,
     deployments: await monitor(c.env.FLOW_CLOUDFLARE_READ, (api) =>
       api.history(),
+    ),
+    builds: await monitor(
+      c.env.FLOW_WORKER_TAG ? c.env.FLOW_CLOUDFLARE_READ : undefined,
+      (api) => api.builds(c.env.FLOW_WORKER_TAG!),
     ),
     worker: await workerMetrics(c.env.FLOW_WORKER_METRICS),
     formProtection: formKeys(c.env)
@@ -625,6 +636,31 @@ api.post("/recover", async (c) => {
   return c.json({ ok: true });
 });
 api.get("/workspaces/:workspace/export", exportWorkspace);
+api.get("/workspaces/:workspace/hosting", async (c) => {
+  const user = login(c);
+  const workspace = z.uuid().parse(c.req.param("workspace"));
+  const ids = selectedSites(c.req.queries("site"));
+  const rows = await query(
+    c,
+    `
+ SELECT s.id FROM sites s JOIN workspace_members m ON m.workspace=s.workspace
+ WHERE m.user=? AND m.role IN ('owner','admin') AND s.workspace=? AND s.archived=0
+ AND s.id IN (SELECT value FROM json_each(?))`,
+    user.id,
+    workspace,
+    JSON.stringify(ids),
+  ).all<{ id: string }>();
+  if (rows.results.length !== ids.length)
+    fail(404, "Website selection unavailable.");
+  c.header("Cache-Control", "private, no-store");
+  return c.json(
+    hostingPlan(
+      workspace,
+      rows.results.map((r) => r.id),
+      version,
+    ),
+  );
+});
 api.post("/imports", importSite);
 api.post("/workspaces", async (c) => {
   const user = login(c),

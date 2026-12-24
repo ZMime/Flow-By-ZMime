@@ -16,6 +16,7 @@ export type Bindings = {
   FLOW_FORM_DELIVERY?: string;
   FLOW_RELEASE_WEBHOOKS?: string;
   FLOW_CLOUDFLARE_READ?: string;
+  FLOW_WORKER_TAG?: string;
   FLOW_WORKER_METRICS?: string;
   FLOW_FORM_TURNSTILE_KEY?: string;
   FLOW_FORM_TURNSTILE_SECRET?: string;

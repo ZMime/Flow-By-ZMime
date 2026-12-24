@@ -5,6 +5,18 @@ Apply migrations through 0037 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, live verification of remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Website archives, administration and recovery
+
+The inventory now has 953 of 1,121 entries checked locally (85.0%). The 56 newly checked items include regression coverage of existing functionality and five planning interfaces for future isolated hosting. They do not measure production readiness. The 168 open entries include provider and usability trials, normalized data models, more granular roles, cross-client MCP checks, accessibility and security review and performance targets.
+
+- Website managers can export a bounded ZIP with current content, history and verified release files. A private import reads only the editable snapshot. Responses require explicit inclusion. Keep larger installation exports restricted to trusted operators.
+- Components, Localization and Templates are available from website tabs and Find and open. Workspace managers can download a proposed dedicated resource and manual deployment plan from Review websites. Shared infrastructure remains active.
+- Domains supports expiring TXT challenges. Optional Workers Builds monitoring reports unsuccessful builds. Both were tested with fixtures. Live DNS, resource allocation, Cloudflare credentials and deployment verification remain with the owner.
+- Publication errors distinguish staging, database acknowledgement and activation uncertainty. Duplicate schedules still return conflicts. Update checks retain the last verified metadata on network failure.
+- Signed expansions support resumable literal fills of new nullable fields on eligible tables. Installation migrations remain at 0037. No release was signed for distribution.
+
+See [test evidence](TESTING.md) and the [user guide](docs/GUIDE.md#take-a-website-copy-offline).
+
 ## Deployment template and upgrade continuity
 
 The upstream deployment check validates both links on the landing page, the README button, binding-based deployment commands and the unprovisioned configuration. Owner deployments keep their own configuration. Cloudflare provisioning remains unverified.

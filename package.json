@@ -25,7 +25,7 @@
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
     "dry": "wrangler deploy --dry-run",
     "test:codex": "FLOW_CODEX_TEST=1 playwright test",
-    "e2e": "playwright test && RACE=1 playwright test && FLOW_CMS_TEST=1 playwright test",
+    "e2e": "playwright test && RACE=1 playwright test && FLOW_CMS_TEST=1 playwright test && FLOW_WEBSITE_TEST=1 playwright test",
     "format": "prettier --write apps packages tests scripts *.ts",
     "performance": "vitest run tests/performance && npx --yes --package @lhci/cli@0.18.0 lhci collect && npx --yes --package @lhci/cli@0.18.0 lhci assert"
   },

@@ -24,7 +24,11 @@ export default function Transfer({
 }) {
   const [open, show] = useState(false);
   const [target, choose] = useState(workspace || spaces[0]?.id);
-  const [file, setFile] = useState<{ data: unknown; review: Review }>();
+  const [file, setFile] = useState<{
+    data: unknown;
+    review: Review;
+    archive?: string;
+  }>();
   const { busy, run, error } = useTask();
   function close() {
     show(false);
@@ -47,7 +51,7 @@ export default function Transfer({
           <p>
             {site
               ? "Copy saved drafts, media and collections."
-              : "Choose a JSON file downloaded from Flow backups."}{" "}
+              : "Choose a Flow backup JSON or a website ZIP. Only the current content is sent for import. History, analytics and responses stay on this device."}{" "}
             The new website starts unpublished, without members, domains or
             release history.
           </p>
@@ -99,27 +103,50 @@ export default function Transfer({
                   key={target}
                   type="file"
                   disabled={busy}
-                  accept=".json,application/json"
+                  accept=".json,application/json,.zip,application/zip"
                   onChange={(e) => {
                     const input = e.target.files?.[0];
                     setFile(undefined);
                     if (!input) return;
                     void run(async () => {
-                      if (input.size > 8000000)
-                        throw Error("Choose a Flow file of 8 MB or less.");
                       let data: unknown;
-                      try {
-                        data = JSON.parse(await input.text());
-                      } catch {
-                        throw Error(
-                          "The file is not valid JSON. Download a fresh copy and try again.",
+                      let archive: string | undefined;
+                      if (input.name.toLowerCase().endsWith(".zip")) {
+                        const { readWebsiteArchive, zipLimit } =
+                          await import("../../packages/core/websiteArchive");
+                        if (input.size > zipLimit)
+                          throw Error("Choose a Flow ZIP of 16 MB or less.");
+                        const checked = await readWebsiteArchive(
+                          new Uint8Array(await input.arrayBuffer()),
                         );
+                        archive =
+                          "ZIP verified. " +
+                          checked.releases +
+                          (checked.releases === 1
+                            ? " release and "
+                            : " releases and ") +
+                          checked.backups +
+                          (checked.backups === 1 ? " backup" : " backups") +
+                          " will stay in your archive.";
+                        data = checked.data;
+                      } else {
+                        if (input.size > 8000000)
+                          throw Error(
+                            "Choose a Flow JSON file of 8 MB or less.",
+                          );
+                        try {
+                          data = JSON.parse(await input.text());
+                        } catch {
+                          throw Error(
+                            "The file is not valid JSON. Download a fresh copy and try again.",
+                          );
+                        }
                       }
                       const review = await api<Review>("imports", {
                         data,
                         workspace: target,
                       });
-                      setFile({ data, review });
+                      setFile({ data, review, archive });
                     });
                   }}
                 />
@@ -128,6 +155,7 @@ export default function Transfer({
             {file && (
               <div role="status" className="system">
                 <h3>{file.review.name}</h3>
+                {file.archive && <p>{file.archive}</p>}
                 <p>
                   {file.review.pages} pages and posts · {file.review.images}{" "}
                   images · {file.review.collections} collections ·{" "}

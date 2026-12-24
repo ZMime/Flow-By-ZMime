@@ -1,3 +1,7 @@
+import {
+  challenge as domainChallenge,
+  checkControl,
+} from "../../packages/core/domainProof";
 import { monitor } from "../../packages/core/cloudflare";
 import { draftSearchAudit } from "./searchAudit";
 import { policy, changePolicy } from "./guard";
@@ -53,6 +57,7 @@ import {
   type Redirect,
 } from "../../packages/engine/seo";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import {
   access,
@@ -893,6 +898,15 @@ UNION ALL SELECT id,title,kind,slug,document,version,archived,updated FROM pages
     },
   };
 }
+async function recordPublicationIssue(
+  c: C,
+  site: Site,
+  phase: "files" | "database" | "activation",
+) {
+  await audit(c, "publication.issue." + phase, site.workspace, site.id)
+    .run()
+    .catch(() => {});
+}
 async function activate(
   c: C,
   s: Site,
@@ -907,7 +921,15 @@ async function activate(
     id,
     expected,
     routes,
-  );
+  ).catch(async (error) => {
+    if (error instanceof HTTPException && error.status < 500) throw error;
+    await recordPublicationIssue(c, s, "activation");
+    if (error instanceof HTTPException) throw error;
+    fail(
+      503,
+      "Could not confirm activation. Check Releases and storage availability before retrying. Your saved drafts are unchanged.",
+    );
+  });
   if (!result)
     fail(
       409,
@@ -918,7 +940,7 @@ publishing.get("/releases/:release/export", exportRelease);
 publishing.get("/releases/:release/compare", compareRelease);
 publishing.get("/releases/:release/verify", verifyRelease);
 publishing.post("/releases/:release/cancel", cancelSchedule);
-publishing.get("/domains/plan", async (c) => {
+async function domainRequest(c: C) {
   const s = await access(c, "manage");
   const host = domainName.safeParse(c.req.query("host")?.trim().toLowerCase());
   if (!host.success)
@@ -937,6 +959,27 @@ publishing.get("/domains/plan", async (c) => {
       409,
       "This hostname is unavailable. Ask the installation owner to review existing mappings.",
     );
+  const identity = {
+    admin: new URL(c.req.url).hostname,
+    site: s.id,
+    host: name,
+  };
+  return { s, map, name, identity };
+}
+publishing.get("/domains/ownership", async (c) => {
+  const { identity } = await domainRequest(c);
+  if (
+    identity.host.length > 234 ||
+    identity.host.endsWith(".workers.dev") ||
+    identity.host === "workers.dev"
+  )
+    fail(400, "Choose a custom hostname that can carry a TXT record.");
+  await throttle(c, "domain-proof", 20);
+  c.header("Cache-Control", "private, no-store");
+  return c.json({ state: await checkControl(identity) });
+});
+publishing.get("/domains/plan", async (c) => {
+  const { s, map, name, identity } = await domainRequest(c);
   const primary = Object.keys(map).find((h) => map[h] === s.id);
   const role =
     reviewMap(c, map)[name] ??
@@ -948,6 +991,12 @@ publishing.get("/domains/plan", async (c) => {
   return c.json({
     host: name,
     role,
+    proof:
+      name.length <= 234 &&
+      !name.endsWith(".workers.dev") &&
+      name !== "workers.dev"
+        ? domainChallenge(identity)
+        : null,
     configured: map[name] === s.id,
     entry: JSON.stringify({ [name]: s.id }),
   });
@@ -1113,100 +1162,139 @@ export async function publishRelease(
       version,
     })),
   };
-  for (const [name, value] of files)
-    await c.env.BUCKET.put(
-      dir + name,
-      value,
-      value.includes("<form ")
-        ? { customMetadata: { forms: "yes", base: report.base } }
-        : undefined,
-    );
-  for (const asset of resources) {
-    const row = await query(
-      c,
-      "SELECT data FROM site_resources WHERE site=? AND id=?",
-      s.id,
-      asset.id,
-    ).first<{ data: number[] }>();
-    if (!row) fail(409, "File unavailable.");
-    const bytes = new Uint8Array(row.data),
-      hash = hashBytes(bytes),
-      key = "_files/" + asset.id;
-    if (hash !== asset.id.slice(0, 64)) fail(409, "File checksum mismatch.");
-    manifest.files.push({ key, hash });
-    await c.env.BUCKET.put(dir + key, bytes);
-  }
-  for (const asset of media) {
-    const src = await c.env.BUCKET.get(root(s.id) + "media/" + asset);
-    if (!src)
-      fail(
-        409,
-        "The selected image is unavailable. Previous release retained.",
+  // Staging uses a new random release prefix. Only clean up before
+  // attempting the D1 commit, whose outcome may be unknown on failure.
+  const staged: string[] = [];
+  const stage = async (
+    key: string,
+    body: string | Uint8Array,
+    options?: R2PutOptions,
+  ) => {
+    staged.push(key);
+    if (!(await c.env.BUCKET.put(key, body, options)))
+      throw Error("Storage did not confirm the file.");
+  };
+  try {
+    for (const [name, value] of files)
+      await stage(
+        dir + name,
+        value,
+        value.includes("<form ")
+          ? { customMetadata: { forms: "yes", base: report.base } }
+          : undefined,
       );
-    const image = new Uint8Array(await src.arrayBuffer());
-    if (hashBytes(image) !== asset)
-      fail(409, "Image checksum mismatch. Previous release retained.");
-    manifest.files.push({ key: "_media/" + asset, hash: asset });
-    await c.env.BUCKET.put(dir + "_media/" + asset, image);
+    for (const asset of resources) {
+      const row = await query(
+        c,
+        "SELECT data FROM site_resources WHERE site=? AND id=?",
+        s.id,
+        asset.id,
+      ).first<{ data: number[] }>();
+      if (!row) fail(409, "File unavailable.");
+      const bytes = new Uint8Array(row.data),
+        hash = hashBytes(bytes),
+        key = "_files/" + asset.id;
+      if (hash !== asset.id.slice(0, 64)) fail(409, "File checksum mismatch.");
+      manifest.files.push({ key, hash });
+      await stage(dir + key, bytes);
+    }
+    for (const asset of media) {
+      const src = await c.env.BUCKET.get(root(s.id) + "media/" + asset);
+      if (!src)
+        fail(
+          409,
+          "The selected image is unavailable. Previous release retained.",
+        );
+      const image = new Uint8Array(await src.arrayBuffer());
+      if (hashBytes(image) !== asset)
+        fail(409, "Image checksum mismatch. Previous release retained.");
+      manifest.files.push({ key: "_media/" + asset, hash: asset });
+      await stage(dir + "_media/" + asset, image);
+    }
+  } catch (error) {
+    if (staged.length) await c.env.BUCKET.delete(staged).catch(() => {});
+    await recordPublicationIssue(c, s, "files");
+    if (error instanceof HTTPException) throw error;
+    fail(
+      503,
+      "Release files could not be saved. Check storage capacity and permissions, then review and retry. This attempt did not change the live website.",
+    );
   }
-  await c.env.DB.batch([
-    query(
-      c,
-      "INSERT INTO releases SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sites WHERE id=? AND workspace=? AND archived=0) AND coalesce((SELECT version FROM site_extensions WHERE site=?),0)=? AND coalesce((SELECT version FROM performance_policy WHERE workspace=?),0)=?",
-      s.id,
-      id,
-      Date.now(),
-      c.get("user")!.id,
-      files.size + media.size + resources.length,
-      report.bytes,
-      report.base,
-      s.id,
-      s.workspace,
-      s.id,
-      plugins.version,
-      s.workspace,
-      report.guard.version,
-    ),
-    ...queueRelease(c.env, plugins, s.id, id, Date.now()),
-    query(
-      c,
-      "INSERT INTO release_contents VALUES(?,?,?)",
-      s.id,
-      id,
-      JSON.stringify(manifest),
-    ),
-    ...pages.flatMap((p) =>
-      p.document.blocks
-        .filter((b) => b.form)
-        .map((b) =>
-          query(
-            c,
-            "INSERT INTO release_forms VALUES(?,?,?,?,?,?)",
-            s.id,
-            id,
-            p.id,
-            b.id,
-            p.slug,
-            JSON.stringify(b.form),
+  try {
+    await c.env.DB.batch([
+      query(
+        c,
+        "INSERT INTO releases SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sites WHERE id=? AND workspace=? AND archived=0) AND coalesce((SELECT version FROM site_extensions WHERE site=?),0)=? AND coalesce((SELECT version FROM performance_policy WHERE workspace=?),0)=?",
+        s.id,
+        id,
+        Date.now(),
+        c.get("user")!.id,
+        files.size + media.size + resources.length,
+        report.bytes,
+        report.base,
+        s.id,
+        s.workspace,
+        s.id,
+        plugins.version,
+        s.workspace,
+        report.guard.version,
+      ),
+      ...queueRelease(c.env, plugins, s.id, id, Date.now()),
+      query(
+        c,
+        "INSERT INTO release_contents VALUES(?,?,?)",
+        s.id,
+        id,
+        JSON.stringify(manifest),
+      ),
+      ...pages.flatMap((p) =>
+        p.document.blocks
+          .filter((b) => b.form)
+          .map((b) =>
+            query(
+              c,
+              "INSERT INTO release_forms VALUES(?,?,?,?,?,?)",
+              s.id,
+              id,
+              p.id,
+              b.id,
+              p.slug,
+              JSON.stringify(b.form),
+            ),
           ),
-        ),
-    ),
-    ...(input.mode === "schedule"
-      ? [
-          query(
-            c,
-            "INSERT INTO scheduled_publications VALUES(?,?,?,?,?,?,'pending')",
-            s.id,
-            id,
-            c.get("user")!.id,
-            input.etag,
-            input.due,
-            Date.now(),
-          ),
-        ]
-      : []),
-    audit(c, "release." + input.mode + "." + id, s.workspace, s.id),
-  ]);
+      ),
+      ...(input.mode === "schedule"
+        ? [
+            query(
+              c,
+              "INSERT INTO scheduled_publications VALUES(?,?,?,?,?,?,'pending')",
+              s.id,
+              id,
+              c.get("user")!.id,
+              input.etag,
+              input.due,
+              Date.now(),
+            ),
+          ]
+        : []),
+      audit(c, "release." + input.mode + "." + id, s.workspace, s.id),
+    ]);
+  } catch (error) {
+    // Constraint failures roll back the D1 batch. Preserve the conflict
+    // response and remove only files from this rejected attempt.
+    if (
+      error instanceof Error &&
+      /UNIQUE constraint|FOREIGN KEY constraint/.test(error.message)
+    ) {
+      if (staged.length) await c.env.BUCKET.delete(staged).catch(() => {});
+      throw error;
+    }
+    await recordPublicationIssue(c, s, "database");
+    fail(
+      503,
+      "The database did not confirm this release. Check Releases and any schedules before retrying. No immediate activation was attempted.",
+    );
+  }
   if (input.mode === "publish") await activate(c, s, id, input.etag, routes);
   return c.json({ id }, 201);
 }

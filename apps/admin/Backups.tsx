@@ -154,6 +154,71 @@ export function Backups({
               <button disabled={busy} onClick={() => run(refresh)}>
                 Refresh backups
               </button>
+              <details>
+                <summary>Export website ZIP</summary>
+                <p>
+                  Download drafts, media, collections, design history, page
+                  revisions, release files, backups and available analytics.
+                  Store the ZIP privately. It can contain password-protected
+                  page content.
+                </p>
+                <p>
+                  Import website restores current content as a private copy. The
+                  ZIP keeps historical records separately. It excludes
+                  credentials and access grants.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const includeSubmissions = new FormData(
+                      e.currentTarget,
+                    ).has("submissions");
+                    void run(async () => {
+                      const response = await fetch(
+                        "/api/v1/sites/" + site + "/export",
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            confirm: true,
+                            includeSubmissions,
+                          }),
+                        },
+                      );
+                      if (!response.ok)
+                        throw Error(
+                          (
+                            (await response.json().catch(() => null)) as {
+                              error?: string;
+                            } | null
+                          )?.error ||
+                            "Download failed. Your website is unchanged. Try again.",
+                        );
+                      const { sha256 } =
+                        await import("../../packages/core/websiteArchive");
+                      const bytes = await response.arrayBuffer();
+                      if (
+                        (await sha256(new Uint8Array(bytes))) !==
+                        response.headers.get("X-Flow-SHA256")
+                      )
+                        throw Error("The download was incomplete. Try again.");
+                      const link = document.createElement("a");
+                      link.href = URL.createObjectURL(
+                        new Blob([bytes], { type: "application/zip" }),
+                      );
+                      link.download = "flow-website-" + site + ".zip";
+                      link.click();
+                      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+                    });
+                  }}
+                >
+                  <label>
+                    <input name="submissions" type="checkbox" disabled={busy} />
+                    Include private form responses
+                  </label>
+                  <Submit busy={busy}>Download website ZIP</Submit>
+                </form>
+              </details>
               {policy && (
                 <details>
                   <summary>

@@ -82,12 +82,12 @@ Never hardcode the following in deployments. The upstream template check compare
 
 ### Public website delivery
 
-- [ ] Validate its content and design.
+- [x] Validate its content and design. Local publication checks, permission and stale revision rejection.
 - [x] Compile the structured document into semantic HTML.
-- [ ] Generate optimized CSS.
-- [ ] Generate minimal JavaScript only when required.
+- [x] Generate optimized CSS. Conditional base styles and bounded responsive declarations. Full unused-rule elimination remains open.
+- [x] Generate minimal JavaScript only when required. Script-free starter pages and CSS interactions with optional integrations.
 - [x] Generate SEO metadata.
-- [ ] Generate sitemap and robots configuration.
+- [x] Generate sitemap and robots configuration. Local public response, multilingual maps and review-host exclusions.
 - [x] Create an immutable website release.
 - [x] Store published files in R2.
 - [x] Atomically activate the new release.
@@ -101,39 +101,45 @@ Never hardcode the following in deployments. The upstream template check compare
 - [x] Clone websites.
 - [x] Archive websites.
 - [x] Restore archived websites.
-- [ ] Export websites.
+- [x] Export websites. Manager download with opt-in form responses.
 - [x] Import websites.
 - [x] Transfer website ownership.
 - [x] Invite collaborators.
 - [x] Assign website-specific permissions.
 - [x] Monitor website-specific usage.
-- [ ] Pages.
-- [ ] Blog posts.
-- [ ] CMS collections.
-- [ ] Media library.
-- [ ] Design tokens.
-- [ ] Components.
+
+The local website suite checks scoped reads on a shared installation, including a second website with copied data and denied access from an invited viewer.
+
+- [x] Pages.
+- [x] Blog posts.
+- [x] CMS collections.
+- [x] Media library.
+- [x] Design tokens.
+- [x] Components.
 - [ ] Themes.
-- [ ] Forms.
-- [ ] Domains.
-- [ ] SEO configuration.
-- [ ] Analytics.
-- [ ] Languages.
-- [ ] Publishing history.
-- [ ] Backups.
-- [ ] MCP permissions.
+- [x] Forms.
+- [x] Domains.
+- [x] SEO configuration.
+- [x] Analytics.
+- [x] Languages.
+- [x] Publishing history.
+- [x] Backups.
+- [x] MCP permissions.
 
 ### Hosting modes
 
-- [ ] Shared Worker.
-- [ ] Shared D1.
-- [ ] Shared R2.
+- [x] Shared Worker. Multiple sites on one local installation.
+- [x] Shared D1. Multiple sites on one local installation.
+- [x] Shared R2. Multiple sites on one local installation.
 - [ ] Strict logical tenant isolation.
-- [ ] Dedicated Worker per website.
-- [ ] Dedicated D1 database.
-- [ ] Dedicated R2 bucket.
-- [ ] Independent deployment lifecycle.
-- [ ] Centralized agency dashboard.
+
+The following five items cover the planning interfaces for future isolated hosting requested in §9. No resources are provisioned. Cutover remains an operator action.
+
+- [x] Dedicated Worker per website.
+- [x] Dedicated D1 database.
+- [x] Dedicated R2 bucket.
+- [x] Independent deployment lifecycle.
+- [x] Centralized agency dashboard.
 
 ## 10. Domain management
 
@@ -149,7 +155,7 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 - [x] HTTPS enforcement. Mapped public GET and HEAD upgrade to HTTPS. Other nonlocal HTTP requests are rejected.
 - [x] SSL status monitoring. On-demand certificate pack inspection.
 - [x] DNS verification.
-- [ ] Domain ownership verification. Account membership and nameserver delegation are checked. Independent proof of registrant control remains open.
+- [x] Domain ownership verification. Time-limited DNS TXT control check using simulated resolvers. Legal ownership and live validation remain separate.
 - [x] Domain connection diagnostics.
 - [x] Domain removal. Disconnect the exact binding and generate a revised map for the operator.
 - [ ] Domain reassignment. The operator can generate a new map and check the old assignment. Live configuration handoff remains manual.
@@ -208,29 +214,31 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 
 ## 12. Database architecture
 
-- [ ] installations
-- [ ] users
-- [ ] sessions
+The local schema checks in tests/recovery/tenancy.test.mjs exercise ownership, uniqueness, typed membership roles and tenant foreign keys across two populated workspaces. Entries below refer to distinct normalized tables. Some open capabilities currently use structured documents, manifests or configuration instead.
+
+- [x] installations
+- [x] users
+- [x] sessions
 - [ ] accounts
-- [ ] workspaces
-- [ ] workspace_members
-- [ ] sites
-- [ ] site_members
+- [x] workspaces
+- [x] workspace_members
+- [x] sites
+- [x] site_members
 - [ ] domains
-- [ ] pages
-- [ ] page_versions
+- [x] pages
+- [x] page_versions
 - [ ] page_templates
 - [ ] navigation_menus
-- [ ] collections
+- [x] collections
 - [ ] collection_fields
-- [ ] collection_items
+- [x] collection_items
 - [ ] collection_item_versions
 - [ ] components
 - [ ] component_versions
 - [ ] component_instances
 - [ ] styles
 - [ ] design_tokens
-- [ ] assets
+- [x] assets
 - [ ] asset_folders
 - [ ] fonts
 - [ ] seo_metadata
@@ -241,18 +249,18 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 - [ ] locales
 - [ ] translations
 - [ ] publishing_jobs
-- [ ] releases
+- [x] releases
 - [ ] release_files
 - [x] scheduled_publications
-- [ ] mcp_connections
+- [x] mcp_connections
 - [ ] oauth_clients
 - [ ] oauth_authorizations
-- [ ] audit_logs
+- [x] audit_logs
 - [ ] notifications
 - [ ] plugins
 - [ ] plugin_settings
 - [ ] webhooks
-- [ ] backups
+- [x] backups
 - [ ] update_history
 - [ ] installation_settings
 - [ ] usage_counters
@@ -1127,7 +1135,7 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] Create new tables. Generated flow_ tables with a text primary key.
 - [x] Add compatible columns. Nullable or constant defaults on supported tables.
 - [x] Add validated indexes. Bounded nonunique indexes with up to four columns.
-- [ ] Backfill new fields safely. Constant defaults apply to old rows. A resumable rewrite of stored values remains open.
+- [x] Backfill new fields safely. Signed expansion batches resume on NULL and preserve concurrent edits. Limited to supported new columns.
 - [ ] Renaming columns.
 - [ ] Changing column types.
 - [ ] Rebuilding tables.
@@ -1205,7 +1213,7 @@ Local checks compare database and file inventories of populated offline fixtures
 
 ## 35. Import and export
 
-- [ ] Full website export.
+- [x] Full website export. Bounded ZIP with history and verified release files. Private import restores current portable content.
 - [x] Workspace export.
 - [x] Static HTML/CSS/JS export.
 - [x] JSON document export.
@@ -1270,7 +1278,7 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] CPU limitations. Optional Worker analytics reports CPU limit failures. Live account verification pending.
 - [x] Expired credentials. Recent integration key expirations and denied monitoring access.
 - [x] Failed backups. Owner report shows unresolved schedule failures and overdue jobs.
-- [ ] Failed deployments.
+- [x] Failed deployments. Owner monitoring for unsuccessful Workers Builds using simulated provider results. External pipelines need separate checks.
 - [x] DNS conflicts.
 - [x] Failed publishing jobs.
 
@@ -1284,17 +1292,17 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] Blog.
 - [x] CMS Collections.
 - [x] Media.
-- [ ] Components.
+- [x] Components. Dashboard tab and command palette with read-only viewer access.
 - [x] Forms.
 - [x] SEO.
 - [x] Performance.
 - [x] Analytics.
 - [x] Domains.
-- [ ] Localization.
+- [x] Localization. Dashboard tab and command palette with read-only viewer access.
 - [x] MCP Connections.
 - [x] Users.
 - [x] Plugins.
-- [ ] Templates.
+- [x] Templates. Dashboard tab and command palette with read-only viewer access.
 - [x] Backups.
 - [x] Updates.
 - [x] Infrastructure.
@@ -1354,11 +1362,11 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] Domain routing tests. Local fixtures only.
 - [x] Cache isolation tests. Local fixtures only.
 - [x] Accessibility tests. Local fixtures only.
-- [ ] Performance tests.
-- [ ] Security tests.
+- [x] Performance tests. Local starter budgets and Lighthouse runs. Field metrics and remaining acceptance targets are separate.
+- [x] Security tests. Local permission, tenant, token, upload and input tests. Independent review remains open.
 - [ ] Fresh deployment into a new Cloudflare account.
 - [ ] Installation by a non-technical user.
-- [ ] Interrupted installation and recovery.
+- [x] Interrupted installation and recovery. Interrupted local D1 setup followed by a successful claim.
 - [x] Unauthorized initial administrator claim.
 - [x] Creation of multiple websites.
 - [x] Multiple websites with identical page slugs.
@@ -1366,7 +1374,7 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] Domain conflicts. Local fixtures only.
 - [x] Cross-tenant access attempts. Local fixtures only.
 - [x] Website publication.
-- [ ] Failed publication recovery.
+- [x] Failed publication recovery. Staging failures, uncertain database and activation outcomes, verified recovery and rollback.
 - [x] MCP connection. Temporary local OAuth and Codex CLI grants.
 - [x] MCP permission enforcement.
 - [x] CMS upgrade with populated databases. Local fixtures only.
@@ -1376,8 +1384,8 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] Failed CMS upgrade and code rollback. Local fixtures only.
 - [x] Backup restoration.
 - [x] Individual website restoration.
-- [ ] Free-tier resource exhaustion.
-- [ ] Unavailable ZMime release service.
+- [x] Free-tier resource exhaustion. Simulated D1 and R2 write failures. Actual account quotas and CPU termination remain untested.
+- [x] Unavailable ZMime release service. Simulated upstream failures, retained metadata and successful retry.
 - [x] Invalid release signature. Local fixtures only.
 - [x] Expired Cloudflare credentials. Simulated authorization failures in provider monitoring.
 - [x] Published website operation during CMS updates. Simulated homepage checks before and after traffic changes. Field measurements remain open.

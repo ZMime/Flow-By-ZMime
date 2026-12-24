@@ -81,6 +81,8 @@ function WorkerUsage({ data }: { data: Metrics }) {
 }
 type Report = {
   deployments: Snapshot<"history">;
+  builds: Snapshot<"builds">;
+  publicationIssues: { action: string; created: number }[];
   worker: Metrics;
   integrationKeys: { expired: number; expiring: number } | null;
   formProtection: string;
@@ -160,6 +162,44 @@ export function Infrastructure() {
               </section>
               <WorkerUsage data={data.worker} />
               <section className="listing">
+                <h3>Workers Builds</h3>
+                {data.builds.state === "disabled" ? (
+                  <p>
+                    Build monitoring is off. Configure a Worker tag and read
+                    access to see failed builds.
+                  </p>
+                ) : data.builds.state === "error" ? (
+                  <p role="alert">{data.builds.message}</p>
+                ) : data.builds.data.length ? (
+                  <>
+                    {data.builds.data.some(
+                      (b) =>
+                        b.build_outcome === "fail" ||
+                        b.build_outcome === "terminated",
+                    ) && (
+                      <p role="alert">
+                        A recent build failed or stopped early. Check its build
+                        log and confirm which version is serving traffic before
+                        retrying.
+                      </p>
+                    )}
+                    <ul>
+                      {data.builds.data.map((b) => (
+                        <li key={b.build_uuid}>
+                          {date(Date.parse(b.created_on))} ·{" "}
+                          <code>{b.build_uuid.slice(0, 8)}</code> ·{" "}
+                          {b.build_outcome ?? b.status ?? "Unknown"}
+                        </li>
+                      ))}
+                    </ul>
+                    <small>
+                      Up to ten build attempts. A build can fail before
+                      deployment.
+                    </small>
+                  </>
+                ) : (
+                  <p>No builds returned.</p>
+                )}
                 <h3>Recent Worker deployments</h3>
                 {data.deployments.state === "disabled" ? (
                   <p>Deployment monitoring is off.</p>
@@ -304,6 +344,29 @@ export function Infrastructure() {
                 Recorded file sizes can differ from billable storage. Check the
                 Cloudflare dashboard for quotas, costs and deployed versions.
               </small>
+              <h3>Publication issues</h3>
+              {data.publicationIssues.length ? (
+                <>
+                  <p>
+                    Recent attempts that need review. Check the website’s
+                    Releases before retrying.
+                  </p>
+                  <ul>
+                    {data.publicationIssues.map((issue, i) => (
+                      <li key={i}>
+                        {date(issue.created)} ·{" "}
+                        {issue.action === "publication.issue.files"
+                          ? "Storage write failed"
+                          : issue.action === "publication.issue.database"
+                            ? "Database confirmation missing"
+                            : "Activation status uncertain"}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p>No publication issues recorded.</p>
+              )}
               <h3>Scheduled publishing</h3>
               <p>{data.stats.queued} queued or running</p>
               {data.errors.length ? (

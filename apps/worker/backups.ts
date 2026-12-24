@@ -1,3 +1,4 @@
+import { exportWebsite, type Supplement } from "./siteArchive";
 import { checkTargets, links, attachments } from "./records";
 import {
   initial,
@@ -271,38 +272,47 @@ export async function exportWorkspace(c: C) {
     "Content-Disposition": 'attachment; filename="flow-workspace.zip"',
   });
 }
-async function capture(c: Pick<C, "env">, s: Site) {
+backups.post("/export", (c) => exportWebsite(c, capture));
+async function capture(c: Pick<C, "env">, s: Site, extra?: Supplement) {
   // A D1 batch reads one consistent snapshot. Media keys are content-addressed.
-  const [pages, assets, collections, items, design] = await c.env.DB.batch<
-    Record<string, unknown>
-  >([
-    query(
-      c,
-      "SELECT kind,title,slug,document,archived,(SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site) locked FROM pages WHERE site=? LIMIT ?",
-      s.id,
-      copyLimits.pages + 1,
-    ),
-    query(
-      c,
-      "SELECT a.id,name,width,height,bytes,coalesce(folder,'') folder,coalesce(alt,'') alt FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? LIMIT ?",
-      s.id,
-      copyLimits.images + 1,
-    ),
-    query(
-      c,
-      "SELECT id,name,fields FROM collections WHERE site=? LIMIT ?",
-      s.id,
-      copyLimits.collections + 1,
-    ),
-    query(
-      c,
-      "SELECT id,collection,data FROM collection_items WHERE site=? ORDER BY rowid LIMIT ?",
-      s.id,
-      copyLimits.items + 1,
-    ),
-    query(c, "SELECT data FROM site_design WHERE site=?", s.id),
-  ]);
+  const [pages, assets, collections, items, design, resourceNames, ...details] =
+    await c.env.DB.batch<Record<string, unknown>>([
+      query(
+        c,
+        "SELECT kind,title,slug,document,archived,(SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site) locked FROM pages WHERE site=? LIMIT ?",
+        s.id,
+        copyLimits.pages + 1,
+      ),
+      query(
+        c,
+        "SELECT a.id,name,width,height,bytes,coalesce(folder,'') folder,coalesce(alt,'') alt FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? LIMIT ?",
+        s.id,
+        copyLimits.images + 1,
+      ),
+      query(
+        c,
+        "SELECT id,name,fields FROM collections WHERE site=? LIMIT ?",
+        s.id,
+        copyLimits.collections + 1,
+      ),
+      query(
+        c,
+        "SELECT id,collection,data FROM collection_items WHERE site=? ORDER BY rowid LIMIT ?",
+        s.id,
+        copyLimits.items + 1,
+      ),
+      query(c, "SELECT data FROM site_design WHERE site=?", s.id),
+      query(
+        c,
+        "SELECT id,name FROM site_resources WHERE site=? LIMIT ?",
+        s.id,
+        copyLimits.files + 1,
+      ),
+      ...(extra?.statements ?? []),
+    ]);
+  extra?.receive(details.map((row) => row.results));
   if (
+    resourceNames.results.length > copyLimits.files ||
     pages.results.length > copyLimits.pages ||
     assets.results.length > copyLimits.images ||
     collections.results.length > copyLimits.collections ||
@@ -323,13 +333,7 @@ async function capture(c: Pick<C, "env">, s: Site) {
   }
   const { name, kind, template, locale, timezone } = s;
   const resources = [];
-  for (const file of (
-    await query(
-      c,
-      "SELECT id,name FROM site_resources WHERE site=?",
-      s.id,
-    ).all<{ id: string; name: string }>()
-  ).results) {
+  for (const file of resourceNames.results as { id: string; name: string }[]) {
     const row = await query(
       c,
       "SELECT data FROM site_resources WHERE site=? AND id=?",

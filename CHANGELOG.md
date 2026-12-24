@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Added website ZIP export and private content import, plus dashboard tabs for components, language settings and templates.
+- Added a per-site hosting proposal, DNS TXT checks and optional Workers Builds monitoring.
+- Improved publication recovery, retained update service failure notices and added resumable signed migration fills.
+
 - Added an upstream deployment template check and a local upgrade drill covering MFA, OAuth and analytics continuity.
 
 - Added MCP connection settings, credential-free OAuth discovery checks and a local Codex CLI compatibility test.

@@ -722,6 +722,11 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await p.get(path + pub + "domains/plan?host=bad/path")).status(),
   ).toBe(400);
+  const proofPath = pub + "domains/ownership?host=www.example.org";
+  expect((await guest.request.get(path + proofPath)).status()).toBe(404);
+  expect(
+    (await p.get(path + pub + "domains/ownership?host=bad/path")).status(),
+  ).toBe(400);
   const plans = await Promise.all([get(planPath), get(planPath)]);
   expect(plans[0]).toEqual(plans[1]);
   expect(plans[0]).toMatchObject({
@@ -732,6 +737,13 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Domains");
   await fill("Custom hostname", "www.example.org");
   await button("Check mapping");
+  await page.getByText("Verify DNS ownership").click();
+  await expect(page.getByLabel("TXT record name")).toHaveValue(
+    "_flow-verification.www.example.org",
+  );
+  await expect(page.getByLabel("TXT record value")).toHaveValue(
+    plans[0].proof.value,
+  );
   await expect(page.getByLabel("Mapping entry")).toHaveValue(
     JSON.stringify({ "www.example.org": a }),
   );

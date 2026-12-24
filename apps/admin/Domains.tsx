@@ -87,6 +87,78 @@ function DomainCheck({ site, host }: { site: string; host: string }) {
     </section>
   );
 }
+type Proof = { name: string; value: string; expires: number };
+function DomainProof({
+  site,
+  host,
+  proof,
+}: {
+  site: string;
+  host: string;
+  proof: Proof;
+}) {
+  const { run, busy, error } = useTask();
+  const [state, show] = useState<"pending" | "verified" | "unavailable">();
+  return (
+    <details>
+      <summary>Verify DNS ownership</summary>
+      <p>
+        Ask the DNS administrator to add this TXT record alongside existing
+        records. Keep mail and other verification records in place.
+      </p>
+      <label>
+        TXT record name
+        <input
+          readOnly
+          value={proof.name}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      </label>
+      <label>
+        TXT record value
+        <input
+          readOnly
+          value={proof.value}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      </label>
+      <p>
+        Valid until {new Date(proof.expires).toLocaleString()}. Check mapping
+        again for a fresh value. Checking sends the record name to Cloudflare’s
+        public DNS resolver.
+      </p>
+      <button
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            show(undefined);
+            const result = await api<{
+              state: "pending" | "verified" | "unavailable";
+            }>(
+              "sites/" +
+                site +
+                "/domains/ownership?host=" +
+                encodeURIComponent(host),
+            );
+            show(result.state);
+          })
+        }
+      >
+        Check TXT record
+      </button>
+      {error}
+      {state && (
+        <p role="status">
+          {state === "verified"
+            ? "DNS control confirmed for this website. No traffic or domain settings changed."
+            : state === "pending"
+              ? "TXT record not found yet. Check the name and value, allow time for propagation and retry."
+              : "DNS could not be verified. Check delegation and retry. Your website is unchanged."}
+        </p>
+      )}
+    </details>
+  );
+}
 export function Domains({ site }: { site: string }) {
   const [host, setHost] = useState("");
   const [plan, preview] = useState<{
@@ -94,6 +166,7 @@ export function Domains({ site }: { site: string }) {
     entry: string;
     role: string;
     configured: boolean;
+    proof: Proof | null;
   }>();
   const [results, setResults] = useState<Record<string, string>>({});
   const [data, D] = useState<Status>();
@@ -195,6 +268,14 @@ export function Domains({ site }: { site: string }) {
                 {plan.host} · {plan.configured ? "Configured" : "Proposed"}{" "}
                 {plan.role}
               </p>
+              {plan.proof && (
+                <DomainProof
+                  key={plan.host}
+                  site={site}
+                  host={plan.host}
+                  proof={plan.proof}
+                />
+              )}
               {!plan.configured && (
                 <>
                   <p>

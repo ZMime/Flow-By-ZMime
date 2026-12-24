@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+
+function installation(t) {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec("PRAGMA foreign_keys=ON");
+  for (const file of readdirSync("migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .sort())
+    db.exec(readFileSync("migrations/" + file, "utf8"));
+  for (const id of ["one", "two"]) {
+    db.prepare(
+      "INSERT INTO users(id,name,email,password) VALUES(?,?,?,'fixture')",
+    ).run(id, id, id + "@example.invalid");
+    db.prepare("INSERT INTO workspaces VALUES(?,?)").run(id, id);
+    db.prepare("INSERT INTO workspace_members VALUES(?,?,'owner')").run(id, id);
+    db.prepare(
+      "INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,archived,created) VALUES(?,?,'Home','Blog','Blank','en','UTC',0,1)",
+    ).run(id, id);
+  }
+  return db;
+}
+test("installation and identity records enforce uniqueness, role scope and membership", (t) => {
+  const db = installation(t);
+  db.exec(`INSERT INTO installations VALUES(1,'one','https://example.invalid',1);
+ INSERT INTO sessions VALUES('first','one',0,2);
+ INSERT INTO site_members VALUES('two','one','viewer');`);
+  for (const sql of [
+    "INSERT INTO installations VALUES(2,'two','https://other.invalid',2)",
+    "INSERT INTO users(id,name,email,password) VALUES('other','Other','one@example.invalid','fixture')",
+    "INSERT INTO sessions VALUES('first','two',1,3)",
+    "INSERT INTO sessions VALUES('other','unknown',0,1)",
+    "INSERT INTO workspace_members VALUES('one','two','viewer')",
+    "INSERT INTO site_members VALUES('one','two','owner')",
+    "INSERT INTO site_members VALUES('two','one','editor')",
+    "INSERT INTO audit_logs(actor,action,workspace,site,created) VALUES('one','test','one','two',1)",
+    "DELETE FROM workspaces WHERE id='one'",
+  ])
+    assert.throws(() => db.exec(sql), /constraint failed/i, sql);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});
+test("two tenants can reuse local identifiers without sharing history, assets, backups or grants", (t) => {
+  const db = installation(t);
+  for (const site of ["one", "two"]) {
+    db.prepare(
+      "INSERT INTO pages(site,id,kind,slug,title,document,author,updated) VALUES(?,'home','page','',?,'{}',?,1)",
+    ).run(site, site, site);
+    db.prepare("INSERT INTO collections VALUES(?,'list','List','[]')").run(
+      site,
+    );
+    db.prepare("INSERT INTO collection_items VALUES(?,'list','item',?,1)").run(
+      site,
+      site,
+    );
+    db.prepare("INSERT INTO assets VALUES(?,'image',?,16,16,32,1)").run(
+      site,
+      site,
+    );
+    db.prepare("INSERT INTO releases VALUES(?,'live',1,?,1,1,?)").run(
+      site,
+      site,
+      site,
+    );
+    db.prepare("INSERT INTO backups VALUES(?,'copy',1,?,1,1,1,1)").run(
+      site,
+      site,
+    );
+    db.prepare(
+      "INSERT INTO mcp_connections VALUES(?,?,?,'https://issuer.invalid','subject','client','read')",
+    ).run(site, site, site);
+  }
+  db.exec(`UPDATE pages SET title='updated',version=2 WHERE site='one' AND id='home' AND version=1;
+ UPDATE collection_items SET data='updated',version=2 WHERE site='one' AND collection='list' AND id='item' AND version=1;
+ DELETE FROM mcp_connections WHERE site='one';`);
+  assert.equal(
+    db
+      .prepare(
+        "UPDATE pages SET title='stale' WHERE site='one' AND id='home' AND version=1",
+      )
+      .run().changes,
+    0,
+  );
+  const row = db
+    .prepare(
+      `SELECT v.title,i.data,a.name,r.base,b.checksum,m.user
+ FROM page_versions v JOIN collection_items i USING(site) JOIN assets a USING(site)
+ JOIN releases r USING(site) JOIN backups b USING(site) JOIN mcp_connections m USING(site)
+ WHERE v.site='two' AND v.version=1`,
+    )
+    .get();
+  assert.deepEqual(Object.values(row), Array(6).fill("two"));
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM page_versions WHERE site='two'").get().n,
+    1,
+  );
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM page_versions WHERE site='one'").get().n,
+    2,
+  );
+  assert.equal(
+    db
+      .prepare(
+        "SELECT count(*) n FROM audit_logs WHERE site='one' AND workspace='one'",
+      )
+      .get().n,
+    2,
+  );
+  db.exec(`INSERT INTO collections VALUES('one','private','Private','[]');
+ INSERT INTO releases VALUES('one','private',1,'one',1,1,'base');
+ INSERT INTO pages(site,id,kind,slug,title,document,author,updated) VALUES('one','private','post','blog/story','Test','{}','one',1);`);
+  for (const sql of [
+    "INSERT INTO collection_items VALUES('two','private','other','{}',1)",
+    "INSERT INTO page_versions VALUES('two','private',2,'Test','story','{}','two',1)",
+    "INSERT INTO page_access VALUES('two','private',1,0,NULL)",
+    "INSERT INTO release_contents VALUES('two','private','{}')",
+    "INSERT INTO scheduled_publications VALUES('two','private','two',NULL,1,1,'pending')",
+    "INSERT INTO assets VALUES('missing','image','file',1,1,1,1)",
+    "INSERT INTO backups VALUES('missing','copy',1,'checksum',1,1,1,1)",
+    "INSERT INTO mcp_connections VALUES('third','missing','one','issuer','subject','client','read')",
+  ])
+    assert.throws(() => db.exec(sql), /foreign key constraint/i, sql);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});

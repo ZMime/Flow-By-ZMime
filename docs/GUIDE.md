@@ -455,3 +455,28 @@ Wait for the number of seconds shown before retrying. Check the email, password 
 Open your website’s **MCP** dialog and expand **Client setup and diagnostics**. Choose the client and copy its settings. For Codex, add the snippet to your client configuration and supply a short-lived access token through FLOW_MCP_TOKEN. The Claude Code command registers the server. Registration alone grants no website access.
 
 Use **Check MCP discovery** to verify the public challenge and issuer information. This check does not sign in. If it fails, check the administration URL and issuer settings. If it succeeds but tools are unavailable, check the token audience, expiry, client identity and site grant. See the [MCP guide](../MCP_SPECIFICATION.md).
+
+## Manage designs and translations
+
+Open a website and choose one of the content tabs. You can also use Find and open.
+
+- **Components** lists the saved blocks, variants, properties and slots in the current design. Expand a component to rename it without breaking links. Refresh before editing if someone changed the library.
+- **Localization** shows active pages and posts. Filter by language or expand a title to edit its language and translation group. Use a code like `fr-CA`. A blank language inherits the website default. A blank group makes the page standalone. Coverage compares each group with the languages used on this website. Saving creates a draft revision. Review the translated content before publication.
+- **Templates** lists starter structures and available workspace layouts. Select a layout, check the template in New page, enter a title and address, then create a private draft. Existing content stays unchanged.
+
+## Take a website copy offline
+
+In **Backups → Export website ZIP**, managers can download their current portable content, recorded page and design revisions, release files, backups, schedules and available analytics. Private form responses are opt-in. Treat every copy as confidential. The ZIP is unencrypted. Check that you can open the archive and store it somewhere access-controlled.
+
+- `index.json` records the original site, mapped domains, active release, sizes and SHA-256 digests. Published bytes are stored once under `objects/` by digest. Match each key and hash in the release manifests in `history.json`.
+- `site.json` holds the current portable content. The history also includes forms, extension settings and any requested responses. Separate backup files live in `backups/`. When available, `analytics.json` is a separately read 30-day report.
+- At **All websites → Import website**, select the original ZIP to verify its contents and preview the import. Only the current portable data goes to Flow. Create a private copy under a new name. History, old backups, analytics, responses and release files stay in the ZIP. Review access, passwords, integrations and domains independently before publishing.
+- Keep exports within 16 MB of payload, including an 8 MB portable snapshot, at most 50 releases and 96 total release file references plus backups combined. History is bounded to 500 page revisions, 100 design revisions, 500 form definitions and 1,000 responses with separate byte limits. Flow rejects oversized copies. Use the [offline installation export](../DEPLOYMENT.md) for larger recovery jobs. An installation export includes sensitive account data and requires installation-owner controls.
+
+## Recover from a publication error
+
+Choose **Check release status** after a failed publication. Compare the active release and any schedule before retrying. If the desired release exists, verify its files and use the normal activation controls. A missing acknowledgement can follow a successful switch. If a file could not be staged, check storage access and capacity. If a database write was uncertain, check recent releases and wait for database access to recover. The installation owner can inspect recent publication errors under Infrastructure.
+
+## Review hosting options
+
+Choose a workspace → Review websites. Select up to ten active websites and open **Plan dedicated hosting**. Workspace managers can preview and download a separate Worker, D1 and R2 naming proposal for each site. The plan contains site and workspace identifiers. Keep it private. This planning tool leaves current resources, traffic, deployment bindings and billing unchanged. Domain control can be verified separately using the [TXT challenge](../DEPLOYMENT.md#verify-control-of-a-custom-domain).

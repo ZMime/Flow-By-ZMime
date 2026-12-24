@@ -105,6 +105,8 @@ async function setup(t, options = {}) {
     throw Error("unexpected URL");
   };
   const resolver = {
+    resolveCname: async () => options.aliases ?? [],
+    resolveTxt: async (name) => options.txt?.(name) ?? [],
     resolveNs: async () =>
       options.ns ?? ["two.example.NET.", "one.example.net"],
     resolve4: async () => {
@@ -118,7 +120,8 @@ async function setup(t, options = {}) {
   return {
     calls,
     writes,
-    call: (...args) => run(args, env, send, dir, resolver),
+    call: (...args) =>
+      run(args, { ...env, ...options.vars }, send, dir, resolver),
   };
 }
 test("zone discovery pages, certificate wildcard scope and redaction", async (t) => {
@@ -304,4 +307,84 @@ test("review mode validation does not require a provider token or allow unlisted
     run(["validate"], { ...local, FLOW_DOMAINS: "{}" }),
     /missing/,
   );
+});
+
+test("independent TXT proof requires the exact target, direct DNS record and a fresh lookup during attachment", async (t) => {
+  let text = [];
+  const { call, writes } = await setup(t, {
+    vars: { FLOW_REQUIRE_DOMAIN_PROOF: "true" },
+    txt: (name) => {
+      assert.equal(name, "_flow-verification." + host);
+      return text;
+    },
+  });
+  const a = await call("challenge", host, site);
+  await assert.rejects(call("challenge", host, other), /already assigned/);
+  await assert.rejects(
+    call("challenge", env.FLOW_ADMIN_HOST, site),
+    /custom hostname/,
+  );
+  await assert.rejects(call("prove", host, site), /DNS proof/);
+  text = [[a.value.slice(0, 10), a.value.slice(10)]];
+  assert.equal((await call("prove", host, site)).verified, true);
+  const approval = (await call("check", host)).confirmation;
+  text = [["unrelated"]];
+  await assert.rejects(call("attach", host, site, approval), /DNS proof/);
+  assert.deepEqual(writes, []);
+  text = [[a.value]];
+  assert.equal((await call("attach", host, site, approval)).binding, "matched");
+  assert.deepEqual(writes, ["PUT"]);
+  const alias = await setup(t, {
+    aliases: ["other.example.org"],
+    txt: () => text,
+  });
+  await assert.rejects(alias.call("prove", host, site), /direct TXT/);
+});
+
+test("owner monitoring limits build results to UUID, time, state and outcome", async () => {
+  const tag = "b".repeat(32);
+  const build = (year, outcome) => ({
+    build_uuid: randomUUID(),
+    build_outcome: outcome,
+    created_on: year + "-01-01T00:00:00Z",
+    status: "stopped",
+    build_trigger_metadata: {
+      author: "private",
+      environment_variables: { SECRET: "private" },
+      deploy_command: "private",
+    },
+  });
+  const rows = [build(2024, "success"), build(2025, "fail")];
+  const send = async (url, options) => {
+    assert.equal(options.method, "GET");
+    assert.equal(options.redirect, "error");
+    assert.equal(
+      url,
+      "https://api.cloudflare.com/client/v4/accounts/" +
+        account +
+        "/builds/workers/" +
+        tag +
+        "/builds?page=1&per_page=10",
+    );
+    return Response.json({ success: true, result: rows });
+  };
+  const data = await cloudflare(config, send).builds(tag);
+  assert.equal(data[0].build_outcome, "fail");
+  assert.equal(JSON.stringify(data).includes("private"), false);
+  await assert.rejects(
+    cloudflare(config, send).builds("../scripts"),
+    /script tag/,
+  );
+  for (const response of [
+    new Response("private", { status: 403 }),
+    Response.json({ success: true, result: [build(2025, "private")] }),
+  ]) {
+    const status = await monitor(
+      JSON.stringify(config),
+      (api) => api.builds(tag),
+      async () => response,
+    );
+    assert.equal(status.state, "error");
+    assert.ok(!JSON.stringify(status).includes("private"));
+  }
 });

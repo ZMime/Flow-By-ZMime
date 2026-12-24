@@ -172,3 +172,19 @@ The recovery export joins a verified data checkpoint with an allowlist of tracke
 ### Expansion boundary
 
 The installed source verifier admits a single append-only, reproducible migration. The offline rehearsal checks the pinned history, candidate schema and data on a disposable copy. The separate rollout process uses the resulting before and after schemas to gate a D1 batch and checks the old Worker again before moving traffic. No D1 management token is available to the application. See [migration policy](DATA_MIGRATION_POLICY.md).
+
+## Website archive and private import
+
+A workspace manager can request a bounded ZIP at `POST /api/v1/sites/:id/export` with `{"confirm":true,"includeSubmissions":false}`. The portable content and site history share a D1 batch including the manager check. Immutable objects are read by site prefix and verified. An optional 30-day analytics report is read independently. The exporter checks membership, site metadata and the active pointer again before returning the archive. There is no distributed lock across D1, R2 and analytics. A missing object, invalid digest, changed pointer or capacity error prevents a completed export.
+
+The browser checks the size, paths, site identity, reference graph and file digests. Only the portable snapshot enters the existing import preview and private-site creation flow. Recorded backups, responses and releases stay local. The JSON backup and workspace ZIP formats remain available.
+
+## Publication recovery
+
+Every attempt stages immutable files under a fresh release ID. On a staging failure or rejected uniqueness or foreign-key constraint the Worker attempts to remove only that attempt's files. If the database outcome is unknown, files are retained for reconciliation. A conditional pointer write that throws is reconciled by reading the exact activation identifier, release ID and origin. No automatic second write occurs. Infrastructure reads recent redacted publication issue events where audit storage was available.
+
+## Hosting boundaries
+
+Shared hosting remains the runtime. `GET /api/v1/workspaces/:workspace/hosting?site=UUID&site=UUID` is a read-only proposal for one to ten active websites. One query checks workspace management and every selected site. The response uses the versioned `flow-hosting-plan` schema in packages/core/hosting.ts. Each entry provides distinct proposed resource names derived from the complete site UUID, stable across transfers, the existing binding names and an independent manual rollout and rollback scope. Compare each target against existing provider resources and check quotas before allocation. The plan contains no credentials or live resource IDs and grants no authority to provision resources.
+
+A future operator adapter must map each proposal to an independently approved account and resource set. Provision a separate administration origin, fresh setup key, independent repository configuration and checkpoint per target. Initialize the target, import the private copy, establish permissions again and verify release bytes, forms and DNS before any traffic switch. Preserve the source and its route until cutover is confirmed. For recovery restore prior routing and reconcile writes made during cutover. The dashboard never accepts arbitrary deployment credentials or proxies requests to proposed Workers.

@@ -7,6 +7,9 @@ import { uploadImage, convertImage } from "./imageTools";
 import { Files, saveResource } from "./Files";
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
+  LayoutTemplate,
+  Languages,
+  Component,
   Copy,
   FileText,
   Image,
@@ -24,6 +27,12 @@ import {
   type Asset,
 } from "../../packages/engine";
 import { Modal, api, useTask, Submit } from "./ui";
+import {
+  Components,
+  Localization,
+  Templates,
+  type LayoutChoice,
+} from "./LibraryPanels";
 const Collections = lazy(() => import("./Collections"));
 const Designer = lazy(() => import("../designer/Designer"));
 export default function Content({
@@ -40,9 +49,8 @@ export default function Content({
     accessVersion: number;
     locked: number;
   }>();
-  const [layouts, setLayouts] = useState<
-    { id: string; title: string; revision: number }[]
-  >([]);
+  const [layouts, setLayouts] = useState<LayoutChoice[]>([]);
+  const [templateChoice, pickTemplate] = useState("");
   async function draftDocument(form: FormData, title: string) {
     const pick = form.get("template");
     if (!imported && typeof pick === "string" && pick) {
@@ -66,15 +74,21 @@ export default function Content({
   const [imported, source] = useState<Imported | null>();
   const [duplicate, setDuplicate] = useState<Summary>();
   const [tab, T] = useState(
-      jump?.kind === "post" || jump?.kind === "blog"
-        ? "Blog"
-        : jump?.kind === "collection" || jump?.kind === "collections"
-          ? "Collections"
-          : jump?.kind === "file" ||
-              jump?.kind === "image" ||
-              jump?.kind === "media"
-            ? "Media"
-            : "Pages",
+      jump?.kind === "components"
+        ? "Components"
+        : jump?.kind === "localization"
+          ? "Localization"
+          : jump?.kind === "templates"
+            ? "Templates"
+            : jump?.kind === "post" || jump?.kind === "blog"
+              ? "Blog"
+              : jump?.kind === "collection" || jump?.kind === "collections"
+                ? "Collections"
+                : jump?.kind === "file" ||
+                    jump?.kind === "image" ||
+                    jump?.kind === "media"
+                  ? "Media"
+                  : "Pages",
     ),
     [pages, P] = useState<
       (Summary & {
@@ -102,7 +116,15 @@ export default function Content({
   async function open(id: string) {
     E(await api<Page>(base + "pages/" + id));
   }
-  const sections = ["Pages", "Blog", "Media", "Collections"];
+  const sections = [
+    "Pages",
+    "Blog",
+    "Media",
+    "Collections",
+    "Components",
+    "Localization",
+    "Templates",
+  ];
   if (editing)
     return (
       <Suspense fallback={<p role="status">Opening designer…</p>}>
@@ -124,7 +146,15 @@ export default function Content({
   return (
     <section>
       <div className="tabs" role="tablist" aria-label="Website content">
-        {[FileText, Newspaper, Image, Database].map((Icon, i) => {
+        {[
+          FileText,
+          Newspaper,
+          Image,
+          Database,
+          Component,
+          Languages,
+          LayoutTemplate,
+        ].map((Icon, i) => {
           const name = sections[i];
           return (
             <button
@@ -153,7 +183,12 @@ export default function Content({
               }}
               onClick={() => {
                 T(name);
-                if (name === "Pages" || name === "Blog") void run(refresh);
+                if (
+                  name === "Pages" ||
+                  name === "Blog" ||
+                  name === "Localization"
+                )
+                  void run(refresh);
               }}
             >
               <Icon />
@@ -179,7 +214,30 @@ export default function Content({
         aria-labelledby={"content-tab-" + tab}
         tabIndex={0}
       >
-        {tab === "Media" ? (
+        {tab === "Components" ? (
+          <Components base={base} site={site} />
+        ) : tab === "Localization" ? (
+          <Localization
+            base={base}
+            site={site}
+            pages={pages}
+            refresh={refresh}
+            open={open}
+          />
+        ) : tab === "Templates" ? (
+          <Templates
+            base={base}
+            site={site}
+            choose={(id, options) => {
+              setLayouts(options);
+              pickTemplate(id);
+              source(undefined);
+              setDuplicate(undefined);
+              T("Pages");
+              M(true);
+            }}
+          />
+        ) : tab === "Media" ? (
           <>
             <Files
               key={savedFile}
@@ -210,6 +268,7 @@ export default function Content({
                 <button
                   className="primary"
                   onClick={() => {
+                    pickTemplate("");
                     source(undefined);
                     setDuplicate(undefined);
                     if (can(site.role, "manage"))
@@ -414,7 +473,7 @@ export default function Content({
                   {!duplicate && imported === undefined && (
                     <label>
                       Page template
-                      <select name="template">
+                      <select name="template" defaultValue={templateChoice}>
                         <option value="">Heading and rich text</option>
                         <optgroup label="Starter layouts">
                           {templates.map((t) => (

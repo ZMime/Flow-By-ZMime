@@ -69,3 +69,11 @@ Only use the rollout controller in an isolated trusted owner checkout. The contr
 Keep the optional D1 expansion credential separate from Worker deployment credentials. Both belong only on the trusted operator runner. Remove them after the approved run. Confirm the database identity, backup and expected migration statements. Treat any unexpected schema or ledger as a stop condition.
 
 MCP setup examples contain an endpoint and, for Codex, an environment variable name. Supply a short-lived scoped access token through the client environment. Never paste it into client configuration, diagnostics, a screenshot or a support ticket. Discovery probes omit credentials, refuse redirects and stay on the administration origin.
+
+## Website data and operational diagnostics
+
+Website archives include private drafts, revisions and potentially sensitive content. Responses require explicit inclusion. Retention settings on a site cannot remove previously downloaded copies. Limit access to authorized recipients, encrypt storage and dispose of old downloads. SHA-256 comparisons detect changes relative to the supplied manifest. They cannot establish who created a ZIP. Only import from a trusted source. Flow uses an allowlist of stored paths, rejects compression and limits both the input and combined entry sizes. A separate server check validates portable content before creating a private copy.
+
+DNS control checks reveal the proposed TXT lookup name to the resolver. A matching public record is evidence of DNS control at verification time. Never use it for user authentication, authorization, or unattended transfers. Shared deployments still require exact tenant and route checks. Build results omit commands, variables and author metadata. Store optional provider read access in Worker secrets. Never supply that token to the hosting planner.
+
+Only the loopback test harness in tests/website/worker.ts interprets the fault injection header. The shipped Worker entry point does not load this harness.

@@ -132,6 +132,9 @@ export default function Navigate(props: Props) {
         ["blog", "Blog"],
         ["collections", "Collections"],
         ["media", "Media"],
+        ["components", "Components"],
+        ["localization", "Localization"],
+        ["templates", "Templates"],
       ] as const)
         add(label, current.name, () => visit(current, kind));
       add("Activity", current.name, () => action("Activity"));

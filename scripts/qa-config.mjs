@@ -5,6 +5,9 @@ writeFileSync(
   ".flow-qa.json",
   JSON.stringify({
     ...read("config/wrangler.template"),
+    ...(process.env.FLOW_WEBSITE_TEST
+      ? { main: "tests/website/worker.ts" }
+      : {}),
     ...(process.env.RACE
       ? {
           vars: {

@@ -1,3 +1,4 @@
+import type { HostingPlan } from "../../packages/core/hosting";
 import { useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { api, Modal, useTask } from "./ui";
@@ -25,7 +26,21 @@ type Row = {
   error?: string;
   result?: string;
 };
-export function Portfolio({ sites }: { sites: Site[] }) {
+export function Portfolio({
+  sites,
+  workspace,
+  manager,
+}: {
+  sites: Site[];
+  workspace: string;
+  manager: boolean;
+}) {
+  const [plan, planned] = useState<HostingPlan>();
+  async function reviewHosting() {
+    const params = new URLSearchParams();
+    ids.forEach((id) => params.append("site", id));
+    planned(await api("workspaces/" + workspace + "/hosting?" + params));
+  }
   const [open, O] = useState(false),
     [rows, R] = useState<Row[]>([]),
     [ids, I] = useState<string[]>([]),
@@ -33,6 +48,7 @@ export function Portfolio({ sites }: { sites: Site[] }) {
     [mode, M] = useState<"publish" | "stage">("stage");
   const { busy, run, error } = useTask();
   function reset() {
+    planned(undefined);
     S("pick");
     R([]);
     I([]);
@@ -93,13 +109,14 @@ export function Portfolio({ sites }: { sites: Site[] }) {
         type="checkbox"
         disabled={busy || (!ids.includes(site.id) && ids.length >= 10)}
         checked={ids.includes(site.id)}
-        onChange={(e) =>
+        onChange={(e) => {
+          planned(undefined);
           I(
             e.target.checked
               ? [...ids, site.id]
               : ids.filter((id) => id !== site.id),
-          )
-        }
+          );
+        }}
       />
       {site.name}
     </label>
@@ -132,6 +149,55 @@ export function Portfolio({ sites }: { sites: Site[] }) {
               {sites.map((site) => (
                 <div key={site.id}>{toggle(site)}</div>
               ))}
+              {manager && (
+                <details>
+                  <summary>Plan dedicated hosting</summary>
+                  <p>
+                    These sites share one installation. Review separate resource
+                    names and a rollout for each selected website. This proposal
+                    makes no changes. Check availability, costs and provider
+                    limits before provisioning.
+                  </p>
+                  <button
+                    disabled={busy || !ids.length}
+                    onClick={() => run(reviewHosting)}
+                  >
+                    Preview hosting plan
+                  </button>
+                  {plan && (
+                    <>
+                      {plan.targets.map((t) => (
+                        <section key={t.site}>
+                          <h3>{sites.find((s) => s.id === t.site)?.name}</h3>
+                          <dl>
+                            <dt>Worker</dt>
+                            <dd>{t.worker}</dd>
+                            <dt>D1 database</dt>
+                            <dd>{t.d1.name}</dd>
+                            <dt>R2 bucket</dt>
+                            <dd>{t.r2.name}</dd>
+                          </dl>
+                          <p>
+                            Start from Flow {t.deployment.baseline}. Initialize
+                            a separate installation, import a private website
+                            copy and verify it. Keep a separate checkpoint and
+                            approve each traffic change independently.
+                          </p>
+                        </section>
+                      ))}
+                      <a
+                        download="flow-hosting-plan.json"
+                        href={
+                          "data:application/json;charset=utf-8," +
+                          encodeURIComponent(JSON.stringify(plan, null, 2))
+                        }
+                      >
+                        Download hosting plan
+                      </a>
+                    </>
+                  )}
+                </details>
+              )}
               <button disabled={busy || !ids.length} onClick={check}>
                 {busy ? "Checking websites…" : "Run checks"}
               </button>

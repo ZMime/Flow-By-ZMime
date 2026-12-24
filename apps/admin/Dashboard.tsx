@@ -313,7 +313,14 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
               {!archive && (
                 <div className="row">
                   {w && list.length > 0 && (
-                    <Portfolio sites={list} key={"bulk" + w} />
+                    <Portfolio
+                      sites={list}
+                      workspace={w}
+                      manager={state.workspaces.some(
+                        (s) => s.id === w && s.role && can(s.role, "manage"),
+                      )}
+                      key={"bulk" + w}
+                    />
                   )}
                   {w && <Analytics workspace={w} key={w} />}
                   {state.workspaces.some(

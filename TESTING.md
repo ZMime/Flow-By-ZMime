@@ -3,6 +3,16 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Website export, hosting, recovery and administration
+
+Node 24 local checks passed with 199 unit tests, 30 recovery and update tests, 12 domain and provider tests, 13 starter output checks, one Codex CLI scenario and nine browser scenarios. Formatting, template validation, TypeScript, production build, Wrangler dry run and the signed local upgrade rehearsal also passed. Use a stable dist directory during the browser tests. Rebuilding in parallel can interrupt local asset requests.
+
+- The last suite in `pnpm e2e` runs a fresh local Worker with an isolated fault harness. It tests interrupted installation, two concurrent exports and a draft save, viewer denial, private inbox opt-in, ZIP integrity and reimport to a private site without prior releases or backups. It checks an invited viewer cannot read eleven resource endpoints on the copied site.
+- File and database failures retain previously served bytes. Lost database and pointer acknowledgements, competing activations, rollback and owner diagnostics use local bindings. A regression that mapped duplicate schedules to 503 was corrected. The main scenario checks the 409 conflict. Real quota failures remain a provider test.
+- The same browser test validates manager-only hosting proposals and downloads, competing design writes, a component rename with a stable identifier, language settings and template selection. Separate SQLite tests exercise the migration chain with identical object IDs in independent workspaces and rejected foreign references.
+- A 601-row upgrade fixture interrupts a fill after 250 rows, retains a concurrent edit and resumes. The signed drill ran 1.0.0 → 1.0.1 → 1.0.0 with local Worker state checks at every step. No repository migration was applied remotely.
+- DNS, Workers Builds and release outage tests use controlled responses. Verify live permissions, DNS propagation, billing limits, deployment and recovery separately on the owner's account. The static output checks are separate from the Lighthouse acceptance gate.
+
 ## Signed D1 expansion, template and MCP checks
 
 - Node 24 passed formatting, `pnpm check:template`, TypeScript, production build and Wrangler dry run. The local suite covers 190 unit tests, 25 update, recovery and template tests, 10 domain tests, 13 static performance fixtures, eight browser scenarios and one optional Codex client scenario. The previously recorded Lighthouse zero-blocking-time issue is still open.

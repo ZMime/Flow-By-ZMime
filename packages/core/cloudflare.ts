@@ -58,6 +58,22 @@ const cert = z.object({
     )
     .nullish(),
 });
+// Keep build commands, variables, request details and author identity out
+// of the dashboard, including on errors.
+const buildList = z
+  .array(
+    z.object({
+      build_uuid: z.uuid(),
+      created_on: z.iso.datetime({ offset: true }),
+      status: z
+        .enum(["queued", "initializing", "running", "stopped"])
+        .optional(),
+      build_outcome: z
+        .enum(["success", "fail", "skipped", "cancelled", "terminated"])
+        .nullish(),
+    }),
+  )
+  .max(10);
 const deployments = z.object({
   deployments: z.array(
     z.object({
@@ -295,6 +311,22 @@ export function cloudflare(input: Connection, send: typeof fetch = fetch) {
     zones,
     inspect,
     history,
+    async builds(workerTag: string) {
+      if (!id.safeParse(workerTag).success)
+        stop("Check the configured Worker script tag.");
+      const { result, result_info } = await request(
+        "/accounts/" +
+          account +
+          "/builds/workers/" +
+          workerTag +
+          "/builds?page=1&per_page=10",
+      );
+      if (result_info?.page !== undefined && result_info.page !== 1)
+        stop("Unexpected build history page.");
+      return checked(buildList, result).sort(
+        (a, b) => Date.parse(b.created_on) - Date.parse(a.created_on),
+      );
+    },
     async change(
       host: string,
       action: "attach" | "detach",
@@ -343,7 +375,7 @@ export function cloudflare(input: Connection, send: typeof fetch = fetch) {
 export async function monitor<T>(
   raw: string | undefined,
   check: (
-    api: Pick<ReturnType<typeof cloudflare>, "inspect" | "history">,
+    api: Pick<ReturnType<typeof cloudflare>, "inspect" | "history" | "builds">,
   ) => Promise<T>,
   send: typeof fetch = fetch,
 ) {
@@ -363,6 +395,6 @@ export async function monitor<T>(
 }
 
 type Provider = ReturnType<typeof cloudflare>;
-export type Snapshot<K extends "inspect" | "history"> = Awaited<
+export type Snapshot<K extends "inspect" | "history" | "builds"> = Awaited<
   ReturnType<typeof monitor<Awaited<ReturnType<Provider[K]>>>>
 >;
