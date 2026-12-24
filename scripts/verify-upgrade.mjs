@@ -38,6 +38,21 @@ try {
     }
     const cfg = JSON.parse(readFileSync("config/wrangler.template"));
     cfg.name = root === client ? "flow-test-owner" : "flow-test-release";
+    if (root === client) {
+      cfg.d1_databases[0].database_id = "00000000-0000-4000-8000-000000000123";
+      cfg.d1_databases[0].database_name = "owner-database";
+      cfg.r2_buckets[0].bucket_name = "owner-images";
+      cfg.vars = {
+        FLOW_ADMIN_HOST: "owner.example",
+        FLOW_DOMAINS: JSON.stringify({
+          "site.example": "00000000-0000-4000-8000-000000000321",
+        }),
+      };
+      cfg.routes = [{ pattern: "site.example", custom_domain: true }];
+      cfg.durable_objects = {
+        bindings: [{ name: "INSIGHTS", class_name: "SiteInsights" }],
+      };
+    }
     writeFileSync(join(root, "wrangler.jsonc"), JSON.stringify(cfg));
     git(root, "init", "-q");
     git(root, "config", "user.name", "Flow QA");
@@ -69,13 +84,16 @@ try {
   };
   distribute(build, "verify-release", "HEAD^", release, publicKey);
   const before = git(client, "rev-parse", "HEAD^{tree}");
+  const config = readFileSync(join(client, "wrangler.jsonc"));
   const next = install(client, release, publicKey, { apply: true });
   assert.ok(next.installed);
   assert.equal(
     JSON.parse(readFileSync(join(client, "wrangler.jsonc"))).name,
     "flow-test-owner",
   );
+  assert.deepEqual(readFileSync(join(client, "wrangler.jsonc")), config);
   rollback(client, next.commit);
+  assert.deepEqual(readFileSync(join(client, "wrangler.jsonc")), config);
   assert.equal(git(client, "rev-parse", "HEAD^{tree}"), before);
   console.log(
     "Verified signed installation, preservation of the owner configuration and exact source rollback.",

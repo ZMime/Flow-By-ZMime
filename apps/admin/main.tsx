@@ -44,12 +44,19 @@ import "./style.css";
 if (localStorage.theme === "dark")
   document.documentElement.classList.add("dark");
 function App() {
+  const [nextSteps, plan] = useState<{
+    id: string;
+    domain: boolean;
+    mcp: boolean;
+  }>();
   const [state, set] = useState<State>(),
     [error, msg] = useState("");
   const load = async () => {
     msg("");
     try {
-      set(await api<State>("state"));
+      const next = await api<State>("state");
+      if (!next.user) plan(undefined);
+      set(next);
     } catch (e) {
       msg((e as Error).message);
     }
@@ -93,15 +100,30 @@ function App() {
             </main>
           }
         >
-          <Dashboard state={state} load={load} />
+          <Dashboard
+            state={state}
+            load={load}
+            nextSteps={nextSteps}
+            dismiss={() => plan(undefined)}
+          />
         </Suspense>
       ) : (
-        <Access state={state} load={load} />
+        <Access state={state} load={load} plan={plan} />
       )}
     </Agency.Provider>
   );
 }
-function Access({ state, load }: { state: State; load: () => Promise<void> }) {
+function Access({
+  state,
+  load,
+  plan,
+}: {
+  state: State;
+  load: () => Promise<void>;
+  plan: (steps: { id: string; domain: boolean; mcp: boolean }) => void;
+}) {
+  const [domain, addDomain] = useState(false),
+    [mcp, addMcp] = useState(false);
   const saved = JSON.parse(sessionStorage.getItem("draft") || "{}");
   const [step, go] = useState<number>(saved.name ? 1 : 0);
   const [name, N] = useState<string>(saved.name || ""),
@@ -213,7 +235,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                     go(step + 1);
                     return;
                   }
-                  await api("setup", {
+                  const created = await api<{ id: string }>("setup", {
                     name,
                     email,
                     password,
@@ -221,6 +243,7 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                     workspace,
                     site,
                   });
+                  if (domain || mcp) plan({ id: created.id, domain, mcp });
                   sessionStorage.removeItem("draft");
                 } else if (join) {
                   await account("join", {
@@ -338,6 +361,29 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                       />
                     </label>
                     <SiteFields value={site} change={S} />
+                    <fieldset>
+                      <legend>Optional steps after setup</legend>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={domain}
+                          onChange={(e) => addDomain(e.target.checked)}
+                        />{" "}
+                        Plan a custom domain
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={mcp}
+                          onChange={(e) => addMcp(e.target.checked)}
+                        />{" "}
+                        Connect an MCP client
+                      </label>
+                      <small>
+                        Open the selected guides after setup. No domain changes
+                        or access grants are made automatically.
+                      </small>
+                    </fieldset>
                   </>
                 )}
                 {step === 3 && (
@@ -358,6 +404,13 @@ function Access({ state, load }: { state: State; load: () => Promise<void> }) {
                         Template: site.template,
                         Language: site.locale,
                         "Time zone": site.timezone,
+                        ...(domain || mcp
+                          ? {
+                              "Next steps": [domain && "Domain", mcp && "MCP"]
+                                .filter(Boolean)
+                                .join(", "),
+                            }
+                          : {}),
                       }).map(([k, v]) => (
                         <div key={k} className="check">
                           {k}

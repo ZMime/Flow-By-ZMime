@@ -1,6 +1,10 @@
 # Changes
 ## Unreleased
 
+- Added setup shortcuts, a searchable task guide, keyboard navigation and a manager report for storage and backup limits.
+- Added read-only domain planning, duplicate mapping rejection and cache failure fallback. Review FLOW_DOMAINS for duplicate keys before upgrading.
+- Added an offline schema rehearsal to the recovery utility. This version needs no new migration or deployment binding.
+
 - Added optional public form Turnstile protection, Worker analytics estimates and owner warnings for backup and integration key health. See DEPLOYMENT.md for the optional settings.
 - Added duplicate copy, redirect chain and loop diagnostics. Alias and path redirects now share one hop.
 - Expanded signed release discovery and added exact approved tag lookup. No release keys or deployment bindings changed.

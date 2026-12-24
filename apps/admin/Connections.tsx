@@ -54,7 +54,7 @@ export function Connections({
 
   return (
     <>
-      <button onClick={() => run(refresh)}>
+      <button data-tool="mcp" onClick={() => run(refresh)}>
         <Cable />
         MCP
       </button>

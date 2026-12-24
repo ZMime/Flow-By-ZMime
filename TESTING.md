@@ -84,3 +84,12 @@ Node 24 local verification passed strict TypeScript, 137 unit tests, 11 update a
 - No Cloudflare account or release publication was used. Test the live widget on a dedicated public domain and compare Worker totals with the provider dashboard after deployment.
 
 The separate Lighthouse CI run failed the strict zero median TBT assertion on seven starters. See PERFORMANCE_BUDGETS.md for the measurements. All 13 deterministic HTML files matched the previous fixture hashes.
+
+## Setup, task navigation and recovery rehearsal
+
+On Node 24, formatting and strict TypeScript checks passed alongside 141 unit tests, 14 installation and recovery tests, 13 static starter checks and seven browser scenarios. The production build, Wrangler dry run, independent signed upgrade and source rollback rehearsal passed. The production dependency audit reported no known vulnerabilities.
+
+- Mobile setup changes language, time zone and starter, reviews optional steps and opens both domain and MCP tools. The initial exact-label test missed a select with nested options. The passing run uses the accessible combobox name. Browser coverage includes keyboard tabs, navigation focus, task guide filtering, account, activity, collaborators, backups, capacity and SEO.
+- The local Worker rejected unauthorized capacity and domain plan requests, returned consistent results to concurrent reads and kept domain mappings unchanged. Simulated Cache API tests exercise identical paths across tenants, aliases, reassignments, publication transitions and cache failures. No live DNS or provider operations ran.
+- Two offline rehearsals from migration 0023 processed 13 remaining migrations through 0036, exercised interruption and retry, and verified the unchanged checkpoint. Tests reject inconsistent history and unknown schemas. A separate signed installation test compares the complete configuration including fixture domain routes, D1, R2 and analytics bindings before and after installation and rollback.
+- The 13 generated starter files matched the previous hashes. Lighthouse was not repeated. The existing zero blocking time failures remain open in PERFORMANCE_BUDGETS.md.

@@ -181,7 +181,11 @@ export function Analytics({
   };
   return (
     <>
-      <button disabled={busy} onClick={() => run(() => load())}>
+      <button
+        data-tool={site ? "analytics" : undefined}
+        disabled={busy}
+        onClick={() => run(() => load())}
+      >
         <ChartNoAxesCombined />
         {site ? "Analytics" : "Workspace analytics"}
       </button>

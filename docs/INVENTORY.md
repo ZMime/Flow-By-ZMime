@@ -52,11 +52,11 @@ Never hardcode the following in deployments.
 - [x] Secure administrator setup.
 - [x] Workspace creation.
 - [x] Website creation.
-- [ ] Language selection.
-- [ ] Timezone selection.
-- [ ] Template selection.
-- [ ] Optional custom domain.
-- [ ] Optional MCP connection.
+- [x] Language selection.
+- [x] Timezone selection.
+- [x] Template selection.
+- [ ] Optional custom domain. Optional guided setup available. Live connection pending.
+- [ ] Optional MCP connection. Optional guided setup available. Live connection pending.
 - [x] Final setup summary.
 
 ## 8. Hosting architecture
@@ -77,7 +77,7 @@ Never hardcode the following in deployments.
 - [ ] One D1 database.
 - [ ] One R2 bucket.
 - [ ] Workers Static Assets.
-- [ ] Cache API.
+- [x] Cache API. Tested with local Cache API simulation and immutable release keys.
 
 ### Public website delivery
 
@@ -90,13 +90,13 @@ Never hardcode the following in deployments.
 - [x] Create an immutable website release.
 - [x] Store published files in R2.
 - [x] Atomically activate the new release.
-- [ ] Invalidate relevant caches.
+- [x] Invalidate relevant caches. Tested with local Cache API simulation and immutable release keys.
 
 ## 9. Multi-website and multi-workspace architecture
 
 - [x] Create multiple workspaces.
 - [x] Create multiple websites per workspace.
-- [ ] Switch websites.
+- [x] Switch websites.
 - [x] Clone websites.
 - [x] Archive websites.
 - [x] Restore archived websites.
@@ -105,7 +105,7 @@ Never hardcode the following in deployments.
 - [x] Transfer website ownership.
 - [x] Invite collaborators.
 - [x] Assign website-specific permissions.
-- [ ] Monitor website-specific usage.
+- [x] Monitor website-specific usage.
 - [ ] Pages.
 - [ ] Blog posts.
 - [ ] CMS collections.
@@ -136,12 +136,12 @@ Never hardcode the following in deployments.
 
 ## 10. Domain management
 
-- [ ] Root domains.
-- [ ] WWW domains.
-- [ ] Subdomains.
-- [ ] Multiple domains per website.
-- [ ] Primary domains.
-- [ ] Domain aliases.
+- [x] Root domains. Configured hostname mappings tested locally. Provider provisioning is separate.
+- [x] WWW domains. Configured hostname mappings tested locally. Provider provisioning is separate.
+- [x] Subdomains. Configured hostname mappings tested locally. Provider provisioning is separate.
+- [x] Multiple domains per website. Configured hostname mappings tested locally. Provider provisioning is separate.
+- [x] Primary domains. Configured hostname mappings tested locally. Provider provisioning is separate.
+- [x] Domain aliases. Configured hostname mappings tested locally. Provider provisioning is separate.
 - [x] Permanent redirects.
 - [ ] HTTPS enforcement.
 - [ ] SSL status monitoring.
@@ -738,7 +738,7 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [x] Color contrast validation. Static text and solid backgrounds.
 - [x] Reduced-motion support.
 - [ ] Accessible menus.
-- [ ] Accessible tabs.
+- [x] Accessible tabs. Dashboard content tabs with arrow keys, Home and End.
 - [ ] Accessible accordions.
 - [x] Skip navigation links. Navigation to the main heading on generated pages.
 - [x] Accessible error messages. Public form responses.
@@ -1068,7 +1068,7 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [x] Verify signatures.
 - [x] Download verified release artifacts.
 - [x] Preserve local installation configuration.
-- [ ] Preserve resource identifiers.
+- [x] Preserve resource identifiers. Source upgrade and rollback with fixture configuration.
 - [x] Validate compatibility.
 - [x] Create recovery checkpoints.
 - [ ] Apply safe migrations.
@@ -1083,9 +1083,9 @@ Optional type declarations include the visible name, canonical URL and descripti
 
 ## 29. Mandatory data preservation
 
-- [ ] D1 database identifiers.
-- [ ] R2 bucket identifiers.
-- [ ] Existing Worker resource bindings.
+- [x] D1 database identifiers. Byte-for-byte local configuration comparison during signed installation and rollback.
+- [x] R2 bucket identifiers. Byte-for-byte local configuration comparison during signed installation and rollback.
+- [x] Existing Worker resource bindings. Byte-for-byte local configuration comparison during signed installation and rollback.
 - [ ] Custom domains.
 - [ ] DNS records.
 - [ ] SSL configuration.
@@ -1263,39 +1263,39 @@ Optional type declarations include the visible name, canonical URL and descripti
 
 ## 38. Administration interface
 
-- [ ] Overview.
-- [ ] Workspaces.
-- [ ] Websites.
-- [ ] Designer.
-- [ ] Pages.
-- [ ] Blog.
-- [ ] CMS Collections.
-- [ ] Media.
+- [x] Overview.
+- [x] Workspaces.
+- [x] Websites.
+- [x] Designer.
+- [x] Pages.
+- [x] Blog.
+- [x] CMS Collections.
+- [x] Media.
 - [ ] Components.
-- [ ] Forms.
-- [ ] SEO.
-- [ ] Performance.
-- [ ] Analytics.
-- [ ] Domains.
+- [x] Forms.
+- [x] SEO.
+- [x] Performance.
+- [x] Analytics.
+- [x] Domains.
 - [ ] Localization.
-- [ ] MCP Connections.
-- [ ] Users.
-- [ ] Plugins.
+- [x] MCP Connections.
+- [x] Users.
+- [x] Plugins.
 - [ ] Templates.
-- [ ] Backups.
-- [ ] Updates.
-- [ ] Infrastructure.
-- [ ] Settings.
+- [x] Backups.
+- [x] Updates.
+- [x] Infrastructure.
+- [x] Settings.
 - [x] Global search.
 - [x] Command palette.
 - [x] Notifications.
-- [ ] Activity history.
-- [ ] Contextual help.
-- [ ] Guided onboarding.
-- [ ] Empty states.
-- [ ] Loading states.
-- [ ] Error states.
-- [ ] Confirmation dialogs.
+- [x] Activity history.
+- [x] Contextual help.
+- [x] Guided onboarding.
+- [x] Empty states.
+- [x] Loading states.
+- [x] Error states.
+- [x] Confirmation dialogs.
 - [x] Keyboard shortcuts.
 - [ ] Accessible interactions.
 
@@ -1336,11 +1336,11 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [ ] MCP compatibility tests.
 - [x] Database migration tests.
 - [x] Backup and restore tests.
-- [ ] Update and rollback tests.
+- [x] Update and rollback tests. Local fixtures only.
 - [x] Publishing tests.
-- [ ] Domain routing tests.
-- [ ] Cache isolation tests.
-- [ ] Accessibility tests.
+- [x] Domain routing tests. Local fixtures only.
+- [x] Cache isolation tests. Local fixtures only.
+- [x] Accessibility tests. Local fixtures only.
 - [ ] Performance tests.
 - [ ] Security tests.
 - [ ] Fresh deployment into a new Cloudflare account.
@@ -1349,23 +1349,23 @@ Optional type declarations include the visible name, canonical URL and descripti
 - [x] Unauthorized initial administrator claim.
 - [x] Creation of multiple websites.
 - [x] Multiple websites with identical page slugs.
-- [ ] Multiple custom domains.
-- [ ] Domain conflicts.
-- [ ] Cross-tenant access attempts.
+- [x] Multiple custom domains. Local fixtures only.
+- [x] Domain conflicts. Local fixtures only.
+- [x] Cross-tenant access attempts. Local fixtures only.
 - [x] Website publication.
 - [ ] Failed publication recovery.
 - [ ] MCP connection.
 - [x] MCP permission enforcement.
-- [ ] CMS upgrade with populated databases.
-- [ ] CMS upgrade with multiple websites.
+- [x] CMS upgrade with populated databases. Local fixtures only.
+- [x] CMS upgrade with multiple websites. Local fixtures only.
 - [ ] CMS upgrade with custom templates.
-- [ ] CMS upgrade with existing domains.
-- [ ] Failed CMS upgrade and code rollback.
+- [x] CMS upgrade with existing domains. Local fixtures only.
+- [x] Failed CMS upgrade and code rollback. Local fixtures only.
 - [x] Backup restoration.
 - [x] Individual website restoration.
 - [ ] Free-tier resource exhaustion.
 - [ ] Unavailable ZMime release service.
-- [ ] Invalid release signature.
+- [x] Invalid release signature. Local fixtures only.
 - [ ] Expired Cloudflare credentials.
 - [ ] Published website operation during CMS updates.
 

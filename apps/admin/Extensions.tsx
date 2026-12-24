@@ -28,7 +28,7 @@ export function Extensions({ site }: { site: string }) {
     });
   return (
     <>
-      <button disabled={busy} onClick={refresh}>
+      <button data-tool="extensions" disabled={busy} onClick={refresh}>
         <Blocks />
         Extensions
       </button>

@@ -123,6 +123,7 @@ export function Infrastructure() {
   return (
     <>
       <button
+        data-tool="infrastructure"
         onClick={() => {
           setOpen(true);
           void refresh();

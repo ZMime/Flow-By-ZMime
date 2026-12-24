@@ -1,2 +1,10 @@
 # Data migration policy
 Append ordered migration files and keep applied files immutable. Use the D1 migration ledger. Retry from the first unapplied version after checking the ledger and data. Expand with nullable or defaulted columns and new tables. Backfill in bounded resumable batches. Validate counts, foreign keys and read compatibility on populated copies. Contract only in a separately approved release following recovery practice. No automatic destructive schema changes. A Worker rollback does not restore data.
+
+### Rehearsing an upgrade on an offline checkpoint
+
+With Node 24, run `pnpm recovery rehearse /external/checkpoint` on a trusted checkpoint created by Flow. Allow room in the system temporary directory for a full SQLite copy. Use an isolated machine suitable for the data. The tool checks the recovery inventory before and after the rehearsal, including release objects and pointers. It requires the tables supported by the recovery reader (0036 or an older compatible checkpoint from 0023 onward).
+
+The rehearsal matches the original schema to an ordered prefix of the reviewed SQL files. It compares an existing d1_migrations ledger to that prefix and reports whether a ledger was present. A missing ledger allows a local schema comparison only. On a temporary copy each remaining migration is interrupted, rolled back and retried. The final schema, SQLite integrity, foreign keys and every pre-existing column value in the original tables are checked. No source restoration, ledger update, network request or production change is performed.
+
+An unfamiliar schema, modified migration sequence or inconsistent ledger stops the rehearsal. Preserve the checkpoint and investigate the mismatch. For a reviewed additive release, extend the migration fixtures and update the ordered name and content digest in scripts/rehearsal.mjs after reviewing the SQL. The application installer continues to exclude migration changes. A successful local rehearsal still requires operator validation of remote D1 behavior and mixed-version application compatibility.

@@ -1,4 +1,5 @@
 // Local operator tool. No Cloudflare credentials, SQL imports or writes to the source installation.
+import { rehearsal } from "./rehearsal.mjs";
 import { DatabaseSync, backup } from "node:sqlite";
 import { createHash } from "node:crypto";
 import {
@@ -216,6 +217,16 @@ export async function create(database, bucket, out) {
   );
   return verify(dir);
 }
+export async function rehearse(source) {
+  const report = await verify(source);
+  const migration = rehearsal(join(source, "flow.sqlite"));
+  const after = await verify(source);
+  requireValue(
+    JSON.stringify(report) === JSON.stringify(after),
+    "Source checkpoint changed during rehearsal.",
+  );
+  return { ...report, migration };
+}
 export async function restore(source, out) {
   const manifest = await verify(source),
     dir = destination(out, [source]);
@@ -233,15 +244,16 @@ if (
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   const [command, ...args] = process.argv.slice(2);
-  const fn = { create, verify, restore }[command];
+  const fn = { create, verify, restore, rehearse }[command];
   if (
-    !Object.hasOwn({ create, verify, restore }, command) ||
+    !Object.hasOwn({ create, verify, restore, rehearse }, command) ||
     args.length !== fn.length
   )
     throw Error(
-      "Use create DATABASE BUCKET NEW_DIRECTORY, verify DIRECTORY or restore DIRECTORY NEW_DIRECTORY",
+      "Use create DATABASE BUCKET NEW_DIRECTORY, verify DIRECTORY, rehearse DIRECTORY or restore DIRECTORY NEW_DIRECTORY",
     );
   const report = await fn(...args);
+  if (report.migration) console.log(JSON.stringify(report.migration));
   console.log(
     "Verified",
     report.sites,

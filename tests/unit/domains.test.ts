@@ -113,3 +113,96 @@ it.each([301, 302])(
     );
   },
 );
+
+import { vi } from "vitest";
+it("rejects duplicate hostname entries instead of silently reassigning a domain", () => {
+  const first = crypto.randomUUID(),
+    second = crypto.randomUUID();
+  expect(() =>
+    routing('{"one.example":"' + first + '","one.example":"' + second + '"}'),
+  ).toThrow("only once");
+  expect(() =>
+    routing(
+      '{"one.example":"' + first + '","one\\u002eexample":"' + second + '"}',
+    ),
+  ).toThrow("only once");
+});
+it("isolates shared paths by hostname, tenant and active release across switches and cache outages", async () => {
+  const a = crypto.randomUUID(),
+    b = crypto.randomUUID(),
+    v1 = crypto.randomUUID(),
+    v2 = crypto.randomUUID();
+  const map: Record<string, string> = {
+    "one.example": a,
+    "www.one.example": a,
+    "two.example": b,
+  };
+  const active: Record<string, string | null> = { [a]: v1, [b]: v1 };
+  const cached = new Map<string, Response>();
+  const cache = {
+    match: vi.fn(async (key: Request) => cached.get(key.url)?.clone()),
+    put: vi.fn(async (key: Request, value: Response) => {
+      cached.set(key.url, value);
+    }),
+  };
+  vi.stubGlobal("caches", { default: cache });
+  let reads = 0;
+  const get = async (host: string, path = "/shared") => {
+    const pending: Promise<unknown>[] = [];
+    const c = {
+      env: {
+        FLOW_DOMAINS: JSON.stringify(map),
+        BUCKET: {
+          get: async (key: string) => {
+            const site = key.split("/")[1];
+            if (key.endsWith("active.json"))
+              return {
+                json: async () => ({
+                  id: active[site],
+                  origin: "https://admin.example",
+                }),
+              };
+            reads++;
+            return { body: key };
+          },
+        },
+      },
+      req: { method: "GET", url: "https://" + host + path },
+      executionCtx: { waitUntil: (p: Promise<unknown>) => pending.push(p) },
+      notFound: () => new Response(null, { status: 404 }),
+    } as unknown as C;
+    const response = await publicRoute(c);
+    await Promise.all(pending);
+    return response;
+  };
+  try {
+    const [first, other] = await Promise.all([
+      get("one.example"),
+      get("two.example"),
+    ]);
+    expect(await first!.text()).toContain(a + "/releases/" + v1);
+    expect(await other!.text()).toContain(b + "/releases/" + v1);
+    expect(first!.headers.get("cache-control")).toBe("no-cache");
+    await get("one.example", "/shared?ref=home");
+    expect(reads).toBe(2);
+    await get("www.one.example");
+    expect(reads).toBe(3);
+    active[a] = v2;
+    expect(await (await get("one.example"))!.text()).toContain(
+      a + "/releases/" + v2,
+    );
+    map["one.example"] = b;
+    expect(await (await get("one.example"))!.text()).toContain(
+      b + "/releases/" + v1,
+    );
+    active[b] = null;
+    expect((await get("one.example"))!.status).toBe(404);
+    cache.match.mockRejectedValueOnce(Error("cache offline"));
+    cache.put.mockRejectedValueOnce(Error("cache offline"));
+    expect(await (await get("www.one.example"))!.text()).toContain(
+      a + "/releases/" + v2,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

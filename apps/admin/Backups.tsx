@@ -48,7 +48,7 @@ export function Backups({
   };
   return (
     <>
-      <button onClick={() => run(refresh)}>
+      <button data-tool="backups" onClick={() => run(refresh)}>
         <HardDriveDownload />
         Backups
       </button>

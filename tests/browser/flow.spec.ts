@@ -61,14 +61,55 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Continue");
   await fill("Workspace name", "Team");
   await fill("Website name", site.name);
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption("fr");
+  await page
+    .getByRole("combobox", { name: "Time zone", exact: true })
+    .selectOption("UTC");
+  await button("Blank");
+  await page.getByLabel("Plan a custom domain").check();
+  await page.getByLabel("Connect an MCP client").check();
+  await button("Review setup");
+  await expect(page.getByText("Domain, MCP", { exact: true })).toBeVisible();
+  await expect(page.getByText("fr", { exact: true })).toBeVisible();
+  await button("Back");
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .selectOption("en");
+  await button("Studio");
   await button("Review setup");
   await button("Create workspace");
+  await button("Plan a custom domain");
+  await expect(page.getByLabel("Custom hostname")).toBeVisible();
+  await button("Close");
+  await button("Connect an MCP client");
+  await expect(
+    page.getByRole("heading", { name: "MCP connections" }),
+  ).toBeVisible();
+  await button("Close");
+  await button("Dismiss steps");
+  await button("Websites");
   await expect(
     page.getByRole("heading", { name: "All websites" }),
   ).toBeVisible();
   await expect(page.getByText("Orchid", { exact: true })).toBeVisible({
     timeout: 7000,
   });
+  await button("Navigation");
+  await expect(
+    page.getByRole("button", { name: "Close navigation" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Navigation", exact: true }),
+  ).toBeFocused();
+  await button("Task guide");
+  await page.getByLabel("Find a task").fill("template");
+  await page.getByText("Create a website from a template").click();
+  await expect(page.getByRole("button", { name: "Open tool" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Task guide" })).toBeFocused();
   await page.setViewportSize({ width: 1400, height: 880 });
   await page.screenshot({ path: "output/playwright/websites.png" });
   await axe();
@@ -290,7 +331,7 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Save draft");
   await expect(page.getByText("v4", { exact: true })).toBeVisible();
   await button("Close designer");
-  await button("Blog");
+  await page.getByRole("tab", { name: "Blog", exact: true }).click();
   await button("New post");
   const upload = page.getByLabel("HTML or WordPress XML");
   await upload.setInputFiles({
@@ -527,7 +568,27 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await guest.request.get(path + "sites/" + b + "/search-audit")).status(),
   ).toBe(404);
-  await button("SEO audit");
+  await page.keyboard.press("Control+k");
+  const lookup = page.getByRole("combobox", { name: "Search all websites" });
+  await lookup.fill("Check website usage");
+  await lookup.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Portable backup limits" }),
+  ).toBeVisible();
+  await button("Close");
+  await page.getByRole("tab", { name: "Pages" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByRole("tab", { name: "Blog", selected: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(
+    page.getByRole("tab", { name: "Pages", selected: true }),
+  ).toBeFocused();
+  await button("Task guide");
+  await page.getByLabel("Find a task").fill("check seo");
+  await page.getByText("Check SEO", { exact: true }).click();
+  await button("Open tool");
   await expect(page.getByText(/pages eligible for the sitemap/)).toBeVisible();
   await button("Close");
   const review = await get(pub + "report");
@@ -566,7 +627,25 @@ test("installation, recovery and tenant boundaries", async ({
   ]);
   expect(reportsForHost[0]).toEqual(reportsForHost[1]);
   expect(reportsForHost[0].published).toBe(baseURL + live);
+  const planPath = pub + "domains/plan?host=WWW.example.org";
+  expect((await guest.request.get(path + planPath)).status()).toBe(404);
+  expect(
+    (await p.get(path + pub + "domains/plan?host=bad/path")).status(),
+  ).toBe(400);
+  const plans = await Promise.all([get(planPath), get(planPath)]);
+  expect(plans[0]).toEqual(plans[1]);
+  expect(plans[0]).toMatchObject({
+    configured: false,
+    role: "primary",
+    host: "www.example.org",
+  });
   await button("Domains");
+  await fill("Custom hostname", "www.example.org");
+  await button("Check mapping");
+  await expect(page.getByLabel("Mapping entry")).toHaveValue(
+    JSON.stringify({ "www.example.org": a }),
+  );
+  expect((await get(pub + "domains")).names).toEqual([]);
   await expect(page.getByText(/DNS ownership and TLS/)).toBeVisible();
   await button("Close");
   const mockedHost = "probe.example.org";
@@ -1035,6 +1114,14 @@ test("installation, recovery and tenant boundaries", async ({
   const usage = await Promise.all([get(pub + "usage"), get(pub + "usage")]);
   expect(usage[0]).toEqual(usage[1]);
   expect(usage[0].media).toBeGreaterThan(0);
+  expect((await guest.request.get(path + pub + "capacity")).status()).toBe(404);
+  const capacity = await Promise.all([
+    get(pub + "capacity"),
+    get(pub + "capacity"),
+  ]);
+  expect(capacity[0]).toEqual(capacity[1]);
+  expect(capacity[0].imagesBytes + capacity[0].fileBytes).toBe(usage[0].media);
+  expect(capacity[0].pages - capacity[0].archived).toBe(usage[0].pages);
   await page.reload();
   await button("Other");
   await button("Review websites");
@@ -1119,7 +1206,7 @@ test("installation, recovery and tenant boundaries", async ({
     400,
   );
   expect(await get(importPath)).toHaveLength(0);
-  await button("Collections");
+  await page.getByRole("tab", { name: "Collections", exact: true }).click();
   await page.getByRole("button", { name: /Inventory/ }).click();
   await page.getByText("Import records").click();
   await page.getByLabel("Records file").setInputFiles({
@@ -1159,7 +1246,7 @@ test("installation, recovery and tenant boundaries", async ({
       "content-disposition"
     ],
   ).toContain("attachment");
-  await button("Media");
+  await page.getByRole("tab", { name: "Media", exact: true }).click();
   await page.getByLabel("Image shape").selectOption("Square");
   await fill("Filter images", "Seedling");
   await page.getByLabel("Media folder").selectOption({ label: "Garden" });
@@ -1190,7 +1277,7 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Crop image");
   await button("Save crop");
   await expect(page.getByText("Crop leaf.png · 32 × 32")).toBeVisible();
-  await button("Pages");
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator("button.listing").first().click();
   await page.getByText("Page templates", { exact: true }).click();
   await page.getByText("Workspace templates", { exact: true }).click();

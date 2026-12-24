@@ -86,6 +86,7 @@ export function Modal({
   close: () => void;
   children: ReactNode;
 }) {
+  const [opener] = useState(() => document.activeElement);
   return (
     <Dialog.Root
       open
@@ -95,7 +96,25 @@ export function Modal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className="dialog" aria-describedby={undefined}>
+        <Dialog.Content
+          className="dialog"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (
+              document.querySelector('[role="dialog"]') &&
+              !opener?.closest('[role="dialog"]')
+            )
+              return;
+            if (
+              opener instanceof HTMLElement &&
+              opener.isConnected &&
+              opener !== document.body &&
+              opener.getClientRects().length
+            )
+              opener.focus();
+          }}
+        >
           <Dialog.Title>{title}</Dialog.Title>
           <Dialog.Close className="close" aria-label="Close">
             <X />

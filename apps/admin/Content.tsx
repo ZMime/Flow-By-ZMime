@@ -101,9 +101,10 @@ export default function Content({
   async function open(id: string) {
     E(await api<Page>(base + "pages/" + id));
   }
+  const sections = ["Pages", "Blog", "Media", "Collections"];
   if (editing)
     return (
-      <Suspense fallback={<p>Opening designer…</p>}>
+      <Suspense fallback={<p role="status">Opening designer…</p>}>
         <Designer
           site={site}
           page={editing}
@@ -116,13 +117,34 @@ export default function Content({
     );
   return (
     <section>
-      <div className="tabs">
+      <div className="tabs" role="tablist" aria-label="Website content">
         {[FileText, Newspaper, Image, Database].map((Icon, i) => {
-          const name = ["Pages", "Blog", "Media", "Collections"][i];
+          const name = sections[i];
           return (
             <button
               key={name}
-              aria-pressed={tab === name}
+              role="tab"
+              id={"content-tab-" + name}
+              aria-controls={"content-panel-" + name}
+              aria-selected={tab === name}
+              tabIndex={tab === name ? 0 : -1}
+              onKeyDown={(e) => {
+                const next = (
+                  {
+                    Home: 0,
+                    End: sections.length - 1,
+                    ArrowRight: (i + 1) % sections.length,
+                    ArrowLeft: (i + sections.length - 1) % sections.length,
+                  } as Record<string, number>
+                )[e.key];
+                if (typeof next !== "number") return;
+                e.preventDefault();
+                const button = document.getElementById(
+                  "content-tab-" + sections[next],
+                );
+                button?.focus();
+                button?.click();
+              }}
               onClick={() => {
                 T(name);
                 if (name === "Pages" || name === "Blog") void run(refresh);
@@ -134,313 +156,340 @@ export default function Content({
           );
         })}
       </div>
-      {tab === "Media" ? (
-        <>
-          <Files
-            base={base}
-            edit={edit}
-            focus={jump?.kind === "file" ? jump.id : undefined}
+      {sections
+        .filter((s) => s !== tab)
+        .map((s) => (
+          <div
+            key={s}
+            role="tabpanel"
+            aria-labelledby={"content-tab-" + s}
+            id={"content-panel-" + s}
+            hidden
           />
-          <Media
-            base={base}
-            edit={edit}
-            initial={jump?.kind === "image" ? jump.label : undefined}
-          />
-        </>
-      ) : tab === "Collections" ? (
-        <Suspense fallback={<p role="status">Loading collections…</p>}>
-          <Collections
-            base={base}
-            edit={edit}
-            initial={jump?.kind === "collection" ? jump.id : undefined}
-          />
-        </Suspense>
-      ) : (
-        <>
-          <div className="spread">
-            <h2>{post ? "Blog posts" : "Website pages"}</h2>
-            {edit && (
-              <button
-                className="primary"
-                onClick={() => {
-                  source(undefined);
-                  setDuplicate(undefined);
-                  if (can(site.role, "manage"))
-                    void run(async () =>
-                      setLayouts(await api(base + "layouts")),
-                    );
-                  M(true);
-                }}
-              >
-                <Plus />
-                New {post ? "post" : "page"}
-              </button>
-            )}
-          </div>
-          {pages
-            .filter((p) => p.kind === (post ? "post" : "page"))
-            .map((p) => (
-              <div className="page-row" key={p.id}>
+        ))}
+      <div
+        role="tabpanel"
+        id={"content-panel-" + tab}
+        aria-labelledby={"content-tab-" + tab}
+        tabIndex={0}
+      >
+        {tab === "Media" ? (
+          <>
+            <Files
+              base={base}
+              edit={edit}
+              focus={jump?.kind === "file" ? jump.id : undefined}
+            />
+            <Media
+              base={base}
+              edit={edit}
+              initial={jump?.kind === "image" ? jump.label : undefined}
+            />
+          </>
+        ) : tab === "Collections" ? (
+          <Suspense fallback={<p role="status">Loading collections…</p>}>
+            <Collections
+              base={base}
+              edit={edit}
+              initial={jump?.kind === "collection" ? jump.id : undefined}
+            />
+          </Suspense>
+        ) : (
+          <>
+            <div className="spread">
+              <h2>{post ? "Blog posts" : "Website pages"}</h2>
+              {edit && (
                 <button
-                  className="listing"
-                  onClick={() => run(() => open(p.id))}
-                >
-                  <FileText />
-                  <strong>{p.title}</strong>
-                  <span>/{p.slug}</span>
-                  <small>
-                    {translationStatus(p, pages, site.locale)} · v{p.version}
-                  </small>
-                  <ChevronRight />
-                </button>
-                {!p.archived && (
-                  <a
-                    href={"/api/v1/" + base + "preview/" + p.slug}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={"Team preview " + p.title}
-                  >
-                    Preview
-                  </a>
-                )}
-                {!p.archived && can(site.role, "manage") && (
-                  <button
-                    aria-label={"Page access " + p.title}
-                    onClick={() => setPolicy(p)}
-                  >
-                    {p.locked ? "Protected" : "Access"}
-                  </button>
-                )}
-                {edit && (
-                  <a
-                    aria-label={"Export JSON " + p.title}
-                    href={"/api/v1/" + base + "pages/" + p.id + "?format=json"}
-                    download
-                  >
-                    JSON
-                  </a>
-                )}
-                {edit && (
-                  <button
-                    aria-label={"Duplicate " + p.title}
-                    onClick={() => {
-                      source(undefined);
-                      setDuplicate(p);
-                      M(true);
-                    }}
-                  >
-                    <Copy />
-                  </button>
-                )}
-              </div>
-            ))}
-          {!pages.some((p) => p.kind === (post ? "post" : "page")) && (
-            <p>No {post ? "posts" : "pages"} yet.</p>
-          )}
-          {policy && (
-            <Modal
-              title={"Access · " + policy.title}
-              close={() => setPolicy(undefined)}
-            >
-              <p>
-                Protect this page or post with a separate password. It applies
-                to the next full release. Previously public copies stay public
-                until replaced. Rotating the password also changes access to an
-                existing protected release.
-              </p>
-              <p>
-                Use text and layout only. Remove images, fonts, downloads and
-                forms before publishing. Signed-in site members can still read
-                drafts and previews.
-              </p>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const password = new FormData(e.currentTarget).get(
-                    "password",
-                  );
-                  void run(async () => {
-                    await api(base + "pages/" + policy.id + "/access", {
-                      version: policy.accessVersion,
-                      enabled: true,
-                      password,
-                    });
-                    await refresh();
-                    setPolicy(undefined);
-                  });
-                }}
-              >
-                <label>
-                  New page password
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={12}
-                    maxLength={256}
-                  />
-                </label>
-                <Submit busy={busy}>
-                  {policy.locked ? "Change page password" : "Require password"}
-                </Submit>
-              </form>
-              {!!policy.locked && (
-                <button
-                  disabled={busy}
+                  className="primary"
                   onClick={() => {
-                    if (
-                      confirm(
-                        "Remove the password requirement for the next full release? The current password stops working immediately.",
-                      )
-                    )
-                      void run(async () => {
-                        await api(base + "pages/" + policy.id + "/access", {
-                          version: policy.accessVersion,
-                          enabled: false,
-                          confirm: true,
-                        });
-                        await refresh();
-                        setPolicy(undefined);
-                      });
+                    source(undefined);
+                    setDuplicate(undefined);
+                    if (can(site.role, "manage"))
+                      void run(async () =>
+                        setLayouts(await api(base + "layouts")),
+                      );
+                    M(true);
                   }}
                 >
-                  Remove protection
+                  <Plus />
+                  New {post ? "post" : "page"}
                 </button>
               )}
-              {error}
-            </Modal>
-          )}
-          {modal && (
-            <Modal
-              close={() => M(false)}
-              title={
-                duplicate
-                  ? "Duplicate draft"
-                  : post
-                    ? "New blog post"
-                    : "New page"
-              }
-            >
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget),
-                    title = String(f.get("title"));
-                  void run(async () => {
-                    const result = duplicate
-                      ? await api<{ id: string }>(
-                          base + "pages/" + duplicate.id + "/duplicate",
-                          {
-                            version: duplicate.version,
+            </div>
+            {pages
+              .filter((p) => p.kind === (post ? "post" : "page"))
+              .map((p) => (
+                <div className="page-row" key={p.id}>
+                  <button
+                    className="listing"
+                    onClick={() => run(() => open(p.id))}
+                  >
+                    <FileText />
+                    <strong>{p.title}</strong>
+                    <span>/{p.slug}</span>
+                    <small>
+                      {translationStatus(p, pages, site.locale)} · v{p.version}
+                    </small>
+                    <ChevronRight />
+                  </button>
+                  {!p.archived && (
+                    <a
+                      href={"/api/v1/" + base + "preview/" + p.slug}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={"Team preview " + p.title}
+                    >
+                      Preview
+                    </a>
+                  )}
+                  {!p.archived && can(site.role, "manage") && (
+                    <button
+                      aria-label={"Page access " + p.title}
+                      onClick={() => setPolicy(p)}
+                    >
+                      {p.locked ? "Protected" : "Access"}
+                    </button>
+                  )}
+                  {edit && (
+                    <a
+                      aria-label={"Export JSON " + p.title}
+                      href={
+                        "/api/v1/" + base + "pages/" + p.id + "?format=json"
+                      }
+                      download
+                    >
+                      JSON
+                    </a>
+                  )}
+                  {edit && (
+                    <button
+                      aria-label={"Duplicate " + p.title}
+                      onClick={() => {
+                        source(undefined);
+                        setDuplicate(p);
+                        M(true);
+                      }}
+                    >
+                      <Copy />
+                    </button>
+                  )}
+                </div>
+              ))}
+            {busy && !modal && (
+              <p role="status">Loading {post ? "posts" : "pages"}…</p>
+            )}
+            {!busy &&
+              !error &&
+              !pages.some((p) => p.kind === (post ? "post" : "page")) && (
+                <p>No {post ? "posts" : "pages"} yet.</p>
+              )}
+            {policy && (
+              <Modal
+                title={"Access · " + policy.title}
+                close={() => setPolicy(undefined)}
+              >
+                <p>
+                  Protect this page or post with a separate password. It applies
+                  to the next full release. Previously public copies stay public
+                  until replaced. Rotating the password also changes access to
+                  an existing protected release.
+                </p>
+                <p>
+                  Use text and layout only. Remove images, fonts, downloads and
+                  forms before publishing. Signed-in site members can still read
+                  drafts and previews.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const password = new FormData(e.currentTarget).get(
+                      "password",
+                    );
+                    void run(async () => {
+                      await api(base + "pages/" + policy.id + "/access", {
+                        version: policy.accessVersion,
+                        enabled: true,
+                        password,
+                      });
+                      await refresh();
+                      setPolicy(undefined);
+                    });
+                  }}
+                >
+                  <label>
+                    New page password
+                    <input
+                      type="password"
+                      name="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={12}
+                      maxLength={256}
+                    />
+                  </label>
+                  <Submit busy={busy}>
+                    {policy.locked
+                      ? "Change page password"
+                      : "Require password"}
+                  </Submit>
+                </form>
+                {!!policy.locked && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Remove the password requirement for the next full release? The current password stops working immediately.",
+                        )
+                      )
+                        void run(async () => {
+                          await api(base + "pages/" + policy.id + "/access", {
+                            version: policy.accessVersion,
+                            enabled: false,
+                            confirm: true,
+                          });
+                          await refresh();
+                          setPolicy(undefined);
+                        });
+                    }}
+                  >
+                    Remove protection
+                  </button>
+                )}
+                {error}
+              </Modal>
+            )}
+            {modal && (
+              <Modal
+                close={() => M(false)}
+                title={
+                  duplicate
+                    ? "Duplicate draft"
+                    : post
+                      ? "New blog post"
+                      : "New page"
+                }
+              >
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget),
+                      title = String(f.get("title"));
+                    void run(async () => {
+                      const result = duplicate
+                        ? await api<{ id: string }>(
+                            base + "pages/" + duplicate.id + "/duplicate",
+                            {
+                              version: duplicate.version,
+                              title,
+                              slug: (post ? "blog/" : "") + f.get("slug"),
+                            },
+                          )
+                        : await api<{ id: string }>(base + "pages", {
                             title,
                             slug: (post ? "blog/" : "") + f.get("slug"),
-                          },
-                        )
-                      : await api<{ id: string }>(base + "pages", {
-                          title,
-                          slug: (post ? "blog/" : "") + f.get("slug"),
-                          kind: post ? "post" : "page",
-                          document: await draftDocument(f, title),
-                        });
-                    await open(result.id);
-                    M(false);
-                  });
-                }}
-              >
-                {!duplicate && (
-                  <DraftImport
-                    download={download}
-                    post={post}
-                    change={source}
-                  />
-                )}
-                {!duplicate && imported === undefined && (
-                  <label>
-                    Page template
-                    <select name="template">
-                      <option value="">Heading and rich text</option>
-                      <optgroup label="Starter layouts">
-                        {templates.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </optgroup>
-                      {layouts.length > 0 && (
-                        <optgroup label="Workspace layouts">
-                          {layouts.map((l) => (
-                            <option key={l.id} value={l.id}>
-                              {l.title} · revision {l.revision}
+                            kind: post ? "post" : "page",
+                            document: await draftDocument(f, title),
+                          });
+                      await open(result.id);
+                      M(false);
+                    });
+                  }}
+                >
+                  {!duplicate && (
+                    <DraftImport
+                      download={download}
+                      post={post}
+                      change={source}
+                    />
+                  )}
+                  {!duplicate && imported === undefined && (
+                    <label>
+                      Page template
+                      <select name="template">
+                        <option value="">Heading and rich text</option>
+                        <optgroup label="Starter layouts">
+                          {templates.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
                             </option>
                           ))}
                         </optgroup>
-                      )}
-                    </select>
-                  </label>
-                )}
-                <div key={imported?.blocks[0]?.id}>
-                  <label>
-                    Title
-                    <input
-                      name="title"
-                      required
-                      maxLength={80}
-                      defaultValue={
-                        duplicate
-                          ? duplicate.title.slice(0, 73) + " (copy)"
-                          : imported?.title || ""
-                      }
-                    />
-                  </label>
-                  <label>
-                    Address after {post ? "/blog/" : "/"}
-                    <input
-                      name="slug"
-                      required
-                      defaultValue={imported?.slug}
-                      placeholder="my-story"
-                      pattern={pathPattern}
-                      maxLength={post ? 155 : 160}
-                      onChange={(e) => {
-                        e.currentTarget.value = e.currentTarget.value
-                          .toLowerCase()
-                          .normalize("NFC");
-                      }}
-                      title="Use letters, numbers and hyphens, with / between levels."
-                    />
-                  </label>
-                </div>
-                {["Use title", "Use title with Latin transliteration"].map(
-                  (label, i) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={(e) => {
-                        const form = e.currentTarget.form!;
-                        const input = form.elements.namedItem(
-                          "slug",
-                        ) as HTMLInputElement;
-                        input.value = suggestPath(
-                          String(new FormData(form).get("title") || ""),
-                          i === 1,
-                        );
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ),
-                )}
-                {error}
-                <Submit busy={busy || downloading || imported === null}>
-                  Create draft
-                </Submit>
-              </form>
-            </Modal>
-          )}
-        </>
-      )}
-      {!modal && error}
+                        {layouts.length > 0 && (
+                          <optgroup label="Workspace layouts">
+                            {layouts.map((l) => (
+                              <option key={l.id} value={l.id}>
+                                {l.title} · revision {l.revision}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    </label>
+                  )}
+                  <div key={imported?.blocks[0]?.id}>
+                    <label>
+                      Title
+                      <input
+                        name="title"
+                        required
+                        maxLength={80}
+                        defaultValue={
+                          duplicate
+                            ? duplicate.title.slice(0, 73) + " (copy)"
+                            : imported?.title || ""
+                        }
+                      />
+                    </label>
+                    <label>
+                      Address after {post ? "/blog/" : "/"}
+                      <input
+                        name="slug"
+                        required
+                        defaultValue={imported?.slug}
+                        placeholder="my-story"
+                        pattern={pathPattern}
+                        maxLength={post ? 155 : 160}
+                        onChange={(e) => {
+                          e.currentTarget.value = e.currentTarget.value
+                            .toLowerCase()
+                            .normalize("NFC");
+                        }}
+                        title="Use letters, numbers and hyphens, with / between levels."
+                      />
+                    </label>
+                  </div>
+                  {["Use title", "Use title with Latin transliteration"].map(
+                    (label, i) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={(e) => {
+                          const form = e.currentTarget.form!;
+                          const input = form.elements.namedItem(
+                            "slug",
+                          ) as HTMLInputElement;
+                          input.value = suggestPath(
+                            String(new FormData(form).get("title") || ""),
+                            i === 1,
+                          );
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ),
+                  )}
+                  {error}
+                  <Submit busy={busy || downloading || imported === null}>
+                    Create draft
+                  </Submit>
+                </form>
+              </Modal>
+            )}
+          </>
+        )}
+        {!modal && error}
+      </div>
     </section>
   );
 }

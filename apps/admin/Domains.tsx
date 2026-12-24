@@ -10,6 +10,13 @@ type Status = {
   checks: string[];
 };
 export function Domains({ site }: { site: string }) {
+  const [host, setHost] = useState("");
+  const [plan, preview] = useState<{
+    host: string;
+    entry: string;
+    role: string;
+    configured: boolean;
+  }>();
   const [results, setResults] = useState<Record<string, string>>({});
   const [data, D] = useState<Status>();
   const { busy, error, run } = useTask();
@@ -43,22 +50,106 @@ export function Domains({ site }: { site: string }) {
   }
   const load = () =>
     run(async () => {
+      preview(undefined);
       setResults({});
       D(await api("sites/" + site + "/domains"));
     });
   return (
     <>
-      <button disabled={busy} onClick={load}>
+      <button data-tool="domains" disabled={busy} onClick={load}>
         <Globe />
         Domains
       </button>
       {!data && error}
       {data && (
-        <Modal title="Domain manager" close={() => D(undefined)}>
+        <Modal
+          title="Domain manager"
+          close={() => {
+            D(undefined);
+            setHost("");
+            preview(undefined);
+          }}
+        >
           {error}
           <p>
             Website ID <code>{site}</code>
           </p>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              preview(undefined);
+              void run(async () =>
+                preview(
+                  await api(
+                    "sites/" +
+                      site +
+                      "/domains/plan?host=" +
+                      encodeURIComponent(host),
+                  ),
+                ),
+              );
+            }}
+          >
+            <label>
+              Custom hostname
+              <input
+                disabled={busy}
+                required
+                maxLength={253}
+                value={host}
+                onChange={(e) => {
+                  setHost(e.target.value);
+                  preview(undefined);
+                }}
+                placeholder="www.example.com"
+              />
+            </label>
+            <button disabled={busy}>Check mapping</button>
+            <small>
+              Checks this Flow installation only. No DNS or domain settings will
+              change.
+            </small>
+          </form>
+          {plan && (
+            <section className="guide-group" aria-label="Domain plan">
+              <p role="status">
+                {plan.host} · {plan.configured ? "Configured" : "Proposed"}{" "}
+                {plan.role}
+              </p>
+              {!plan.configured && (
+                <>
+                  <p>
+                    Share this entry with your installation operator. Merge it
+                    into FLOW_DOMAINS and preserve all other hostnames. The
+                    first hostname for this website is primary.
+                  </p>
+                  <label>
+                    Mapping entry
+                    <input
+                      readOnly
+                      value={plan.entry}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                  </label>
+                </>
+              )}
+              <ol>
+                <li>
+                  Verify domain ownership and check for existing DNS records
+                  with the account owner.
+                </li>
+                <li>
+                  Have the operator attach the hostname to this Worker and
+                  confirm an active HTTPS certificate.
+                </li>
+                <li>
+                  Refresh domains and review the published address. Check the
+                  HTTPS route after a release is active.
+                </li>
+              </ol>
+            </section>
+          )}
           <p>Configured URL · {data.expected}</p>
           <p>Published URL · {data.published ?? "Unavailable"}</p>
           {data.names.map((d) => (

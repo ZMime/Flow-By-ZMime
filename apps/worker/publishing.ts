@@ -6,6 +6,7 @@ import { readPath, pagePath } from "../../packages/engine/paths";
 import { passwordForm, protectedPages, unlock } from "./pageAccess";
 import { settings } from "./providers";
 import { checkResources, resourceHeaders } from "./resources";
+import { host as domainName } from "./routing";
 import { domainMap, siteURL, aliasTarget, domainStatus } from "./domains";
 import {
   hashBytes,
@@ -186,7 +187,7 @@ export async function publicRoute(c: C) {
       : "pages/" + (path || "_home") + ".html";
   const cache = (caches as CacheStorage & { default: Cache }).default;
   const key = new Request(url.origin + "/_flow_cache/" + dir + file);
-  const hit = await cache.match(key);
+  const hit = await cache.match(key).catch(() => undefined);
   let response = hit;
   if (!response) {
     const obj = await c.env.BUCKET.get(dir + file);
@@ -862,6 +863,39 @@ publishing.get("/releases/:release/export", exportRelease);
 publishing.get("/releases/:release/compare", compareRelease);
 publishing.get("/releases/:release/verify", verifyRelease);
 publishing.post("/releases/:release/cancel", cancelSchedule);
+publishing.get("/domains/plan", async (c) => {
+  const s = await access(c, "manage");
+  const host = domainName.safeParse(c.req.query("host")?.trim().toLowerCase());
+  if (!host.success)
+    fail(
+      400,
+      "Enter a hostname like www.example.com without a scheme, path or port.",
+    );
+  const name = host.data,
+    map = domainMap(c);
+  if (
+    name === new URL(c.req.url).hostname ||
+    name === c.env.FLOW_ADMIN_HOST?.toLowerCase() ||
+    (map[name] && map[name] !== s.id)
+  )
+    fail(
+      409,
+      "This hostname is unavailable. Ask the installation owner to review existing mappings.",
+    );
+  const primary = Object.keys(map).find((h) => map[h] === s.id);
+  const role =
+    !primary || primary === name
+      ? "primary"
+      : c.env.FLOW_ALIAS_REDIRECTS === "true"
+        ? "redirect"
+        : "alias";
+  return c.json({
+    host: name,
+    role,
+    configured: map[name] === s.id,
+    entry: JSON.stringify({ [name]: s.id }),
+  });
+});
 publishing.get("/domains", async (c) => {
   const s = await access(c, "manage");
   return c.json(await domainStatus(c, s.id));

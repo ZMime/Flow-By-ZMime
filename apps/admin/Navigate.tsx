@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { Bell, Search, ArrowUpRight } from "lucide-react";
+import { tasks, type Task } from "./tasks";
+import { BookOpen, Bell, Search, ArrowUpRight } from "lucide-react";
 import type { State, Site } from "../../packages/core";
 import {
   noticeText,
@@ -14,6 +15,7 @@ type Props = {
   go: (d: Destination) => void;
   workspace: (id: string, archived?: boolean) => void;
   action: (label: string) => void;
+  tool: (target: string) => void;
 };
 type Results<T> = { items: T[]; more: boolean };
 export default function Navigate(props: Props) {
@@ -28,6 +30,29 @@ export default function Navigate(props: Props) {
     [retry, refresh] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const term = text.trim();
+  const guide = mode === "Task guide";
+  const choices = tasks(
+    !!state.installationOwner,
+    !!state.workspaces.length,
+    current?.role,
+  );
+  function follow({ target }: Task) {
+    open("");
+    if (target === "sites") workspace("");
+    else if (target === "account") action("Account");
+    else if (target === "website") action("New website");
+    else if (target === "workspace") action("New workspace");
+    else if (target === "people") action("Collaborators");
+    else if (
+      current &&
+      (target === "pages" ||
+        target === "blog" ||
+        target === "collections" ||
+        target === "media")
+    )
+      visit(current, target);
+    else props.tool(target);
+  }
   useEffect(() => {
     if (mode === "Find and open") input.current?.focus();
   }, [mode]);
@@ -58,7 +83,7 @@ export default function Navigate(props: Props) {
     return () => document.removeEventListener("keydown", key);
   }, []);
   useEffect(() => {
-    if (!mode) return;
+    if (!mode || mode === "Task guide") return;
     let live = true;
     fail(false);
     found(undefined);
@@ -117,6 +142,10 @@ export default function Navigate(props: Props) {
     add("New workspace", "Create", () => action("New workspace"));
     if (!current && state.workspaces.length)
       add("New website", "Create", () => action("New website"));
+    for (const task of choices)
+      add(task.label, task.group + " · " + (current?.name ?? "Setup"), () =>
+        follow(task),
+      );
     for (const w of state.workspaces)
       add(w.name, "Workspace", () => workspace(w.id));
     for (const site of sites.values())
@@ -149,7 +178,7 @@ export default function Navigate(props: Props) {
     highlight(n);
     document.getElementById("jump-" + n)?.scrollIntoView({ block: "nearest" });
   }
-  const loading = !error && (search ? !!term && !results : !alerts);
+  const loading = !guide && !error && (search ? !!term && !results : !alerts);
   return (
     <>
       <button
@@ -162,6 +191,15 @@ export default function Navigate(props: Props) {
         <span>Find and open</span>
         <kbd aria-hidden="true"></kbd>
       </button>
+      <button
+        className="guide-trigger"
+        aria-label="Task guide"
+        title="Task guide"
+        onClick={() => open("Task guide")}
+      >
+        <BookOpen />
+        <span>Task guide</span>
+      </button>
       {state.workspaces.length > 0 && (
         <button
           aria-label="Notifications"
@@ -172,7 +210,66 @@ export default function Navigate(props: Props) {
       )}
       {mode && (
         <Modal title={mode} close={() => open("")}>
-          {search ? (
+          {guide ? (
+            <>
+              <p>
+                {current
+                  ? current.name + " · " + current.role
+                  : "Start with your account and workspace. Open a website for its publishing guide."}
+              </p>
+              <label>
+                Find a task
+                <input
+                  type="search"
+                  value={text}
+                  onChange={(e) => set(e.target.value)}
+                  placeholder="Try a task or feature"
+                />
+              </label>
+              {["Start", "Create", "Launch", "Maintain", "Advanced"].map(
+                (group) => {
+                  const items = choices.filter(
+                    (t) =>
+                      t.group === group &&
+                      [t.label, ...t.steps]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(term.toLowerCase()),
+                  );
+                  if (!items.length) return null;
+                  return (
+                    <section className="guide-group" key={group}>
+                      <h3>{group}</h3>
+                      {items.map((t) => (
+                        <details key={t.label}>
+                          <summary>{t.label}</summary>
+                          <ol>
+                            {t.steps.map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ol>
+                          <button onClick={() => follow(t)}>
+                            Open tool <ArrowUpRight />
+                          </button>
+                        </details>
+                      ))}
+                    </section>
+                  );
+                },
+              )}
+              {!choices.some((t) =>
+                [t.label, ...t.steps]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(term.toLowerCase()),
+              ) && (
+                <p role="status">
+                  No matching tasks. Try a shorter phrase or open another
+                  website.
+                </p>
+              )}
+            </>
+          ) : search ? (
             <>
               <input
                 ref={input}

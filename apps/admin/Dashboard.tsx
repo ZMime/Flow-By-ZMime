@@ -12,6 +12,7 @@ import { Analytics } from "./Analytics";
 import { Infrastructure } from "./Infrastructure";
 import { Updates } from "./Updates";
 import Transfer from "./Transfer";
+import { SiteCapacity } from "./Capacity";
 import { Inbox } from "./Inbox";
 import { Backups } from "./Backups";
 import { Connections } from "./Connections";
@@ -43,17 +44,42 @@ import {
   Tools,
   useTask,
 } from "./ui";
-export type Props = { state: State; load: () => Promise<void> };
-export default function Dashboard({ state, load }: Props) {
+export type Props = {
+  state: State;
+  load: () => Promise<void>;
+  nextSteps?: { id: string; domain: boolean; mcp: boolean };
+  dismiss: () => void;
+};
+export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
   const [jump, setJump] = useState<Destination>();
   const [sequence, bump] = useState(0);
   const [w, W] = useState(""),
-    [id, I] = useState(""),
+    [id, I] = useState(nextSteps?.id ?? ""),
     [q, Q] = useState(""),
     [archive, A] = useState(false),
     [modal, M] = useState(""),
     [menu, toggle] = useState(false);
   const { run, error } = useTask();
+  useEffect(() => {
+    if (menu)
+      document
+        .querySelector<HTMLButtonElement>("#dashboard-navigation .mobile")
+        ?.focus();
+  }, [menu]);
+  function openTool(target: string) {
+    const trigger = document.querySelector<HTMLButtonElement>(
+      '.dashboard button[data-tool="' + target + '"]',
+    );
+    if (trigger && !trigger.disabled) {
+      trigger.focus();
+      trigger.click();
+    } else
+      void run(async () => {
+        throw Error(
+          "This tool is busy or unavailable. Refresh your website and try again.",
+        );
+      });
+  }
   async function openCopy(siteId: string) {
     await load();
     select("");
@@ -73,12 +99,35 @@ export default function Dashboard({ state, load }: Props) {
     A(a);
     Q("");
     toggle(false);
+    document.getElementById("dashboard-content")?.focus();
   }
   return (
     <div className={"dashboard " + (menu ? "menu" : "")}>
-      <aside className="side">
+      <a className="dash-skip" href="#dashboard-content">
+        Skip to dashboard
+      </a>
+      <aside
+        id="dashboard-navigation"
+        className="side"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && menu) {
+            toggle(false);
+            document.getElementById("open-navigation")?.focus();
+          }
+        }}
+      >
+        <button
+          className="mobile"
+          aria-label="Close navigation"
+          onClick={() => {
+            toggle(false);
+            document.getElementById("open-navigation")?.focus();
+          }}
+        >
+          Close navigation
+        </button>
         <Logo />
-        <nav>
+        <nav aria-label="Workspaces and websites">
           <h3>Overview</h3>
           <button aria-pressed={!w && !archive} onClick={() => select("")}>
             <LayoutGrid />
@@ -126,10 +175,13 @@ export default function Dashboard({ state, load }: Props) {
           Sign out
         </button>
       </aside>
-      <main className="desk">
+      <main className="desk" id="dashboard-content" tabIndex={-1}>
         <header>
           <button
             className="mobile"
+            id="open-navigation"
+            aria-controls="dashboard-navigation"
+            aria-expanded={menu}
             aria-label="Navigation"
             onClick={() => toggle(!menu)}
           >
@@ -140,6 +192,7 @@ export default function Dashboard({ state, load }: Props) {
             current={current}
             workspace={select}
             action={M}
+            tool={openTool}
             go={(target) => {
               select("");
               I(target.site);
@@ -184,7 +237,15 @@ export default function Dashboard({ state, load }: Props) {
                     />
                     <Analytics site={current.id} key={"stats" + current.id} />
                     <Inbox key={"inbox" + current.id} site={current.id} />
-                    <Backups site={current.id} reload={load} />
+                    <SiteCapacity
+                      site={current.id}
+                      key={"usage" + current.id}
+                    />
+                    <Backups
+                      site={current.id}
+                      key={"backup" + current.id}
+                      reload={load}
+                    />
                     <Domains key={"domains" + current.id} site={current.id} />
                     <Extensions
                       key={"extensions" + current.id}
@@ -212,6 +273,26 @@ export default function Dashboard({ state, load }: Props) {
               {current.kind} · {current.template} · {current.locale} ·{" "}
               {current.timezone}
             </p>
+            {current.id === nextSteps?.id && can(current.role, "manage") && (
+              <section className="listing" aria-label="After setup">
+                <h2>Continue setup</h2>
+                <p>
+                  Your first draft is private. You can return to these tools
+                  from the task guide.
+                </p>
+                {nextSteps.domain && (
+                  <button onClick={() => openTool("domains")}>
+                    Plan a custom domain
+                  </button>
+                )}
+                {nextSteps.mcp && (
+                  <button onClick={() => openTool("mcp")}>
+                    Connect an MCP client
+                  </button>
+                )}
+                <button onClick={dismiss}>Dismiss steps</button>
+              </section>
+            )}
             <Publish site={current} key={"publish" + current.id} />
             <Content
               site={current}
@@ -342,7 +423,12 @@ function Manage({
   current: s,
   close,
   load,
-}: Props & { title: string; close: () => void; w: string; current?: Site }) {
+}: Pick<Props, "state" | "load"> & {
+  title: string;
+  close: () => void;
+  w: string;
+  current?: Site;
+}) {
   const [factor, F] = useState<{ configured: boolean; enabled: boolean }>();
   const [setup, Setup] = useState<{
     secret: string;

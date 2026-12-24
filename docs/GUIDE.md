@@ -392,3 +392,13 @@ Enable Turnstile on individual forms after the operator registers the site domai
 Open Infrastructure as installation owner to check public form configuration, backup failures, schedules overdue by over an hour and recent schema changes. Refresh for today's Worker estimates if configured. For CPU failures, review the Worker logs at the affected time before changing capacity. An empty report can also mean an incorrect Worker name.
 
 The draft SEO report compares at least 160 characters of normalized heading and paragraph text within the same language setting. It excludes shared headers and footers, collection pages, canonical alternatives and pages excluded from indexing. Review suggested matches before choosing a canonical URL. Redirect sources must be unique and must go directly to live pages.
+
+### Find the right tool
+
+On the last website setup screen, choose whether to plan a domain or connect an MCP client. Review the language, time zone, template and optional steps before creating your workspace. These choices open a checklist for the new private site. Dismissing it or refreshing leaves the tools available in the website dashboard.
+
+Open **Task guide** on the overview for account and workspace help. Open a website for role-specific tasks. Search for a topic, expand it and choose **Open tool**. For a shortcut, use Control+K or Command+K and enter the task name. Use arrow keys, Home and End to switch the Pages, Blog, Media and Collections tabs. On a narrow screen, Escape closes the navigation menu while focus is inside it.
+
+**Site usage** shows recorded storage, revisions and submission counts for managers. The backup meters include archived pages and all collection records. Warnings start at 80%. A full meter still fits the count limit. An over-limit website needs a separate database and object backup. File encoding and content can exceed the eight million byte snapshot limit even when individual counts fit.
+
+In **Domains**, enter only a hostname such as www.example.org and choose **Check mapping**. Share the proposed entry with the operator to merge with existing mappings. The check cannot verify DNS ownership or issue certificates. Once configured, check the active release address and use **Check HTTPS route**. In **MCP**, review registered clients, then start the connection from your chosen client and approve its permissions separately.

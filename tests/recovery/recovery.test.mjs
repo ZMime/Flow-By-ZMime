@@ -14,9 +14,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { create, verify, restore } from "../../scripts/recovery.mjs";
+import { create, verify, restore, rehearse } from "../../scripts/recovery.mjs";
 
-function sample(t) {
+function sample(t, version = 36) {
   const dir = mkdtempSync(join(tmpdir(), "flow-recovery-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const dbPath = join(dir, "source.sqlite"),
@@ -27,7 +27,8 @@ function sample(t) {
   db.exec("PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON");
   for (const file of readdirSync("migrations")
     .filter((f) => f.endsWith(".sql"))
-    .sort())
+    .sort()
+    .slice(0, version))
     db.exec(readFileSync(join("migrations", file), "utf8"));
   const html = "<form method='post'>Hello</form>",
     file = "pages/_home.html",
@@ -57,7 +58,7 @@ function sample(t) {
     mkdirSync(dirname(dest), { recursive: true });
     writeFileSync(dest, body);
   }
-  return { out, dbPath, bucket, target, key };
+  return { out, dbPath, bucket, target, key, db };
 }
 test("captures a WAL database, verifies file bytes and restores to a fresh independent directory", async (t) => {
   const { out, dbPath, bucket, target, key } = sample(t);
@@ -96,4 +97,42 @@ test("rejects an inconsistent release pointer and a nested recovery path", async
     JSON.stringify({ origin: "https://admin.example.org", id: "missing" }),
   );
   await assert.rejects(create(dbPath, bucket, out), /pointer/);
+});
+
+test("rehearses interrupted schema upgrades in independent copies and preserves published bytes", async (t) => {
+  const { db, dbPath, bucket, out } = sample(t, 23);
+  db.exec(
+    "CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY,name TEXT UNIQUE); INSERT INTO integration_keys VALUES('key','site','owner',0,'test','Example','usage',1)",
+  );
+  for (const file of readdirSync("migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .slice(0, 23))
+    db.prepare("INSERT INTO d1_migrations(name) VALUES(?)").run(file);
+  const original = await create(dbPath, bucket, out);
+  const [a, b] = await Promise.all([rehearse(out), rehearse(out)]);
+  assert.deepEqual(a, b);
+  assert.equal(a.migration.ledger, true);
+  assert.equal(a.migration.from, 23);
+  assert.equal(a.migration.to, 36);
+  assert.equal(a.migration.applied.length, 13);
+  assert.ok(a.migration.records >= 10);
+  assert.deepEqual(await verify(out), original);
+  assert.equal(db.prepare("SELECT count(*) n FROM d1_migrations").get().n, 23);
+});
+test("reports an up-to-date copy and rejects inconsistent schema history", async (t) => {
+  const { db, dbPath, bucket, out, target } = sample(t);
+  await create(dbPath, bucket, out);
+  assert.deepEqual((await rehearse(out)).migration.applied, []);
+  db.exec(
+    "CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY,name TEXT UNIQUE)",
+  );
+  await create(dbPath, bucket, target);
+  await assert.rejects(rehearse(target), /ledger/);
+});
+test("rejects unrecognized schema changes before rehearsal", async (t) => {
+  const { db, dbPath, bucket, out } = sample(t, 30);
+  db.exec("ALTER TABLE users ADD COLUMN custom TEXT");
+  await create(dbPath, bucket, out);
+  await assert.rejects(rehearse(out), /Unknown schema/);
 });

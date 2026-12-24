@@ -134,3 +134,9 @@ Site design records can reference a header and footer component by ID. The compo
 Protected forms use the release form registry on a mapped public origin. Published HTML links to a dedicated no-store, noindex page with its own script and frame policy. A digest of the release, page and block path binds the widget action. The Siteverify response must match both action and hostname. Keys remain installation settings. The release manifest records the required host for activation checks.
 
 Only the installation owner can request aggregate Worker metrics. The fixed GraphQL endpoint receives the configured account, script and UTC time bounds. The response exposes aggregate counts and a bounded status to the dashboard. An optional provider failure leaves local D1 and R2 checks available.
+
+### Task navigation and operator checks
+
+The dashboard and command palette share a role-filtered task list. Each shortcut opens an existing tool, with authorization repeated on the Worker. Optional setup actions are held in memory for the first website. The domain planner reads the existing mapping and returns only the requested site's proposed entry. The public cache separates origin, site, release and file. A cache read failure falls back to the current release in R2.
+
+The manager capacity endpoint aggregates counts and recorded sizes in one read. It shares its thresholds with the backup parser and capture code. Credentials, form answers and raw documents stay out of the response. The offline migration rehearsal runs separately from the Worker and the signed installer.

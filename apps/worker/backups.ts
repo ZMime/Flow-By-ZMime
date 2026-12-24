@@ -30,7 +30,36 @@ import {
   inspectResource,
   references,
 } from "./resources";
+import {
+  copyLimits,
+  snapshotBytes,
+  type Capacity,
+} from "../../packages/core/capacity";
 export const backups = new Hono<App>();
+backups.get("/capacity", async (c) => {
+  const site = await access(c, "manage");
+  const result = await query(
+    c,
+    `SELECT
+ (SELECT count(*) FROM pages WHERE site=s.id) pages,
+ (SELECT count(*) FROM pages WHERE site=s.id AND kind='post' AND archived=0) posts,
+ (SELECT count(*) FROM pages WHERE site=s.id AND archived=1) archived,
+ (SELECT count(*) FROM page_versions WHERE site=s.id) versions,
+ (SELECT count(*) FROM assets WHERE site=s.id) images,
+ (SELECT coalesce(sum(bytes),0) FROM assets WHERE site=s.id) imagesBytes,
+ (SELECT count(*) FROM site_resources WHERE site=s.id) files,
+ (SELECT coalesce(sum(length(data)),0) FROM site_resources WHERE site=s.id) fileBytes,
+ (SELECT count(*) FROM collections WHERE site=s.id) collections,
+ (SELECT count(*) FROM collection_items WHERE site=s.id) items,
+ (SELECT count(*) FROM form_submissions WHERE site=s.id) submissions,
+ (SELECT coalesce(sum(bytes),0) FROM backups WHERE site=s.id) backups,
+ (SELECT coalesce(sum(bytes),0) FROM releases WHERE site=s.id) releases
+ FROM sites s WHERE s.id=?`,
+    site.id,
+  ).first<Capacity>();
+  if (!result) fail(404, "Website unavailable.");
+  return c.json(result);
+});
 const checksum = (input: string | Buffer) =>
   createHash("sha256").update(input).digest("hex");
 const key = (site: string, id: string) =>
@@ -57,12 +86,12 @@ const snapshot = z.object({
         archived: z.number().int().min(0).max(1),
       }),
     )
-    .max(25),
-  images: z.array(image).max(12),
-  resources: z.array(resourceBackup).max(12).default([]),
+    .max(copyLimits.pages),
+  images: z.array(image).max(copyLimits.images),
+  resources: z.array(resourceBackup).max(copyLimits.files).default([]),
   collections: z
     .array(z.object({ id: z.uuid(), name, fields: z.string() }))
-    .max(10),
+    .max(copyLimits.collections),
   items: z
     .array(
       z.object({
@@ -71,10 +100,10 @@ const snapshot = z.object({
         data: z.string(),
       }),
     )
-    .max(40),
+    .max(copyLimits.items),
 });
 function validate(json: string, site?: string) {
-  if (Buffer.byteLength(json) > 8000000)
+  if (Buffer.byteLength(json) > snapshotBytes)
     fail(400, "Choose a Flow export up to 8 MB.");
   const data = snapshot.parse(JSON.parse(json));
   if (site && data.source !== site) fail(409, "Backup source mismatch.");
@@ -249,31 +278,35 @@ async function capture(c: Pick<C, "env">, s: Site) {
   >([
     query(
       c,
-      "SELECT kind,title,slug,document,archived,(SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site) locked FROM pages WHERE site=? LIMIT 26",
+      "SELECT kind,title,slug,document,archived,(SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site) locked FROM pages WHERE site=? LIMIT ?",
       s.id,
+      copyLimits.pages + 1,
     ),
     query(
       c,
-      "SELECT a.id,name,width,height,bytes,coalesce(folder,'') folder,coalesce(alt,'') alt FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? LIMIT 13",
+      "SELECT a.id,name,width,height,bytes,coalesce(folder,'') folder,coalesce(alt,'') alt FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? LIMIT ?",
       s.id,
+      copyLimits.images + 1,
     ),
     query(
       c,
-      "SELECT id,name,fields FROM collections WHERE site=? LIMIT 11",
+      "SELECT id,name,fields FROM collections WHERE site=? LIMIT ?",
       s.id,
+      copyLimits.collections + 1,
     ),
     query(
       c,
-      "SELECT id,collection,data FROM collection_items WHERE site=? ORDER BY rowid LIMIT 41",
+      "SELECT id,collection,data FROM collection_items WHERE site=? ORDER BY rowid LIMIT ?",
       s.id,
+      copyLimits.items + 1,
     ),
     query(c, "SELECT data FROM site_design WHERE site=?", s.id),
   ]);
   if (
-    pages.results.length > 25 ||
-    assets.results.length > 12 ||
-    collections.results.length > 10 ||
-    items.results.length > 40
+    pages.results.length > copyLimits.pages ||
+    assets.results.length > copyLimits.images ||
+    collections.results.length > copyLimits.collections ||
+    items.results.length > copyLimits.items
   )
     fail(
       400,
@@ -329,7 +362,7 @@ async function capture(c: Pick<C, "env">, s: Site) {
     items: items.results,
   };
   const json = JSON.stringify(obj);
-  if (Buffer.byteLength(json) > 8000000)
+  if (Buffer.byteLength(json) > snapshotBytes)
     fail(400, "Backup exceeds 8 MB. Use independent exports.");
   validate(json, s.id);
   return json;

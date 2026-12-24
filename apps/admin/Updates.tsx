@@ -33,6 +33,7 @@ export function Updates() {
   return (
     <>
       <button
+        data-tool="updates"
         onClick={() => {
           O(true);
           void run(refresh);

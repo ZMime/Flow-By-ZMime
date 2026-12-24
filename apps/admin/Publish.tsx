@@ -107,6 +107,7 @@ export default function Publish({ site }: { site: Site }) {
         ) : null}
         <div className="row">
           <button
+            data-tool="releases"
             onClick={() =>
               run(async () => {
                 await refresh();
@@ -118,6 +119,7 @@ export default function Publish({ site }: { site: Site }) {
             Releases
           </button>
           <button
+            data-tool="seo"
             disabled={busy}
             onClick={() =>
               run(async () => setSearch(await api(base + "search-audit")))
@@ -150,6 +152,7 @@ export default function Publish({ site }: { site: Site }) {
             </label>
           )}
           <button
+            data-tool="review"
             className="primary"
             disabled={busy}
             onClick={() =>

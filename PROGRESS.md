@@ -5,6 +5,13 @@ Apply migrations through 0036 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Guided management, capacity and migration rehearsal
+
+- Added a role-aware task guide and palette actions. Setup now offers optional domain and MCP steps on the first website. Added keyboard tab controls, a dashboard skip link, focus return and mobile navigation controls.
+- Managers can check usage, portable backup limits and proposed hostname mappings without changing provider state. Duplicate mappings are rejected. If a cache read fails, public requests can read the active release from R2.
+- Added offline schema rehearsal against a verified checkpoint and a full configuration comparison across signed upgrade and rollback. See DATA_MIGRATION_POLICY.md for scope and TESTING.md for evidence.
+- Updated the acceptance inventory to reflect new tests and previously implemented features with local evidence. Cloudflare provisioning and real client validation remain open.
+
 ## Public forms, infrastructure and release discovery
 
 - Added per-form Turnstile with a dedicated mapped-domain page, host and action validation, release checks and isolated script permissions. Ordinary forms keep their existing workflow.

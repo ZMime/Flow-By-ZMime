@@ -558,17 +558,31 @@ test("CMS relationships, display fields and isolated recovery", async ({
   await page.getByRole("option", { name: /For members.*Catalog/ }).click();
   await button("Close designer");
   await page.keyboard.press("Control+k");
+  await jump.fill("Account");
+  await jump.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Account" })).toBeVisible();
+  await button("Close");
+  for (const [tool, heading] of [
+    ["Activity", "Activity"],
+    ["People", "Collaborators"],
+    ["Backups", "Content backups"],
+  ]) {
+    await button(tool);
+    await expect(page.getByRole("dialog", { name: heading })).toBeVisible();
+    await button("Close");
+  }
+  await page.keyboard.press("Control+k");
   await jump.fill("Guides");
   await page.getByRole("option", { name: /Guides.*Catalog/ }).click();
   await expect(page.getByRole("heading", { name: "Guides" })).toBeVisible();
   await page.keyboard.press("Control+k");
   await jump.fill("Blog");
   await jump.press("Enter");
-  await button("Blog");
+  await page.getByRole("tab", { name: "Blog", exact: true }).click();
   await button("Page access For members");
   await expect(page.getByLabel("New page password")).toHaveValue("");
   await button("Close");
-  await button("Collections");
+  await page.getByRole("tab", { name: "Collections", exact: true }).click();
   await page.getByRole("button", { name: /Guides/ }).click();
   await button("New item");
   await page.getByRole("dialog").getByLabel("Cover").selectOption(asset);
@@ -1081,7 +1095,7 @@ test("CMS relationships, display fields and isolated recovery", async ({
         })
       ).json()
     ).id;
-    await button("Pages");
+    await page.getByRole("tab", { name: "Pages", exact: true }).click();
     await button("New page");
     await page.getByLabel("Page template").selectOption(layout);
     await page.locator('input[name="title"]').fill("Another article");

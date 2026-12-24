@@ -68,7 +68,8 @@ button:disabled {
   cursor: wait;
   opacity: 0.65;
 }
-button[aria-pressed="true"] {
+button[aria-pressed="true"],
+button[role="tab"][aria-selected="true"] {
   color: var(--violet);
   background: var(--tint);
 }
@@ -840,4 +841,72 @@ input[type="checkbox"] {
 }
 .jump-trigger kbd::after {
   content: "⌘ / Ctrl K";
+}
+.dash-skip {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  transform: translateY(-180%);
+  z-index: 20;
+  background: var(--bg);
+  padding: 12px;
+}
+.dash-skip:focus {
+  transform: none;
+}
+.guide-group {
+  margin-block: 1.4rem;
+}
+.guide-group h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--soft);
+}
+.guide-group details {
+  border-bottom: 1px solid var(--line);
+}
+.guide-group details[open] {
+  padding-bottom: 12px;
+}
+.guide-group summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 14px 0;
+}
+.guide-group summary::marker {
+  color: var(--violet);
+}
+.guide-group ol {
+  list-style: decimal;
+  padding-left: 1.6rem;
+  line-height: 1.55;
+}
+.guide-group li {
+  margin-bottom: 0.6rem;
+}
+.guide-group button {
+  color: var(--violet);
+  background: var(--tint);
+}
+@media (max-width: 760px) {
+  .guide-trigger span {
+    display: none;
+  }
+}
+.usage-meter {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.usage-meter progress {
+  width: 100%;
+  accent-color: var(--violet);
+  display: block;
+  height: 10px;
+  margin-block: 6px;
+}
+.usage-meter span {
+  color: var(--soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }

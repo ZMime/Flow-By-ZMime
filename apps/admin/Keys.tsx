@@ -10,7 +10,7 @@ export function Keys({ site }: { site: string }) {
   const refresh = async () => K(await api(path));
   return (
     <>
-      <button onClick={() => run(refresh)}>
+      <button data-tool="keys" onClick={() => run(refresh)}>
         <KeyRound />
         API keys
       </button>

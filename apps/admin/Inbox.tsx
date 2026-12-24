@@ -36,7 +36,11 @@ export function Inbox({ site }: { site: string }) {
   };
   return (
     <>
-      <button disabled={busy} onClick={() => run(() => show())}>
+      <button
+        data-tool="inbox"
+        disabled={busy}
+        onClick={() => run(() => show())}
+      >
         <Icon />
         Submissions
       </button>

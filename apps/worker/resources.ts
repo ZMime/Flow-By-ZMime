@@ -7,7 +7,8 @@ import type { Block } from "../../packages/engine";
 import { access, audit, query, fail, type App, type C } from "./service";
 export const resources = new Hono<App>();
 const id = z.string().regex(/^[a-f0-9]{64}\.(woff2|pdf|txt|mp4|wav)$/);
-export const resourceLimit = 2100000;
+import { copyLimits } from "../../packages/core/capacity";
+export const resourceLimit = copyLimits.fileBytes;
 const file = z.strictObject({
   name,
   data: z.base64().min(4).max(1333336),
@@ -136,7 +137,7 @@ resources.post("/files", async (c) => {
   const saved = await query(
     c,
     `INSERT OR IGNORE INTO site_resources(site,id,name,data,created)
-SELECT ?,?,?,?,? WHERE (SELECT count(*)<12 AND coalesce(sum(length(data)),0)+?<=? FROM site_resources WHERE site=?)`,
+SELECT ?,?,?,?,? WHERE (SELECT count(*)<${copyLimits.files} AND coalesce(sum(length(data)),0)+?<=? FROM site_resources WHERE site=?)`,
     s.id,
     id,
     input.name,
