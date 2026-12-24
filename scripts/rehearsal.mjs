@@ -1,5 +1,6 @@
 // Compare a verified checkpoint with historical schemas, then exercise the upgrade
 // on a disposable copy. No SQL or path supplied by the operator is executed.
+import { parseExpansion } from "./expansion.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import {
@@ -21,19 +22,22 @@ const reviewed =
 function check(ok, message) {
   if (!ok) throw Error(message);
 }
-function history() {
-  const files = readdirSync(directory)
+export function history(root = directory) {
+  const files = readdirSync(root)
     .filter((f) => f.endsWith(".sql"))
     .sort();
   const entries = files.map((name) => [
     name,
-    readFileSync(join(directory, name), "utf8"),
+    readFileSync(join(root, name), "utf8"),
   ]);
   check(
-    createHash("sha256").update(JSON.stringify(entries)).digest("hex") ===
-      reviewed,
+    createHash("sha256")
+      .update(JSON.stringify(entries.slice(0, 37)))
+      .digest("hex") === reviewed,
     "Migration history changed. Review the ordered SQL files before rehearsal.",
   );
+  for (let i = 37; i < entries.length; i++)
+    parseExpansion(...entries[i], i + 1);
   return entries;
 }
 function schema(db) {
@@ -93,8 +97,8 @@ function compare(source, candidate, tables) {
   }
   return records;
 }
-function simulate(source, candidate, reference) {
-  const entries = history(),
+function simulate(source, candidate, reference, root) {
+  const entries = history(root),
     original = schema(source);
   let version = 0;
   for (const [name, sql] of entries) {
@@ -149,7 +153,7 @@ function simulate(source, candidate, reference) {
     records: compare(source, candidate, original),
   };
 }
-export function rehearsal(file) {
+export function rehearsal(file, root = directory) {
   const folder = mkdtempSync(join(tmpdir(), "flow-schema-"));
   const opened = [];
   function open(path, readOnly = false) {
@@ -161,7 +165,7 @@ export function rehearsal(file) {
   try {
     const target = join(folder, "candidate.sqlite");
     copyFileSync(file, target);
-    return simulate(open(file, true), open(target), open(":memory:"));
+    return simulate(open(file, true), open(target), open(":memory:"), root);
   } finally {
     try {
       for (const db of opened) db.close();

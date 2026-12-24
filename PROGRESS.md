@@ -5,9 +5,21 @@ Apply migrations through 0037 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, live verification of remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Deployment template and upgrade continuity
+
+The upstream deployment check validates both links on the landing page, the README button, binding-based deployment commands and the unprovisioned configuration. Owner deployments keep their own configuration. Cloudflare provisioning remains unverified.
+
+The signed upgrade test now runs the Worker from three temporary source snapshots. It confirms that owner login, MFA, an OAuth grant with token rotation and analytics settings survive an additive local D1 update and code rollback. The test uses generated credentials, isolated storage and a simulated management transport. The database keeps the expansion after rollback.
+
+## Signed expansions and MCP clients
+
+The [signed update path](DATA_MIGRATION_POLICY.md) accepts a single generated additive migration with a verified checkpoint and default migration ledger. Operator approval covers the SQL. Apply uses a separate D1 credential and verifies the previous Worker after expansion. Local tests use a temporary fixture. No new migration, remote deployment or provider credential was added.
+
+The MCP dialog now generates client settings and checks anonymous OAuth discovery. The installed Codex CLI discovered all 76 tools with a temporary read grant and none after revocation in a fresh profile. Hosted authentication, vendor tool invocation and additional client trials remain open.
+
 ## Signed rollout and installation recovery
 
-The [rollout controller](UPDATE_POLICY.md#verified-worker-rollout) checks the signed installed tree, deployment identity, existing bindings and a verified data checkpoint. The optional owner workflow is inactive. Simulated tests cover activation, monitoring, automatic code rollback, provider rejection and competing traffic changes. The controller requires a baseline with version reporting and rejects pending migrations. No live rollout, official release or credential provisioning was performed.
+The [rollout controller](UPDATE_POLICY.md#verified-worker-rollout) checks the signed installed tree, deployment identity, existing bindings and a verified data checkpoint. The optional owner workflow is inactive. Simulated tests cover activation, monitoring, automatic code rollback, provider rejection and competing traffic changes. This first controller required a baseline with version reporting and rejected all pending migrations. No live rollout, official release or credential provisioning was performed.
 
 The [installation export](DEPLOYMENT.md#full-offline-installation-export) copies tracked application files and owner configuration alongside verified offline data. Provider secrets and live account settings need independent protection. See TESTING.md for evidence.
 

@@ -449,3 +449,9 @@ In **Domains**, check the primary and published URLs first. If the installation 
 ## If password sign-in asks you to wait
 
 Wait for the number of seconds shown before retrying. Check the email, password and current authenticator code. Moving to another network does not clear the email limit. If you enrolled a passkey, you can use it instead. Use a recovery code only when you need to reset your password.
+
+### Check an MCP connection
+
+Open your website’s **MCP** dialog and expand **Client setup and diagnostics**. Choose the client and copy its settings. For Codex, add the snippet to your client configuration and supply a short-lived access token through FLOW_MCP_TOKEN. The Claude Code command registers the server. Registration alone grants no website access.
+
+Use **Check MCP discovery** to verify the public challenge and issuer information. This check does not sign in. If it fails, check the administration URL and issuer settings. If it succeeds but tools are unavailable, check the token audience, expiry, client identity and site grant. See the [MCP guide](../MCP_SPECIFICATION.md).

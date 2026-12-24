@@ -562,6 +562,17 @@ test("CMS relationships, display fields and isolated recovery", async ({
   await jump.press("Enter");
   await expect(page.getByRole("dialog", { name: "Account" })).toBeVisible();
   await button("Close");
+  await button("MCP");
+  await page.getByText("Client setup and diagnostics").click();
+  await page.getByLabel("Client type").selectOption("Codex");
+  await expect(page.getByLabel("Connection settings")).toHaveValue(
+    /FLOW_MCP_TOKEN/,
+  );
+  await button("Check MCP discovery");
+  await expect(
+    page.getByText(/OAuth challenge and discovery verified/),
+  ).toBeVisible();
+  await button("Close");
   for (const [tool, heading] of [
     ["Activity", "Activity"],
     ["People", "Collaborators"],

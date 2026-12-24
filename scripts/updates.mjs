@@ -1,3 +1,4 @@
+import { parseExpansion } from "./expansion.mjs";
 import {
   repo,
   limit,
@@ -243,6 +244,21 @@ function stage(dir, head, m, patch, folder) {
     target.digest === m.target && version(dir, tree) === m.version,
     "Unexpected target tree",
   );
+  const schema = changed.filter((p) => p.startsWith("migrations/"));
+  const additions = [];
+  if (schema.length) {
+    const previous = inventory(dir, head).names.filter((p) =>
+      p.startsWith("migrations/"),
+    );
+    assert(
+      schema.length === 1 && !previous.includes(schema[0]),
+      "Schema or binding changes require an operator upgrade",
+    );
+    const name = schema[0].slice("migrations/".length);
+    const sql = git(dir, ["show", tree + ":" + schema[0]]).toString();
+    parseExpansion(name, sql, previous.length + 1);
+    additions.push({ name, sql });
+  }
   for (const path of changed) {
     assert(
       roots.includes(path) ||
@@ -258,13 +274,11 @@ function stage(dir, head, m, patch, folder) {
       "Protected file changed",
     );
     assert(
-      !path.startsWith("migrations/") &&
-        path !== "config/wrangler.template" &&
-        path !== "config/analytics.json",
+      path !== "config/wrangler.template" && path !== "config/analytics.json",
       "Schema or binding changes require an operator upgrade",
     );
   }
-  return { tree, changed };
+  return { tree, changed, additions };
 }
 function locked(dir, fn) {
   const path = text(dir, "rev-parse", "--absolute-git-dir");
@@ -348,7 +362,13 @@ export async function withVerifiedTree(dir, release, key, options, execute) {
       parents.length === 2,
       "Fetch the signed update and its single parent",
     );
-    const { tree } = stage(dir, parents[1], m, release.patch, folder);
+    const { tree, additions } = stage(
+      dir,
+      parents[1],
+      m,
+      release.patch,
+      folder,
+    );
     const check = () => {
       checkManifest(m);
       assert(
@@ -368,7 +388,7 @@ export async function withVerifiedTree(dir, release, key, options, execute) {
       );
     };
     check();
-    return await execute({ m, head, tree, folder, log, check });
+    return await execute({ m, head, tree, folder, log, check, additions });
   } catch (error) {
     log("rollout-failed");
     throw error;
@@ -392,13 +412,20 @@ export function install(
     const head = text(dir, "rev-parse", "HEAD");
     const folder = mkdtempSync(join(tmpdir(), "flow-update-"));
     try {
-      const { tree, changed } = stage(dir, head, m, release.patch, folder);
+      const { tree, changed, additions } = stage(
+        dir,
+        head,
+        m,
+        release.patch,
+        folder,
+      );
       const report = {
         version: m.version,
         from: m.from,
         security: m.security,
         channel: m.channel,
         changes: changed.length,
+        migrations: additions.map((x) => x.name),
         eligible: policy(m, options),
       };
       log("checked", report);

@@ -24,7 +24,10 @@ import {
   verifyInstallation,
 } from "../../scripts/recovery.mjs";
 
-function sample(t, version = 37) {
+const latest = readdirSync("migrations").filter((x) =>
+  x.endsWith(".sql"),
+).length;
+function sample(t, version = latest) {
   const dir = mkdtempSync(join(tmpdir(), "flow-recovery-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const dbPath = join(dir, "source.sqlite"),
@@ -45,7 +48,7 @@ function sample(t, version = 37) {
   db.exec(`INSERT INTO users(id,name,email,password) VALUES('owner','Owner','owner@example.org','unusable');
  INSERT INTO installations VALUES(1,'owner','https://admin.example.org',1);
  INSERT INTO workspaces VALUES('w','Studio');
- INSERT INTO sites VALUES('site','w','Draft','Blog','Blank','en','UTC',0,1),('other','w','Second','Blog','Blank','en','UTC',1,2);
+ INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,archived,created) VALUES('site','w','Draft','Blog','Blank','en','UTC',0,1),('other','w','Second','Blog','Blank','en','UTC',1,2);
  INSERT INTO releases VALUES('site','rev',1,'owner',1,10,'https://site.example.org/');
  INSERT INTO assets VALUES('site','${hash("image")}','Img',1,1,5,1);
  INSERT INTO backups VALUES('site','b',1,'${hash("{}")}',2,1,1,0);`);
@@ -122,8 +125,8 @@ test("rehearses interrupted schema upgrades in independent copies and preserves 
   assert.deepEqual(a, b);
   assert.equal(a.migration.ledger, true);
   assert.equal(a.migration.from, 23);
-  assert.equal(a.migration.to, 37);
-  assert.equal(a.migration.applied.length, 14);
+  assert.equal(a.migration.to, latest);
+  assert.equal(a.migration.applied.length, latest - 23);
   assert.ok(a.migration.records >= 10);
   assert.deepEqual(await verify(out), original);
   assert.equal(db.prepare("SELECT count(*) n FROM d1_migrations").get().n, 23);

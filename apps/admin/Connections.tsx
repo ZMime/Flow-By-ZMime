@@ -1,3 +1,9 @@
+import {
+  checkMcp,
+  clientSetup,
+  clientTypes,
+  type ClientType,
+} from "../../packages/core/mcpSetup";
 import { useState } from "react";
 import { Cable } from "lucide-react";
 import { Modal, api, useTask, Submit } from "./ui";
@@ -6,6 +12,102 @@ type Details = {
   managed: { name: string; id: string }[];
   list: { id: string; client: string; subject: string; permission: string }[];
 };
+function ClientGuide({ data }: { data: Details }) {
+  const [client, select] = useState<ClientType>("Streamable HTTP"),
+    [notice, show] = useState("");
+  const { busy, error, run } = useTask();
+  const setup = clientSetup(location.origin, client);
+  return (
+    <details className="listing">
+      <summary>Client setup and diagnostics</summary>
+      <div className="stack">
+        <label>
+          Client type
+          <select
+            value={client}
+            onChange={(e) => {
+              select(e.target.value as ClientType);
+              show("");
+            }}
+          >
+            {clientTypes.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Connection settings
+          <textarea
+            rows={client === "Codex" ? 4 : 2}
+            value={setup}
+            readOnly
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              show("");
+              await navigator.clipboard.writeText(setup);
+              show("Connection settings copied.");
+            })
+          }
+        >
+          Copy settings
+        </button>
+        {client === "Codex" ? (
+          <p>
+            Add this section to your Codex config.toml. Supply a short-lived
+            access token through FLOW_MCP_TOKEN in the client environment.
+            Restart with a fresh token when it expires.
+          </p>
+        ) : client === "Claude Code" ? (
+          <p>
+            Run this command in your project, then use /mcp to authenticate with
+            a compatible OAuth provider. This command only adds the server.
+            Client sign-in has not been verified.
+          </p>
+        ) : (
+          <p>
+            Enter this URL in a client that supports Streamable HTTP. Hosted
+            clients need a reachable HTTPS address and compatible OAuth
+            registration.
+          </p>
+        )}
+        <p>
+          Start with read access. A grant can expose private drafts. Never share
+          the setup key, recovery code or Cloudflare credentials.
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              show("");
+              show(
+                await checkMcp(
+                  location.origin,
+                  data.issuer,
+                  !!data.managed.length,
+                ),
+              );
+            })
+          }
+        >
+          Check MCP discovery
+        </button>
+        <small>
+          Checks this installation without cookies or access tokens. No tools
+          are called.
+        </small>
+        {notice && <p role="status">{notice}</p>}
+        {error}
+      </div>
+    </details>
+  );
+}
 export function Connections({
   site,
   load,
@@ -61,6 +163,9 @@ export function Connections({
       {!data && error}
       {data && (
         <Modal title="MCP connections" close={() => D(undefined)}>
+          {(data.issuer || data.managed.length > 0) && (
+            <ClientGuide data={data} />
+          )}
           {data.managed.length > 0 && (
             <section>
               <h3>Connect through Flow</h3>

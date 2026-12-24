@@ -29,12 +29,17 @@ it("preserves multiple sites and drafts across an interrupted schema upgrade and
  INSERT INTO installations VALUES(1,'u','https://admin.example.org',1);
  INSERT INTO workspaces VALUES ('w','Agency');
  INSERT INTO workspace_members VALUES ('w','u','owner');
- INSERT INTO sites VALUES('a','w','One','Blog','Studio','en','UTC',0,1),('b','w','Two','Blog','Blank','en','UTC',0,2);`);
+ INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,archived,created) VALUES('a','w','One','Blog','Studio','en','UTC',0,1),('b','w','Two','Blog','Blank','en','UTC',0,2);`);
   apply(files[1]);
   db.exec(
     `INSERT INTO pages(site,id,kind,slug,title,document,author,updated) VALUES ('a','p','page','','One','{"schema":1,"blocks":[],"description":"original","noindex":false}','u',1),('b','p','page','','Two','{"schema":1,"blocks":[],"description":"other","noindex":false}','u',1)`,
   );
-  const before = () => db.prepare("SELECT * FROM pages ORDER BY site").all();
+  const before = () =>
+    db
+      .prepare(
+        "SELECT site,id,kind,slug,title,document,version,archived,author,updated FROM pages ORDER BY site",
+      )
+      .all();
   const snapshot = before();
   expect(() => apply(files[2], true)).toThrow("interrupted");
   expect(

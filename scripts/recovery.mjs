@@ -218,9 +218,9 @@ export async function create(database, bucket, out) {
   );
   return verify(dir);
 }
-export async function rehearse(source) {
+export async function rehearse(source, root = undefined) {
   const report = await verify(source);
-  const migration = rehearsal(join(source, "flow.sqlite"));
+  const migration = rehearsal(join(source, "flow.sqlite"), root);
   const after = await verify(source);
   requireValue(
     JSON.stringify(report) === JSON.stringify(after),

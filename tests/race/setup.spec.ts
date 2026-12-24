@@ -32,6 +32,16 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       timezone: "UTC",
     },
   }));
+  for (const bad of [{ kind: "Unknown" }, { template: "Unknown" }]) {
+    const invalid = await request.post("/api/v1/setup", {
+      headers,
+      data: { ...claims[0], site: { ...claims[0].site, ...bad } },
+    });
+    expect(invalid.status()).toBe(400);
+  }
+  expect((await (await request.get("/api/v1/state")).json()).installed).toBe(
+    false,
+  );
   const results = await Promise.all(
     claims.map((data) => request.post("/api/v1/setup", { data, headers })),
   );

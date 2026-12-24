@@ -167,3 +167,9 @@ The local suite also exercises an independent HTTP client using JSON-RPC initial
 The performance report includes the workspace budget, enforcement mode, release blocking status and per-page diagnostics. CSS and inline JavaScript are measured in UTF-8 bytes. JSON-LD is excluded from executable JavaScript. The performance audit returns pages flagged by diagnostics as well as over-budget pages. Optimization suggestions use the configured budget. Only the workspace administration UI can change policy through the authenticated management endpoint.
 
 The site SEO audit shares the dashboard's draft analysis. It expands linked components, excludes protected and custom 404 pages from sitemap candidates, and returns link suggestions for indexable pages with no incoming explicit links. No external crawl is performed.
+
+## Client setup and local verification
+
+The MCP dialog offers a raw endpoint, [Codex configuration](https://developers.openai.com/codex/mcp/) or a [Claude Code registration command](https://code.claude.com/docs/en/mcp). The Codex example references FLOW_MCP_TOKEN. Use a scoped access token for this exact resource and client. The discovery check sends no cookies or bearer tokens. It checks the challenge and protected resource metadata, plus Flow authorization endpoints and S256 when managed authorization is enabled. External sign-in is a separate step.
+
+With an installed Codex CLI, run `pnpm test:codex` on Node 24. A temporary client profile uses the generated configuration with an ephemeral read grant against a local Worker. The [Codex app server](https://developers.openai.com/codex/app-server/) lists the tool catalog over stdio. A fresh client must lose discovery after revocation. The test starts no chat and makes no model requests. It covers catalog discovery only. Hosted sign-in, tool calls from vendor clients and Claude or ChatGPT interoperability still need independent tests.

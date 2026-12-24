@@ -1,6 +1,11 @@
 # Changes
 ## Unreleased
 
+- Added an upstream deployment template check and a local upgrade drill covering MFA, OAuth and analytics continuity.
+
+- Added MCP connection settings, credential-free OAuth discovery checks and a local Codex CLI compatibility test.
+- Added signed, additive D1 migration planning and guarded application with separate authorization. Existing installations need no migration for this change.
+
 - Added a separate signed Worker rollout controller, deployment health checks and guarded code rollback. The inactive owner workflow is opt-in. Anonymous installation state now reports the application version.
 - Added verified offline installation exports containing tracked application files, owner configuration, database and object copies. No migration is required.
 

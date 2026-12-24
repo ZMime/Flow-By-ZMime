@@ -18,6 +18,7 @@ const original = randomUUID(),
   candidate = randomUUID(),
   expected = randomUUID();
 type Problem =
+  | "migration"
   | "bindings"
   | "database"
   | "denied"
@@ -150,6 +151,15 @@ function fixture(problem?: Problem) {
   const client = provider(target, "sample", send as typeof fetch);
   const run = () =>
     rollout(client, {
+      migration:
+        problem === "migration"
+          ? {
+              inspect: async () => "pending",
+              apply: async () => {
+                throw Error("D1 blocked");
+              },
+            }
+          : undefined,
       expected: problem === "stale" ? randomUUID() : expected,
       from: "1.0.0",
       version: "1.0.1",
@@ -241,4 +251,11 @@ it("requires an unambiguous structured upload receipt from the intended script",
   expect(() =>
     provider({ ...target, admin: "http://localhost" }, "sample"),
   ).toThrow();
+});
+
+it("does not switch traffic after a failed D1 expansion", async () => {
+  const x = fixture("migration");
+  await expect(x.run()).rejects.toThrow("D1 blocked");
+  expect(x.calls).toEqual([]);
+  expect(x.events).not.toContain("rollout-activating");
 });

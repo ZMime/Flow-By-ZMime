@@ -3,8 +3,32 @@ Append ordered migration files and keep applied files immutable. Use the D1 migr
 
 ### Rehearsing an upgrade on an offline checkpoint
 
-With Node 24, run `pnpm recovery rehearse /external/checkpoint` on a trusted checkpoint created by Flow. Allow room in the system temporary directory for a full SQLite copy. Use an isolated machine suitable for the data. The tool checks the recovery inventory before and after the rehearsal, including release objects and pointers. It requires the tables supported by the recovery reader (0037 or an older compatible checkpoint from 0023 onward).
+With Node 24, run `pnpm recovery rehearse /external/checkpoint` on a trusted checkpoint created by Flow. Allow room in the system temporary directory for a full SQLite copy. Use an isolated machine suitable for the data. The tool checks the recovery inventory before and after the rehearsal, including release objects and pointers. It requires the tables supported by the recovery reader (0037, recognized expansions or an older compatible checkpoint from 0023 onward).
 
 The rehearsal matches the original schema to an ordered prefix of the reviewed SQL files. It compares an existing d1_migrations ledger to that prefix and reports whether a ledger was present. A missing ledger allows a local schema comparison only. On a temporary copy each remaining migration is interrupted, rolled back and retried. The final schema, SQLite integrity, foreign keys and every pre-existing column value in the original tables are checked. No source restoration, ledger update, network request or production change is performed.
 
-An unfamiliar schema, modified migration sequence or inconsistent ledger stops the rehearsal. Preserve the checkpoint and investigate the mismatch. For a reviewed additive release, extend the migration fixtures and update the ordered name and content digest in scripts/rehearsal.mjs after reviewing the SQL. The application installer continues to exclude migration changes. A successful local rehearsal still requires operator validation of remote D1 behavior and mixed-version application compatibility.
+An unfamiliar schema, modified migration sequence or inconsistent ledger stops the rehearsal. Preserve the checkpoint and investigate the mismatch.
+
+### Signing a compatible expansion
+
+The original 37 files are pinned by ordered name and content. A maintainer can append one sequential `NNNN_expand.sql` file per signed update. Generate its exact contents with `node scripts/expansion.mjs /path/to/plan.json`. For example, this plan exercises all three allowed operations.
+
+```json
+[
+  {"op":"create","table":"flow_notes","columns":[{"name":"flow_label","type":"TEXT"}]},
+  {"op":"add","table":"pages","column":{"name":"flow_priority","type":"INTEGER","default":0}},
+  {"op":"index","name":"flow_queue","table":"pages","columns":["site","flow_priority"]}
+]
+```
+
+Review and test the generated migration against old and new code before signing. Adopt a baseline with this installer first. The example is a fixture. The application still uses 0037.
+
+- Each file can contain up to eight operations. Reconstructing the SQL from its description must reproduce every byte. Handwritten SQL, edits to history, triggers, renames and destructive changes require a separate operator upgrade.
+- New tables have a non-null text primary key named id. New objects and fields use the flow_ prefix. Add columns only to pages, sites or compatible flow_ tables. Keep using named column lists for writes. Fields can be nullable or have a validated constant integer or text default. Old rows read the default without a rewrite. Derived or large backfills need a separate reviewed migration.
+- Indexes are nonunique and contain one to four distinct columns. Rehearsal checks that SQLite can build each index. Existing tables over 10,000 rows require a separate index build.
+
+### Operator checks
+
+The [rollout controller](UPDATE_POLICY.md#verified-worker-rollout) requires the default [D1 migrations ledger](https://developers.cloudflare.com/d1/reference/migrations/) for expansions. The approval digest covers the statements and checkpoint. Before traffic switches, the controller compares the installation origin, exact schema and ledger with the rehearsal, checks foreign keys and rechecks index limits. A guarded ledger insert and the expansion statements share a [D1 query batch](https://developers.cloudflare.com/api/d1/methods/query/). A fresh inspection must confirm the entire expected result. The controller also checks the previous Worker before switching traffic.
+
+After a lost response, inspect the deployment and database. A retry recognizes a fully applied expansion. Stop for investigation if the ledger or schema only partially matches. Code rollback keeps added columns and tables. Validate these behaviors in an isolated Cloudflare account before relying on them. Local tests use SQLite and Wrangler’s local D1 binding with a simulated HTTP transport.

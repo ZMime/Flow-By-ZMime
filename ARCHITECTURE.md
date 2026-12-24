@@ -168,3 +168,7 @@ Optional provider checks use fixed Cloudflare API paths, scoped bearer credentia
 The rollout CLI and signed installer share a checkout lock. The CLI replays the signed patch against the parent commit, checks the resulting tree and requires a separately approved plan. Offline recovery and schema checks precede version upload. Traffic switches use the Workers deployment API. A switch with unknown ownership is never automatically reversed. Health probes omit credentials and reject redirects. The existing anonymous state response includes the application version. No deployment credential is bound to the public Worker.
 
 The recovery export joins a verified data checkpoint with an allowlist of tracked application files and private configuration. Verification compares the application inventory, data manifest and actual object contents. Distribution of AGPL source uses a separate allowlist that excludes the owner configuration and recovery data.
+
+### Expansion boundary
+
+The installed source verifier admits a single append-only, reproducible migration. The offline rehearsal checks the pinned history, candidate schema and data on a disposable copy. The separate rollout process uses the resulting before and after schemas to gate a D1 batch and checks the old Worker again before moving traffic. No D1 management token is available to the application. See [migration policy](DATA_MIGRATION_POLICY.md).

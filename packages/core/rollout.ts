@@ -256,6 +256,7 @@ export async function rollout(
     log: RecordEvent;
     pages: string[];
     verify: () => void;
+    migration?: { inspect: () => Promise<string>; apply: () => Promise<void> };
     pause?: () => Promise<void>;
   },
 ) {
@@ -274,6 +275,7 @@ export async function rollout(
     "Stale deployment approval.",
   );
   const original = await api.bindings(before.version);
+  await options.migration?.inspect();
   const sample = await api.health(from);
   ensure(
     isDeepStrictEqual(sample.pages, options.pages),
@@ -298,6 +300,15 @@ export async function rollout(
   );
   await unchanged(api, before);
   options.verify();
+  if (options.migration) {
+    await options.migration.apply();
+    ensure(
+      isDeepStrictEqual(sample, await api.health(from)),
+      "Previous version unhealthy after expansion.",
+    );
+    await unchanged(api, before);
+    options.verify();
+  }
   log("rollout-activating", {
     previous: before.version,
     version: uploaded,

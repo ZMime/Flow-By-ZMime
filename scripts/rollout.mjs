@@ -1,4 +1,5 @@
 // Operator checkout only. The public Worker never receives a deployment token.
+import { migrationPlan, d1Updater } from "./d1-update.mjs";
 import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, writeFileSync, realpathSync, lstatSync } from "node:fs";
@@ -17,12 +18,21 @@ import {
   RolloutError,
 } from "../packages/core/rollout.ts";
 
-export async function checkpointTarget(source, account, config) {
-  const report = await rehearse(source);
-  assert(
-    !report.migration.applied.length,
-    "Pending migrations require an operator upgrade.",
-  );
+export async function checkpointTarget(
+  source,
+  account,
+  config,
+  root,
+  additions = [],
+) {
+  const report = await rehearse(source, root);
+  const migration = migrationPlan(root, additions, report.migration);
+  if (migration)
+    assert(
+      (config.d1_databases?.[0]?.migrations_table ?? "d1_migrations") ===
+        "d1_migrations",
+      "Unexpected D1 ledger.",
+    );
   const {
     name: script,
     main,
@@ -120,7 +130,12 @@ export async function checkpointTarget(source, account, config) {
       sites,
     };
     checkTarget(target);
-    return { target, pages, recovery: checksum(JSON.stringify(report)) };
+    return {
+      migration,
+      target,
+      pages,
+      recovery: checksum(JSON.stringify(report)),
+    };
   } finally {
     conn.close();
   }
@@ -161,7 +176,7 @@ export function uploadWorker(
   );
   return uploadResult(readFileSync(receipt, "utf8"), target.script);
 }
-export async function command(dir, args, env, token) {
+export async function command(dir, args, env, token, d1Token) {
   const [action, releaseDir, source] = args;
   assert(
     args.length === 3 && ["plan", "apply"].includes(action),
@@ -188,17 +203,26 @@ export async function command(dir, args, env, token) {
     release,
     env.FLOW_RELEASE_PUBLIC_KEY,
     policy,
-    async ({ m, head, tree, folder, log, check }) => {
+    async ({ m, head, tree, folder, log, check, additions }) => {
       const cfg = join(dir, "wrangler.jsonc");
       assert(lstatSync(cfg).isFile(), "Expected a local configuration file.");
       const bytes = readFileSync(cfg),
         config = JSON.parse(bytes);
-      const { target, pages, recovery } = await checkpointTarget(
+      const { migration, target, pages, recovery } = await checkpointTarget(
         checkpoint,
         env.FLOW_ROLLOUT_ACCOUNT,
         config,
+        join(dir, "migrations"),
+        additions,
       );
       const plan = {
+        migration: migration
+          ? {
+              name: migration.name,
+              statements: migration.steps,
+              pending: migration.pending,
+            }
+          : null,
         head,
         artifact: m.sha256,
         from: m.from,
@@ -229,7 +253,12 @@ export async function command(dir, args, env, token) {
       if (action === "plan") return { ...plan, approval };
       writeFileSync(join(candidate, "wrangler.jsonc"), bytes);
       const api = provider(target, token);
+      if (migration)
+        assert(d1Token && d1Token !== token, "Separate D1 token required.");
       return rollout(api, {
+        migration: migration
+          ? d1Updater(target, d1Token, migration, log)
+          : undefined,
         expected,
         from: m.from,
         version: m.version,
@@ -247,11 +276,19 @@ if (
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
   const token = process.env.FLOW_ROLLOUT_TOKEN;
+  const d1Token = process.env.FLOW_D1_ROLLOUT_TOKEN;
+  delete process.env.FLOW_D1_ROLLOUT_TOKEN;
   delete process.env.FLOW_ROLLOUT_TOKEN;
   try {
     console.log(
       JSON.stringify(
-        await command(process.cwd(), process.argv.slice(2), process.env, token),
+        await command(
+          process.cwd(),
+          process.argv.slice(2),
+          process.env,
+          token,
+          d1Token,
+        ),
         null,
         2,
       ),

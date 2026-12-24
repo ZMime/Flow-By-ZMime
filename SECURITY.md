@@ -63,3 +63,9 @@ Someone who knows an email can temporarily delay password sign-in. Passkeys and 
 ## Deployment and recovery data
 
 Only use the rollout controller in an isolated trusted owner checkout. The controller passes a scoped token to the Wrangler upload process and uses it for fixed Cloudflare API requests. The release toolchain and any processes running as the same user must be trusted. Keep approvals, backup mounts and logs inaccessible to untrusted jobs. Treat all installation exports as private and protect the inventory separately. Use the [operator policy](UPDATE_POLICY.md#verified-worker-rollout) for failed and uncertain switches.
+
+### Operator and client credentials
+
+Keep the optional D1 expansion credential separate from Worker deployment credentials. Both belong only on the trusted operator runner. Remove them after the approved run. Confirm the database identity, backup and expected migration statements. Treat any unexpected schema or ledger as a stop condition.
+
+MCP setup examples contain an endpoint and, for Codex, an environment variable name. Supply a short-lived scoped access token through the client environment. Never paste it into client configuration, diagnostics, a screenshot or a support ticket. Discovery probes omit credentials, refuse redirects and stay on the administration origin.

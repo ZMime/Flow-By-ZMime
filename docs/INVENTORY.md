@@ -11,24 +11,25 @@ Each item must work through a supported entry point, reject invalid input and pa
 - [x] Supported compatibility flags
 - [x] Supported resource bindings
 - [x] Standard build scripts
-- [ ] Standard deployment scripts
+- [x] Standard deployment scripts. Locally checked build and migration-by-binding deploy commands. Live execution pending.
 - [x] D1 migration directory
 - [x] Workers Static Assets configuration
 - [ ] Automatic resource provisioning where supported
-Never hardcode the following in deployments.
 
-- [ ] ZMime account IDs.
-- [ ] Customer account IDs.
-- [ ] Production database UUIDs.
-- [ ] Production bucket identifiers.
-- [ ] API tokens.
-- [ ] Secrets.
-- [ ] Production domains.
+Never hardcode the following in deployments. The upstream template check compares both configuration files against a reviewed neutral configuration. This check covers the template and deployment commands only.
+
+- [x] ZMime account IDs.
+- [x] Customer account IDs.
+- [x] Production database UUIDs.
+- [x] Production bucket identifiers.
+- [x] API tokens.
+- [x] Secrets.
+- [x] Production domains.
 
 ## 7. Non-technical installation experience
 
-- [ ] User visits Flow website.
-- [ ] User clicks Deploy to Cloudflare.
+- [x] User visits Flow website. Locally served landing page on desktop and mobile.
+- [x] User clicks Deploy to Cloudflare. Both links exercised with intercepted navigation. Provider steps remain unverified.
 - [ ] User signs in or creates a Cloudflare account.
 - [ ] User connects a supported Git provider if required.
 - [ ] Cloudflare provisions required infrastructure.
@@ -37,8 +38,8 @@ Never hardcode the following in deployments.
 - [x] User securely creates the first administrator.
 - [x] User creates their first workspace.
 - [x] User enters website name.
-- [ ] User selects website type.
-- [ ] User selects a starter template.
+- [x] User selects website type.
+- [x] User selects a starter template.
 - [ ] User optionally connects a custom domain.
 - [x] User opens the visual designer.
 - [x] User publishes their website.
@@ -194,7 +195,7 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 - [x] Worker version uploads. Separate operator credentials. Simulated calls only.
 - [x] Worker deployments. Separate operator credentials. Simulated calls only.
 - [x] Deployment inspection.
-- [ ] D1 migrations where required.
+- [x] D1 migrations where required. Separate opt-in operator token. Local simulated API only.
 - [ ] Global API keys.
 - [ ] Super Administrator access.
 - [ ] Billing management.
@@ -754,10 +755,10 @@ Example paths cover authored slugs, canonical metadata and internal links.
 ## 20. Native MCP integration
 
 - [ ] ChatGPT.
-- [ ] Codex.
+- [x] Codex. Local CLI discovery and revocation with a short-lived token. Hosted sign-in and invocation remain untested.
 - [ ] Claude.
 - [ ] Claude Code.
-- [ ] Other standards-compatible MCP clients.
+- [x] Other standards-compatible MCP clients. Local SDK and independent JSON-RPC requests.
 
 ### Authentication
 
@@ -1072,7 +1073,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 
 ### Default update mechanism
 
-Worker deployment checks cover the separate operator controller with simulated provider and HTTPS responses. No remote activation or rollback has been tested. The controller allows code-only upgrades with a verified current schema.
+Worker deployment checks cover the separate operator controller with simulated provider and HTTPS responses. No remote activation or rollback has been tested. A signed release can append one bounded D1 expansion after rehearsal. Tests use SQLite and local D1 with a simulated API transport.
 
 - [x] Discover official releases. Bounded GitHub discovery and direct approved tag lookup with pinned signature checks. Official publication remains pending.
 - [x] Verify signatures.
@@ -1081,7 +1082,7 @@ Worker deployment checks cover the separate operator controller with simulated p
 - [x] Preserve resource identifiers. Source upgrade and rollback with fixture configuration.
 - [x] Validate compatibility.
 - [x] Create recovery checkpoints.
-- [ ] Apply safe migrations.
+- [x] Apply safe migrations. One signed expansion with a matching ledger and verified checkpoint.
 - [x] Upload a new Worker version.
 - [x] Validate deployment.
 - [x] Activate the new version.
@@ -1093,7 +1094,7 @@ Worker deployment checks cover the separate operator controller with simulated p
 
 ## 29. Mandatory data preservation
 
-Local preservation checks compare the database and file inventories of populated offline fixtures across signed source installation and rollback. They check stored bytes. Provider state, production credentials and runtime compatibility on Cloudflare remain unverified.
+Local checks compare database and file inventories of populated offline fixtures across signed installation and rollback. A separate local Worker test reuses D1 and Durable Object storage through the same sequence. Provider state, production credentials and runtime compatibility on Cloudflare remain unverified.
 
 - [x] D1 database identifiers. Byte-for-byte local configuration comparison during signed installation and rollback.
 - [x] R2 bucket identifiers. Byte-for-byte local configuration comparison during signed installation and rollback.
@@ -1102,7 +1103,7 @@ Local preservation checks compare the database and file inventories of populated
 - [ ] DNS records.
 - [ ] SSL configuration.
 - [x] User accounts.
-- [ ] Authentication configuration.
+- [x] Authentication configuration. Local MFA enrollment, session persistence and fresh login with the same key.
 - [x] Website content.
 - [x] Blog posts.
 - [x] CMS collections.
@@ -1115,18 +1116,18 @@ Local preservation checks compare the database and file inventories of populated
 - [x] SEO metadata.
 - [x] Redirects.
 - [x] Form submissions.
-- [ ] MCP authorizations. Stored connection fixture preserved. Full OAuth grant continuity remains open.
-- [ ] Analytics configuration.
+- [x] MCP authorizations. Local OAuth grant, rotation and revocation across upgrade and rollback.
+- [x] Analytics configuration. Existing local Durable Object settings and version preserved.
 - [x] Website release history.
-- [ ] User settings.
+- [x] User settings. Local profile fields and MFA state. Browser-local preferences were not exercised during rollback.
 - [x] Backups.
 
 ## 30. Database migration policy
 
-- [ ] Create new tables.
-- [ ] Add compatible columns.
-- [ ] Add validated indexes.
-- [ ] Backfill new fields safely.
+- [x] Create new tables. Generated flow_ tables with a text primary key.
+- [x] Add compatible columns. Nullable or constant defaults on supported tables.
+- [x] Add validated indexes. Bounded nonunique indexes with up to four columns.
+- [ ] Backfill new fields safely. Constant defaults apply to old rows. A resumable rewrite of stored values remains open.
 - [ ] Renaming columns.
 - [ ] Changing column types.
 - [ ] Rebuilding tables.
@@ -1345,7 +1346,7 @@ Local preservation checks compare the database and file inventories of populated
 - [x] Authentication tests.
 - [x] Authorization tests.
 - [x] Tenant isolation tests.
-- [ ] MCP compatibility tests.
+- [x] MCP compatibility tests. Local Codex discovery, SDK and HTTP workflows. Hosted provider coverage is pending.
 - [x] Database migration tests.
 - [x] Backup and restore tests.
 - [x] Update and rollback tests. Local fixtures only.
@@ -1366,7 +1367,7 @@ Local preservation checks compare the database and file inventories of populated
 - [x] Cross-tenant access attempts. Local fixtures only.
 - [x] Website publication.
 - [ ] Failed publication recovery.
-- [ ] MCP connection.
+- [x] MCP connection. Temporary local OAuth and Codex CLI grants.
 - [x] MCP permission enforcement.
 - [x] CMS upgrade with populated databases. Local fixtures only.
 - [x] CMS upgrade with multiple websites. Local fixtures only.

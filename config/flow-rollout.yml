@@ -50,6 +50,7 @@ jobs:
           FLOW_APPROVE_VERSION: ${{ inputs.version }}
           FLOW_ROLLOUT_APPROVAL: ${{ inputs.approval }}
           FLOW_ROLLOUT_TOKEN: ${{ inputs.approval != '' && secrets.FLOW_ROLLOUT_TOKEN || '' }}
+          FLOW_D1_ROLLOUT_TOKEN: ${{ inputs.approval != '' && vars.FLOW_ENABLE_D1_EXPANSION == 'true' && secrets.FLOW_D1_ROLLOUT_TOKEN || '' }}
           ENABLED: ${{ vars.FLOW_ENABLE_ROLLOUT }}
         run: |
           mode=plan

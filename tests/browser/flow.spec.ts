@@ -62,6 +62,9 @@ test("installation, recovery and tenant boundaries", async ({
   await fill("Workspace name", "Team");
   await fill("Website name", site.name);
   await page
+    .getByRole("combobox", { name: "Website type", exact: true })
+    .selectOption(site.kind);
+  await page
     .getByRole("combobox", { name: "Language", exact: true })
     .selectOption("fr");
   await page
@@ -79,6 +82,8 @@ test("installation, recovery and tenant boundaries", async ({
     .selectOption("en");
   await button("Studio");
   await button("Review setup");
+  await expect(page.getByText(site.kind, { exact: true })).toBeVisible();
+  await expect(page.getByText(site.template, { exact: true })).toBeVisible();
   await button("Create workspace");
   await button("Plan a custom domain");
   await expect(page.getByLabel("Custom hostname")).toBeVisible();
@@ -128,7 +133,9 @@ test("installation, recovery and tenant boundaries", async ({
     JSON.parse((await import("node:fs")).readFileSync("package.json", "utf8"))
       .version,
   );
-  const a = (await state()).sites[0].id;
+  const firstSite = (await state()).sites[0];
+  expect(firstSite).toMatchObject({ kind: site.kind, template: site.template });
+  const a = firstSite.id;
   const workspace = (await (await post("workspaces", { name: "Other" })).json())
     .id;
   const b = (

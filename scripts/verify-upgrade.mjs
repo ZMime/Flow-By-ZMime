@@ -1,3 +1,5 @@
+import { continuity, snapshotWorker } from "./continuity.mjs";
+import { expansion } from "./expansion.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync } from "node:fs";
 import { command, uploadWorker } from "./rollout.mjs";
@@ -39,6 +41,11 @@ try {
           x,
         ),
     );
+  const baseline = readdirSync("migrations")
+    .filter((n) => n.endsWith(".sql"))
+    .sort();
+  const number = String(baseline.length + 1).padStart(4, "0");
+  const migration = number + "_expand.sql";
   for (const root of [build, client]) {
     mkdirSync(root);
     for (const path of paths) {
@@ -75,7 +82,34 @@ try {
       git(root, "commit", "-qm", version);
     };
     put("1.0.0");
-    if (root === build) put("1.0.1");
+    if (root === build) {
+      writeFileSync(
+        join(root, "migrations", migration),
+        expansion([
+          {
+            op: "create",
+            table: "flow_notes_" + number,
+            columns: [{ name: "flow_label", type: "TEXT" }],
+          },
+          {
+            op: "add",
+            table: "pages",
+            column: {
+              name: "flow_priority_" + number,
+              type: "INTEGER",
+              default: 0,
+            },
+          },
+          {
+            op: "index",
+            name: "flow_queue_" + number,
+            table: "pages",
+            columns: ["site", "flow_priority_" + number],
+          },
+        ]),
+      );
+      put("1.0.1");
+    }
   }
   const { privateKey, publicKey } = generateKeyPairSync("ed25519", {
     privateKeyEncoding: { format: "pem", type: "pkcs8" },
@@ -104,13 +138,18 @@ try {
     .filter((name) => name.endsWith(".sql"))
     .sort())
     db.exec(readFileSync(join("migrations", file), "utf8"));
+  db.exec(
+    "CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)",
+  );
+  for (const name of baseline)
+    db.prepare("INSERT INTO d1_migrations(name) VALUES(?)").run(name);
   const site = "00000000-0000-4000-8000-000000000321",
     releaseId = "00000000-0000-4000-8000-000000000987";
   const home = Buffer.from("<h1>Public release</h1>");
   db.exec(`INSERT INTO users(id,name,email,password) VALUES('owner','Owner','owner@example.org','unusable');
   INSERT INTO installations VALUES(1,'owner','https://owner.example',1);
   INSERT INTO workspaces VALUES('w','Studio');
-  INSERT INTO sites VALUES('${site}','w','Example','Blog','Blank','en','UTC',0,1);
+  INSERT INTO sites(id,workspace,name,kind,template,locale,timezone,archived,created) VALUES('${site}','w','Example','Blog','Blank','en','UTC',0,1);
   INSERT INTO releases VALUES('${site}','${releaseId}',1,'owner',1,10,'https://site.example/');`);
   db.prepare("INSERT INTO release_contents VALUES(?,?,?)").run(
     site,
@@ -156,14 +195,9 @@ try {
     ["page", ""],
     ["post", "journal"],
   ]) {
-    db.prepare("INSERT INTO pages VALUES(?,?,?,?,?,?,1,0,'owner',1)").run(
-      site,
-      crypto.randomUUID(),
-      kind,
-      slug,
-      kind,
-      doc,
-    );
+    db.prepare(
+      "INSERT INTO pages(site,id,kind,slug,title,document,version,archived,author,updated) VALUES(?,?,?,?,?,?,1,0,'owner',1)",
+    ).run(site, crypto.randomUUID(), kind, slug, kind, doc);
   }
   db.exec("INSERT INTO workspace_members VALUES('w','owner','owner')");
   db.prepare("INSERT INTO collections VALUES(?,?,?,?)").run(
@@ -226,6 +260,7 @@ try {
   const original = await create(database, objects, checkpoint);
   const backups = join(temp, "installer-checkpoints");
   mkdirSync(backups);
+  const previousWorker = snapshotWorker(client, join(temp, "previous-worker"));
   const next = install(client, release, publicKey, {
     apply: true,
     recovery: { database, objects, destination: backups },
@@ -274,6 +309,9 @@ try {
   };
   const plan = await command(client, ["plan", folder, checkpoint], env);
   assert.equal(plan.sites, 1);
+  assert.equal(plan.migration.name, migration);
+  assert.equal(plan.migration.pending, true);
+  assert.equal(plan.migration.statements.length, 3);
   assert.equal(plan.configuration, checksum(config));
   assert.equal(plan.head, next.commit);
   await assert.rejects(
@@ -313,6 +351,10 @@ try {
   console.log(
     "Verified offline rollout planning, recovery checks, approval denial and a simulated upload receipt.",
   );
+  const candidateWorker = snapshotWorker(
+    client,
+    join(temp, "installed-worker"),
+  );
   rollback(client, next.commit);
   assert.deepEqual(
     await create(database, objects, join(temp, "after-rollback")),
@@ -326,6 +368,7 @@ try {
   console.log(
     "Verified signed installation, preservation of the owner configuration and exact source rollback.",
   );
+  await continuity(previousWorker, candidateWorker, client);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

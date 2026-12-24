@@ -1,5 +1,9 @@
 # Installation guide
 
+## Before distributing the public template
+
+Maintainers can run `pnpm check:template` in an unprovisioned checkout. The upstream Verify workflow checks the reviewed Worker settings, placeholder resource names, binding-based deploy command and [Deploy to Cloudflare](https://developers.cloudflare.com/workers/platform/deploy-buttons/) links. It prints no configuration values and contacts no deployment service. Treat any mismatch as a reason to inspect the upstream template before distributing it. The check is specific to the public repository. Preserve the generated IDs in provisioned copies.
+
 ## Preview only
 Use an empty test account. The button asks Cloudflare to copy the repository into your Git account, build the admin and provision resources in your Cloudflare account. Git access lets Workers Builds read and deploy that copy. Use a unique Worker name, fresh D1 database and fresh R2 bucket. Never select a production database for a trial. Review [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [R2 pricing](https://developers.cloudflare.com/r2/pricing/) first. Stop if billing or storage activation needs approval.
 
