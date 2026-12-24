@@ -3,6 +3,10 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Dialog focus regression
+
+GitHub run 51608316411 failed during Home navigation from Blog to Pages after closing a dialog. After guarding deferred focus restoration, the full local suite below passed again, including returning to the Task guide trigger on Escape and navigating the content tabs with ArrowRight and Home.
+
 ## Export isolation and form controls
 
 - Local checks passed for formatting, TypeScript, 161 unit tests, 14 update and recovery tests, production build, Worker dry run and 13 static performance fixtures. Signed installation preserved the owner configuration and restored exact source on rollback. The production dependency audit reported no known vulnerabilities.

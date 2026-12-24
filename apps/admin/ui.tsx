@@ -101,6 +101,10 @@ export function Modal({
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
+            // Dialog cleanup is deferred. Preserve focus if the user moved on.
+            const active = document.activeElement;
+            if (active && active !== document.body && active.isConnected)
+              return;
             if (
               document.querySelector('[role="dialog"]') &&
               !opener?.closest('[role="dialog"]')

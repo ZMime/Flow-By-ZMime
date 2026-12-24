@@ -5,6 +5,10 @@ Apply migrations through 0037 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Dialog focus
+
+Deferred dialog cleanup now preserves a new focus target when the user has already moved on. The original trigger still receives focus when focus falls back to the document.
+
 ## Customized exports and accessible forms
 
 Publishers can edit and validate custom code for a verified release in Releases → Customize ZIP. Shared and individual page snippets compile locally into a separate static archive. Protected placeholders and the error page stay unchanged. Hosted releases still use the standard renderer. Save a settings file to reuse edits across sessions.
