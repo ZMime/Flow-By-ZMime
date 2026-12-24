@@ -191,8 +191,8 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 
 ### Application updates
 
-- [ ] Worker version uploads.
-- [ ] Worker deployments.
+- [x] Worker version uploads. Separate operator credentials. Simulated calls only.
+- [x] Worker deployments. Separate operator credentials. Simulated calls only.
 - [x] Deployment inspection.
 - [ ] D1 migrations where required.
 - [ ] Global API keys.
@@ -1072,6 +1072,8 @@ Example paths cover authored slugs, canonical metadata and internal links.
 
 ### Default update mechanism
 
+Worker deployment checks cover the separate operator controller with simulated provider and HTTPS responses. No remote activation or rollback has been tested. The controller allows code-only upgrades with a verified current schema.
+
 - [x] Discover official releases. Bounded GitHub discovery and direct approved tag lookup with pinned signature checks. Official publication remains pending.
 - [x] Verify signatures.
 - [x] Download verified release artifacts.
@@ -1080,42 +1082,44 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] Validate compatibility.
 - [x] Create recovery checkpoints.
 - [ ] Apply safe migrations.
-- [ ] Upload a new Worker version.
-- [ ] Validate deployment.
-- [ ] Activate the new version.
-- [ ] Monitor health.
-- [ ] Roll back code if required.
+- [x] Upload a new Worker version.
+- [x] Validate deployment.
+- [x] Activate the new version.
+- [x] Monitor health.
+- [x] Roll back code if required.
 
 ### Update policies
 
 
 ## 29. Mandatory data preservation
 
+Local preservation checks compare the database and file inventories of populated offline fixtures across signed source installation and rollback. They check stored bytes. Provider state, production credentials and runtime compatibility on Cloudflare remain unverified.
+
 - [x] D1 database identifiers. Byte-for-byte local configuration comparison during signed installation and rollback.
 - [x] R2 bucket identifiers. Byte-for-byte local configuration comparison during signed installation and rollback.
 - [x] Existing Worker resource bindings. Byte-for-byte local configuration comparison during signed installation and rollback.
-- [ ] Custom domains.
+- [x] Custom domains. Local route and hostname configuration only.
 - [ ] DNS records.
 - [ ] SSL configuration.
-- [ ] User accounts.
+- [x] User accounts.
 - [ ] Authentication configuration.
-- [ ] Website content.
-- [ ] Blog posts.
-- [ ] CMS collections.
-- [ ] Media.
-- [ ] Website designs.
+- [x] Website content.
+- [x] Blog posts.
+- [x] CMS collections.
+- [x] Media.
+- [x] Website designs.
 - [ ] Custom CSS.
 - [ ] Custom JavaScript.
-- [ ] Templates.
-- [ ] Components.
-- [ ] SEO metadata.
-- [ ] Redirects.
-- [ ] Form submissions.
-- [ ] MCP authorizations.
+- [x] Templates.
+- [x] Components.
+- [x] SEO metadata.
+- [x] Redirects.
+- [x] Form submissions.
+- [ ] MCP authorizations. Stored connection fixture preserved. Full OAuth grant continuity remains open.
 - [ ] Analytics configuration.
-- [ ] Website release history.
+- [x] Website release history.
 - [ ] User settings.
-- [ ] Backups.
+- [x] Backups.
 
 ## 30. Database migration policy
 
@@ -1136,7 +1140,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] Manual backups.
 - [x] Site-specific backups.
 - [x] Workspace backups. Bounded workspace ZIP.
-- [ ] Full installation exports.
+- [x] Full installation exports. Private offline application, configuration, DB and object copies. External provider state and secret storage remain independent.
 - [x] Database recovery. Offline SQLite restoration into a new directory.
 - [x] Media manifests.
 - [x] Published release backups. Verified original files and release metadata.
@@ -1366,7 +1370,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] MCP permission enforcement.
 - [x] CMS upgrade with populated databases. Local fixtures only.
 - [x] CMS upgrade with multiple websites. Local fixtures only.
-- [ ] CMS upgrade with custom templates.
+- [x] CMS upgrade with custom templates. Local workspace layout fixture.
 - [x] CMS upgrade with existing domains. Local fixtures only.
 - [x] Failed CMS upgrade and code rollback. Local fixtures only.
 - [x] Backup restoration.
@@ -1375,7 +1379,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [ ] Unavailable ZMime release service.
 - [x] Invalid release signature. Local fixtures only.
 - [x] Expired Cloudflare credentials. Simulated authorization failures in provider monitoring.
-- [ ] Published website operation during CMS updates.
+- [x] Published website operation during CMS updates. Simulated homepage checks before and after traffic changes. Field measurements remain open.
 
 ## 41. Performance acceptance criteria
 

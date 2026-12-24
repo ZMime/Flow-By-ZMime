@@ -382,3 +382,32 @@ test("blocks operator-only changes before offline signing", () => {
   assert.throws(() => prepareRelease(publisher, "HEAD^"), /operator upgrade/);
   assert(!existsSync(join(publisher, "output/releases/1.0.1")));
 });
+
+import { withVerifiedTree } from "../../scripts/updates.mjs";
+test("rollout rechecks the exact signed parent, patch and tree while excluding competing writers", async () => {
+  const { user, release } = fixture();
+  install(user, release, publicKey, { apply: true }, () => {});
+  const run = (work, assets = release) =>
+    withVerifiedTree(user, assets, publicKey, {}, work);
+  await run(async ({ check, head }) => {
+    assert.equal(head, git(user, "rev-parse", "HEAD"));
+    await assert.rejects(
+      run(() => {}),
+      /EEXIST/,
+    );
+    assert.throws(() => rollback(user, head), /EEXIST/);
+    check();
+  });
+  await assert.rejects(
+    run(() => assert.fail(), { ...release, patch: Buffer.from("different") }),
+    /checksum/,
+  );
+  await assert.rejects(
+    run(() => assert.fail(), { ...release, signature: Buffer.alloc(64) }),
+  );
+  writeFileSync(join(user, "apps/page.ts"), "different");
+  await assert.rejects(
+    run(() => assert.fail()),
+    /clean checkout/,
+  );
+});

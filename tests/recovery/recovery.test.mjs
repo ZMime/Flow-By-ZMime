@@ -14,7 +14,15 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { create, verify, restore, rehearse } from "../../scripts/recovery.mjs";
+import { execFileSync } from "node:child_process";
+import {
+  create,
+  verify,
+  restore,
+  rehearse,
+  exportInstallation,
+  verifyInstallation,
+} from "../../scripts/recovery.mjs";
 
 function sample(t, version = 37) {
   const dir = mkdtempSync(join(tmpdir(), "flow-recovery-"));
@@ -135,4 +143,63 @@ test("rejects unrecognized schema changes before rehearsal", async (t) => {
   db.exec("ALTER TABLE users ADD COLUMN custom TEXT");
   await create(dbPath, bucket, out);
   await assert.rejects(rehearse(out), /Unknown schema/);
+});
+
+test("installation export excludes local state and detects changed code, extra files and missing objects", async (t) => {
+  const { out, dbPath, bucket, target, key } = sample(t);
+  const source = join(dirname(out), "checkout");
+  mkdirSync(source);
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: source, stdio: "pipe" });
+  git("init", "-q");
+  for (const file of [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "apps/worker/index.ts",
+    "index.html",
+    "scripts/recovery.mjs",
+    "config/wrangler.template",
+    "LICENSE",
+    "wrangler.jsonc",
+  ]) {
+    mkdirSync(dirname(join(source, file)), { recursive: true });
+    writeFileSync(join(source, file), readFileSync(file));
+  }
+  git("add", ".");
+  git(
+    "-c",
+    "user.email=qa@example.org",
+    "-c",
+    "user.name=QA",
+    "commit",
+    "-qm",
+    "sample",
+  );
+  writeFileSync(join(source, ".dev.vars"), "excluded");
+  writeFileSync(join(source, "untracked.log"), "not included");
+  const initial = await create(dbPath, bucket, out);
+  await assert.rejects(
+    exportInstallation(out, source, join(source, "nested")),
+    /separate/,
+  );
+  assert.deepEqual(await exportInstallation(out, source, target), initial);
+  assert(!existsSync(join(target, "application/.dev.vars")));
+  assert(!existsSync(join(target, "application/.git")));
+  assert(!existsSync(join(target, "application/untracked.log")));
+  const file = join(target, "application/wrangler.jsonc");
+  writeFileSync(file, "changed");
+  await assert.rejects(verifyInstallation(target), /mismatch/);
+  writeFileSync(file, readFileSync("wrangler.jsonc"));
+  writeFileSync(join(target, "extra"), "unexpected");
+  await assert.rejects(verifyInstallation(target), /Unexpected/);
+  rmSync(join(target, "extra"));
+  rmSync(join(target, "data/objects", key));
+  await assert.rejects(verifyInstallation(target), /damaged/);
+  writeFileSync(join(source, "index.html"), "different");
+  await assert.rejects(
+    exportInstallation(out, source, target + "-dirty"),
+    /unchanged/,
+  );
+  assert.deepEqual(await verify(out), initial);
 });

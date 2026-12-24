@@ -3,7 +3,13 @@
 ## Current preview
 Apply migrations through 0037 for MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
 
-[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+[The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, live verification of remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+
+## Signed rollout and installation recovery
+
+The [rollout controller](UPDATE_POLICY.md#verified-worker-rollout) checks the signed installed tree, deployment identity, existing bindings and a verified data checkpoint. The optional owner workflow is inactive. Simulated tests cover activation, monitoring, automatic code rollback, provider rejection and competing traffic changes. The controller requires a baseline with version reporting and rejects pending migrations. No live rollout, official release or credential provisioning was performed.
+
+The [installation export](DEPLOYMENT.md#full-offline-installation-export) copies tracked application files and owner configuration alongside verified offline data. Provider secrets and live account settings need independent protection. See TESTING.md for evidence.
 
 ## Password sign-in limits
 

@@ -322,6 +322,64 @@ export function validateCandidate(dir, tree, folder) {
       timeout: 180000,
     });
 }
+// Recreate the signed source transition independently of local history logs.
+// Hold the same checkout lock as install and rollback across asynchronous I/O.
+export async function withVerifiedTree(dir, release, key, options, execute) {
+  const path = text(dir, "rev-parse", "--absolute-git-dir");
+  const lock = join(path, "flow-update.lock");
+  writeFileSync(lock, String(process.pid), { flag: "wx", mode: 0o600 });
+  let folder;
+  const log = (event, fields = {}) =>
+    appendFileSync(
+      join(path, "flow-history.jsonl"),
+      JSON.stringify({ time: new Date().toISOString(), event, ...fields }) +
+        "\n",
+      { mode: 0o600, flush: true },
+    );
+  try {
+    folder = mkdtempSync(join(tmpdir(), "flow-rollout-"));
+    const m = authenticate(release.data, release.signature, key);
+    assert(policy(m, options), "Release is outside installation policy");
+    const head = text(dir, "rev-parse", "HEAD");
+    const parents = text(dir, "rev-list", "--parents", "-n", "1", head).split(
+      " ",
+    );
+    assert(
+      parents.length === 2,
+      "Fetch the signed update and its single parent",
+    );
+    const { tree } = stage(dir, parents[1], m, release.patch, folder);
+    const check = () => {
+      checkManifest(m);
+      assert(
+        text(dir, "rev-parse", "HEAD") === head &&
+          text(dir, "rev-parse", "HEAD^{tree}") === tree &&
+          !text(dir, "status", "--porcelain"),
+        "Expected a clean checkout of the exact signed update",
+      );
+      assert(
+        !text(
+          dir,
+          "for-each-ref",
+          "--format=%(refname)",
+          "refs/flow/blocked/" + m.sha256,
+        ) || options.approve === m.version,
+        "Reverted release requires approval",
+      );
+    };
+    check();
+    return await execute({ m, head, tree, folder, log, check });
+  } catch (error) {
+    log("rollout-failed");
+    throw error;
+  } finally {
+    try {
+      if (folder) rmSync(folder, { recursive: true, force: true });
+    } finally {
+      unlinkSync(lock);
+    }
+  }
+}
 export function install(
   dir,
   release,

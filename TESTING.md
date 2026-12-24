@@ -3,6 +3,13 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Operator rollout and full installation export
+
+- Formatting, strict TypeScript, the production build and Wrangler dry run passed locally. The suite passed 183 unit tests, 16 recovery and update tests, 10 domain operator tests, 13 static performance fixtures and eight Chromium scenarios. The expanded signed upgrade rehearsal passed separately. The earlier Lighthouse zero-blocking-time issues remain open.
+- The rollout unit suite uses an injected Cloudflare API and anonymous HTTP transport. It tests known and changed resource bindings, health gates, authorization failure, split traffic, competing deployment IDs, mismatched recovery content, failed activation responses, three consecutive healthy samples, verified rollback and unhealthy rollback. The signed tree tests reject modified checkouts, unsigned substitutions and concurrent installer or rollback access.
+- The signed upgrade drill builds an owner clone with a separate Worker configuration. SQLite and object fixtures include a workspace layout, design data, pages, post, collection, form response, MCP connection, backup, media and an active release. It compares the original inventory with the installer checkpoint and copies after installation and rollback. This checks byte preservation on local copies. It does not measure live traffic or perform a remote migration.
+- The drill also runs the rollout plan, rejects an incorrect approval, simulates Wrangler's structured upload receipt and checks that only one writer can export to a new directory. Other recovery tests reject missing bytes, unexpected files, modified configuration, nested output and dirty tracked source. The optional GitHub template was parsed locally as YAML. No owner workflow or live deployment ran.
+
 ## Password sign-in limits
 
 - The final local run passed 165 unit tests, 14 recovery and update tests, 10 operator tests, 13 performance fixtures and eight Chromium scenarios. Formatting, strict TypeScript, build, Worker dry run and signed installation and rollback also passed.

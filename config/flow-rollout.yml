@@ -1,0 +1,66 @@
+# Copy only into a protected private owner repository. See UPDATE_POLICY.md.
+name: Flow Worker rollout
+on:
+  workflow_dispatch:
+    inputs:
+      deployment:
+        description: Current Cloudflare deployment UUID
+        required: true
+        type: string
+      approval:
+        description: Exact plan digest to deploy. Leave empty for a plan only.
+        required: false
+        type: string
+      version:
+        description: Optional exact application version for manual update policy
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: flow-source-updates
+  cancel-in-progress: false
+jobs:
+  operator:
+    if: github.repository != 'ZMime/Flow-By-ZMime' && github.event.repository.private && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, flow-operator]
+    environment: flow-rollouts
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require the reviewed commit and owner toolchain
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 9.15.2
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check release and checkpoint before any traffic switch
+        env:
+          RELEASE: ${{ vars.FLOW_RELEASE_DIRECTORY }}
+          RECOVERY: ${{ vars.FLOW_RECOVERY_CHECKPOINT }}
+          FLOW_RELEASE_PUBLIC_KEY: ${{ vars.FLOW_RELEASE_PUBLIC_KEY }}
+          FLOW_ROLLOUT_ACCOUNT: ${{ vars.FLOW_ROLLOUT_ACCOUNT }}
+          FLOW_CHANNEL: ${{ vars.FLOW_CHANNEL || 'stable' }}
+          FLOW_UPDATE_POLICY: ${{ vars.FLOW_UPDATE_POLICY || 'security' }}
+          FLOW_EXPECTED_DEPLOYMENT: ${{ inputs.deployment }}
+          FLOW_APPROVE_VERSION: ${{ inputs.version }}
+          FLOW_ROLLOUT_APPROVAL: ${{ inputs.approval }}
+          FLOW_ROLLOUT_TOKEN: ${{ inputs.approval != '' && secrets.FLOW_ROLLOUT_TOKEN || '' }}
+          ENABLED: ${{ vars.FLOW_ENABLE_ROLLOUT }}
+        run: |
+          mode=plan
+          if [ -n "$FLOW_ROLLOUT_APPROVAL" ]; then
+            test "$ENABLED" = true
+            mode=apply
+          fi
+          node --experimental-strip-types scripts/rollout.mjs "$mode" "$RELEASE" "$RECOVERY"
+      - name: Record operator history
+        if: always()
+        run: |
+          if [ -f .git/flow-history.jsonl ]; then
+            cat .git/flow-history.jsonl
+          fi

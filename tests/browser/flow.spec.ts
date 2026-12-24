@@ -124,6 +124,10 @@ test("installation, recovery and tenant boundaries", async ({
   await axe();
   expect((await post("setup", { ...claim, key })).status()).toBe(409);
   const state = async () => (await p.get(path + "state")).json();
+  expect((await state()).version).toBe(
+    JSON.parse((await import("node:fs")).readFileSync("package.json", "utf8"))
+      .version,
+  );
   const a = (await state()).sites[0].id;
   const workspace = (await (await post("workspaces", { name: "Other" })).json())
     .id;

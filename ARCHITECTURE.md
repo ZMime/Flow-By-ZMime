@@ -162,3 +162,9 @@ The admin requests a verified ZIP through the existing publisher export route an
 ## Domain monitoring and review sites
 
 Optional provider checks use fixed Cloudflare API paths, scoped bearer credentials, bounded listings and validated response fields. No provider call runs in public request routing. The operator CLI shares parsing and inspection code and uses local DNS and a per-host directory lock. No new database tables or required bindings are introduced. Review mode is assigned per hostname on separate website IDs, applies to temporary routes and enforces read-only responses after cache lookup. Release storage and publishing permissions are unchanged.
+
+## Operator rollout and offline export
+
+The rollout CLI and signed installer share a checkout lock. The CLI replays the signed patch against the parent commit, checks the resulting tree and requires a separately approved plan. Offline recovery and schema checks precede version upload. Traffic switches use the Workers deployment API. A switch with unknown ownership is never automatically reversed. Health probes omit credentials and reject redirects. The existing anonymous state response includes the application version. No deployment credential is bound to the public Worker.
+
+The recovery export joins a verified data checkpoint with an allowlist of tracked application files and private configuration. Verification compares the application inventory, data manifest and actual object contents. Distribution of AGPL source uses a separate allowlist that excludes the owner configuration and recovery data.

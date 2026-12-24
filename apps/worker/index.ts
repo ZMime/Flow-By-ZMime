@@ -251,6 +251,7 @@ api.get("/notifications", notifications);
 api.get("/state", async (c) => {
   const user = c.get("user");
   return c.json({
+    version,
     installed: !!c.get("origin"),
     brand: z.string().trim().min(1).max(32).safeParse(c.env.FLOW_BRAND).data,
     federated: !!c.env.FLOW_LOGIN_OIDC,

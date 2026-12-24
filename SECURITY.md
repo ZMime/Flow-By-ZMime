@@ -59,3 +59,7 @@ Only the installation owner with site management rights can request provider che
 After the existing network check, password sign-in reserves one of eight attempts per normalized email over a ten-minute window. This preview default applies before user lookup. Failed password checks and incomplete second factors retain a slot. A successful session releases its own reservation. A 429 response includes Retry-After and repeated blocked requests do not postpone the reset. The attempts table stores a domain-separated email digest. Treat these identifiers as sensitive.
 
 Someone who knows an email can temporarily delay password sign-in. Passkeys and recovery remain separately available, subject to their own checks. Verified recovery clears the email limit. Existing sessions remain usable during throttling.
+
+## Deployment and recovery data
+
+Only use the rollout controller in an isolated trusted owner checkout. The controller passes a scoped token to the Wrangler upload process and uses it for fixed Cloudflare API requests. The release toolchain and any processes running as the same user must be trusted. Keep approvals, backup mounts and logs inaccessible to untrusted jobs. Treat all installation exports as private and protect the inventory separately. Use the [operator policy](UPDATE_POLICY.md#verified-worker-rollout) for failed and uncertain switches.

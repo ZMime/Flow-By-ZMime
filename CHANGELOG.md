@@ -1,6 +1,9 @@
 # Changes
 ## Unreleased
 
+- Added a separate signed Worker rollout controller, deployment health checks and guarded code rollback. The inactive owner workflow is opt-in. Anonymous installation state now reports the application version.
+- Added verified offline installation exports containing tracked application files, owner configuration, database and object copies. No migration is required.
+
 - Password sign-in now limits unsuccessful and in-progress attempts per normalized email across networks. A successful recovery clears the email limit.
 
 - Added optional installation-owner deployment history and domain diagnostics. Operators can validate mappings, check DNS delegation and explicitly attach or detach a production Worker domain. See [operator commands](DEPLOYMENT.md#domain-operator-commands) before use.

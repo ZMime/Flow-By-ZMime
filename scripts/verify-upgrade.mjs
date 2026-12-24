@@ -1,3 +1,13 @@
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync } from "node:fs";
+import { command, uploadWorker } from "./rollout.mjs";
+import {
+  create,
+  verify,
+  exportInstallation,
+  verifyInstallation,
+} from "./recovery.mjs";
+import { checksum } from "./release-checks.mjs";
 import { signReviewed } from "./offline-sign.mjs";
 // Exercise the real installer without credentials, remotes, or persistent signing keys.
 import {
@@ -85,14 +95,232 @@ try {
   distribute(build, "verify-release", "HEAD^", release, publicKey);
   const before = git(client, "rev-parse", "HEAD^{tree}");
   const config = readFileSync(join(client, "wrangler.jsonc"));
-  const next = install(client, release, publicKey, { apply: true });
+  // Exercise the offline rollout plan against an independent owner checkpoint.
+  const database = join(temp, "sample.sqlite"),
+    objects = join(temp, "objects"),
+    checkpoint = join(temp, "recovery");
+  const db = new DatabaseSync(database);
+  for (const file of readdirSync("migrations")
+    .filter((name) => name.endsWith(".sql"))
+    .sort())
+    db.exec(readFileSync(join("migrations", file), "utf8"));
+  const site = "00000000-0000-4000-8000-000000000321",
+    releaseId = "00000000-0000-4000-8000-000000000987";
+  const home = Buffer.from("<h1>Public release</h1>");
+  db.exec(`INSERT INTO users(id,name,email,password) VALUES('owner','Owner','owner@example.org','unusable');
+  INSERT INTO installations VALUES(1,'owner','https://owner.example',1);
+  INSERT INTO workspaces VALUES('w','Studio');
+  INSERT INTO sites VALUES('${site}','w','Example','Blog','Blank','en','UTC',0,1);
+  INSERT INTO releases VALUES('${site}','${releaseId}',1,'owner',1,10,'https://site.example/');`);
+  db.prepare("INSERT INTO release_contents VALUES(?,?,?)").run(
+    site,
+    releaseId,
+    JSON.stringify({
+      files: [{ key: "pages/_home.html", hash: checksum(home) }],
+    }),
+  );
+  const layout = JSON.stringify({
+    format: "flow-layout",
+    schema: 1,
+    revision: 2,
+    title: "Example layout",
+    blocks: [
+      {
+        id: releaseId,
+        parent: null,
+        tag: "h1",
+        text: "Welcome",
+        style: {},
+        tablet: {},
+        mobile: {},
+      },
+    ],
+  });
+  db.prepare("INSERT INTO workspace_layouts VALUES(?,?,?,?,?,?)").run(
+    "w",
+    releaseId,
+    "Example layout",
+    2,
+    layout,
+    1,
+  );
+  const asset = Buffer.from("fixture-media"),
+    backup = Buffer.from('{"version":1}');
+  const doc = JSON.stringify({
+    schema: 1,
+    description: "Fixture search description",
+    noindex: false,
+    blocks: JSON.parse(layout).blocks,
+  });
+  for (const [kind, slug] of [
+    ["page", ""],
+    ["post", "journal"],
+  ]) {
+    db.prepare("INSERT INTO pages VALUES(?,?,?,?,?,?,1,0,'owner',1)").run(
+      site,
+      crypto.randomUUID(),
+      kind,
+      slug,
+      kind,
+      doc,
+    );
+  }
+  db.exec("INSERT INTO workspace_members VALUES('w','owner','owner')");
+  db.prepare("INSERT INTO collections VALUES(?,?,?,?)").run(
+    site,
+    "catalog",
+    "Catalog",
+    '[{"key":"title","type":"text"}]',
+  );
+  db.prepare("INSERT INTO collection_items VALUES(?,?,?,?,1)").run(
+    site,
+    "catalog",
+    "item",
+    '{"title":"Example"}',
+  );
+  db.prepare("INSERT INTO site_design VALUES(?,1,?,'owner',1)").run(
+    site,
+    JSON.stringify({
+      redirects: [{ from: "old", to: "journal", status: 301 }],
+      components: [
+        { id: releaseId, name: "Heading", blocks: JSON.parse(layout).blocks },
+      ],
+    }),
+  );
+  db.prepare(
+    "INSERT INTO mcp_connections VALUES(?,?,'owner','https://issuer.example','example','local-test','read')",
+  ).run(crypto.randomUUID(), site);
+  db.prepare(
+    "INSERT INTO release_forms VALUES(?,?,'page','block','','{}')",
+  ).run(site, releaseId);
+  db.prepare(
+    "INSERT INTO form_submissions VALUES(?,?,?,'page','block',1,?)",
+  ).run(site, crypto.randomUUID(), releaseId, '{"answer":"Example"}');
+  db.prepare("INSERT INTO assets VALUES(?,?,?,1,1,?,1)").run(
+    site,
+    checksum(asset),
+    "Fixture",
+    asset.length,
+  );
+  db.prepare("INSERT INTO backups VALUES(?,'saved',1,?,?,2,1,1)").run(
+    site,
+    checksum(backup),
+    backup.length,
+  );
+  db.close();
+  const base = join(objects, "sites", site);
+  const pages = join(base, "releases", releaseId, "pages");
+  mkdirSync(pages, { recursive: true });
+  writeFileSync(join(pages, "_home.html"), home);
+  writeFileSync(
+    join(base, "active.json"),
+    JSON.stringify({ origin: "https://owner.example", id: releaseId }),
+  );
+  for (const [name, body] of [
+    ["media/" + checksum(asset), asset],
+    ["backups/saved.json", backup],
+  ]) {
+    mkdirSync(dirname(join(base, name)), { recursive: true });
+    writeFileSync(join(base, name), body);
+  }
+  const original = await create(database, objects, checkpoint);
+  const backups = join(temp, "installer-checkpoints");
+  mkdirSync(backups);
+  const next = install(client, release, publicKey, {
+    apply: true,
+    recovery: { database, objects, destination: backups },
+  });
   assert.ok(next.installed);
   assert.equal(
     JSON.parse(readFileSync(join(client, "wrangler.jsonc"))).name,
     "flow-test-owner",
   );
   assert.deepEqual(readFileSync(join(client, "wrangler.jsonc")), config);
+
+  const captured = join(backups, readdirSync(backups)[0], "checkpoint");
+  assert.deepEqual(await verify(captured), original);
+  assert.deepEqual(
+    await create(database, objects, join(temp, "after-install")),
+    original,
+  );
+
+  const bundle = join(temp, "installation");
+  const exports = await Promise.allSettled([
+    exportInstallation(checkpoint, client, bundle),
+    exportInstallation(checkpoint, client, bundle),
+  ]);
+  assert.equal(exports.filter((x) => x.status === "fulfilled").length, 1);
+  const verified = await verifyInstallation(bundle);
+  assert.equal(verified.releases, 1);
+  assert.deepEqual(
+    readFileSync(join(bundle, "application/wrangler.jsonc")),
+    config,
+  );
+  const snapshot = new DatabaseSync(join(bundle, "data/flow.sqlite"), {
+    readOnly: true,
+  });
+  assert.equal(
+    snapshot.prepare("SELECT data FROM workspace_layouts").get().data,
+    layout,
+  );
+  snapshot.close();
+  console.log(
+    "Verified a competing installation export, custom layout, release bytes and owner configuration.",
+  );
+  const env = {
+    FLOW_ROLLOUT_ACCOUNT: "a".repeat(32),
+    FLOW_EXPECTED_DEPLOYMENT: releaseId,
+    FLOW_RELEASE_PUBLIC_KEY: publicKey,
+  };
+  const plan = await command(client, ["plan", folder, checkpoint], env);
+  assert.equal(plan.sites, 1);
+  assert.equal(plan.configuration, checksum(config));
+  assert.equal(plan.head, next.commit);
+  await assert.rejects(
+    command(client, ["apply", folder, checkpoint], {
+      ...env,
+      FLOW_ROLLOUT_APPROVAL: "incorrect",
+    }),
+    /approval/,
+  );
+  const receipt = uploadWorker(
+    client,
+    temp,
+    { account: env.FLOW_ROLLOUT_ACCOUNT, script: plan.script },
+    "fixture",
+    (file, args, options) => {
+      assert.deepEqual(args, [
+        "versions",
+        "upload",
+        "--config",
+        "wrangler.jsonc",
+        "--name",
+        "flow-test-owner",
+      ]);
+      assert.equal(options.env.CLOUDFLARE_API_TOKEN, "fixture");
+      writeFileSync(
+        options.env.WRANGLER_OUTPUT_FILE_PATH,
+        JSON.stringify({
+          type: "version-upload",
+          version: 1,
+          worker_name: plan.script,
+          version_id: releaseId,
+        }),
+      );
+    },
+  );
+  assert.equal(receipt, releaseId);
+  console.log(
+    "Verified offline rollout planning, recovery checks, approval denial and a simulated upload receipt.",
+  );
   rollback(client, next.commit);
+  assert.deepEqual(
+    await create(database, objects, join(temp, "after-rollback")),
+    original,
+  );
+  console.log(
+    "Verified matching database and object inventories before installation, at checkpoint, after installation and after source rollback.",
+  );
   assert.deepEqual(readFileSync(join(client, "wrangler.jsonc")), config);
   assert.equal(git(client, "rev-parse", "HEAD^{tree}"), before);
   console.log(

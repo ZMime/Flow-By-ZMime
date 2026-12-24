@@ -1,4 +1,5 @@
 // Local operator tool. No Cloudflare credentials, SQL imports or writes to the source installation.
+import { execFileSync } from "node:child_process";
 import { rehearsal } from "./rehearsal.mjs";
 import { DatabaseSync, backup } from "node:sqlite";
 import { createHash } from "node:crypto";
@@ -239,18 +240,149 @@ export async function restore(source, out) {
     copy(join(source, key), join(dir, key));
   return verify(dir);
 }
+const sourceFiles =
+  /^(?:(?:apps|packages|tests|scripts)\/[a-zA-Z0-9_/-]+(?:\.[a-zA-Z0-9_-]+)*\.(?:mjs|mts|ts|tsx|css)|migrations\/[\w-]+\.sql|public\/flow\.svg|config\/(?:analytics\.json|flow-(?:updates|rollout)\.yml|wrangler\.template)|index\.html|package\.json|pnpm-(?:lock|workspace)\.yaml|tsconfig\.json|(?:vite|playwright)\.config\.ts|lighthouserc\.json|LICENSE|wrangler\.jsonc)$/;
+const required = [
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "apps/worker/index.ts",
+  "index.html",
+  "scripts/recovery.mjs",
+  "config/wrangler.template",
+  "LICENSE",
+  "wrangler.jsonc",
+];
+async function application(root) {
+  const files = list(root);
+  requireValue(
+    required.every((x) => files.includes(x)) &&
+      files.every((x) => sourceFiles.test(x)),
+    "Unexpected or incomplete application source.",
+  );
+  const pkg = JSON.parse(readFileSync(join(root, "package.json")));
+  requireValue(
+    pkg.name === "flow-by-zmime" && typeof pkg.version === "string",
+    "Invalid Flow application.",
+  );
+  const entries = [];
+  for (const key of files)
+    entries.push({ key, sha256: await hash(join(root, key)) });
+  return { version: pkg.version, entries };
+}
+export async function verifyInstallation(source) {
+  const receipt = join(source, "installation.json");
+  regular(receipt);
+  const expected = JSON.parse(readFileSync(receipt, "utf8"));
+  requireValue(
+    lstatSync(source).isDirectory() &&
+      readdirSync(source).sort().join(",") ===
+        "application,data,installation.json",
+    "Unexpected installation folder.",
+  );
+  const app = await application(join(source, "application"));
+  const data = join(source, "data");
+  requireValue(
+    lstatSync(data).isDirectory() &&
+      readdirSync(data).sort().join(",") ===
+        "flow.sqlite,manifest.json,objects",
+    "Unexpected data folder.",
+  );
+  const report = await verify(data);
+  const actual = {
+    format: 1,
+    application: app,
+    manifest: await hash(join(data, "manifest.json")),
+  };
+  requireValue(
+    JSON.stringify(actual) === JSON.stringify(expected),
+    "Installation export mismatch.",
+  );
+  return report;
+}
+export async function exportInstallation(source, checkout, out) {
+  const report = await verify(source);
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: checkout,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trimEnd();
+  requireValue(
+    realpathSync(checkout) ===
+      realpathSync(git("rev-parse", "--show-toplevel")),
+    "Choose the Flow checkout root.",
+  );
+  const revision = git("rev-parse", "HEAD");
+  const clean = () =>
+    requireValue(
+      git("rev-parse", "HEAD") === revision &&
+        !git("status", "--porcelain", "--untracked-files=no"),
+      "Use an unchanged application checkout.",
+    );
+  clean();
+  const names = git("ls-tree", "-rz", "--name-only", "HEAD")
+    .split("\0")
+    .filter((k) => sourceFiles.test(k));
+  requireValue(
+    required.every((k) => names.includes(k)),
+    "Required tracked application files are missing.",
+  );
+  const root = destination(out, [source, checkout]);
+  const app = join(root, "application");
+  for (const key of names) {
+    const file = join(checkout, key);
+    requireValue(
+      realpathSync(file) === join(realpathSync(checkout), key),
+      "Refusing linked source files.",
+    );
+    copy(file, join(app, key));
+  }
+  const data = join(root, "data");
+  const restored = await restore(source, data);
+  requireValue(
+    JSON.stringify(restored) === JSON.stringify(report),
+    "Checkpoint changed during export.",
+  );
+  const inventory = await application(app);
+  for (const { key, sha256 } of inventory.entries)
+    requireValue(
+      (await hash(join(checkout, key))) === sha256,
+      "Application changed during export.",
+    );
+  clean();
+  writeFileSync(
+    join(root, "installation.json"),
+    JSON.stringify(
+      {
+        format: 1,
+        application: inventory,
+        manifest: await hash(join(data, "manifest.json")),
+      },
+      null,
+      2,
+    ) + "\n",
+    { flag: "wx", mode: 0o600 },
+  );
+  return verifyInstallation(root);
+}
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
   const [command, ...args] = process.argv.slice(2);
-  const fn = { create, verify, restore, rehearse }[command];
-  if (
-    !Object.hasOwn({ create, verify, restore, rehearse }, command) ||
-    args.length !== fn.length
-  )
+  const commands = {
+    create,
+    verify,
+    restore,
+    rehearse,
+    export: exportInstallation,
+    "verify-export": verifyInstallation,
+  };
+  const fn = commands[command];
+  if (!Object.hasOwn(commands, command) || args.length !== fn.length)
     throw Error(
-      "Use create DATABASE BUCKET NEW_DIRECTORY, verify DIRECTORY, rehearse DIRECTORY or restore DIRECTORY NEW_DIRECTORY",
+      "Use create DATABASE BUCKET NEW_DIRECTORY, verify DIRECTORY, rehearse DIRECTORY, restore DIRECTORY NEW_DIRECTORY, export DIRECTORY CHECKOUT NEW_DIRECTORY or verify-export DIRECTORY",
     );
   const report = await fn(...args);
   if (report.migration) console.log(JSON.stringify(report.migration));

@@ -54,3 +54,37 @@ A maintainer can prepare and review a compatible update on a build machine witho
 4. Return only flow.sig to the original version directory. Run `pnpm update:flow verify-release PREVIOUS_COMMIT` in the clean release checkout. Proceed through the existing tag and draft approval process only after verification.
 
 The offline signer does not run candidate code or contact GitHub. A successful local rehearsal does not authorize publication or deploy a Worker.
+
+## Verified Worker rollout
+
+The optional controller is for an existing owner-managed installation. It has been tested with a local build and simulated provider traffic. The public Worker cannot run it. Plan and apply are separate commands. Do not enable this path alongside Workers Builds, another deployment workflow or a second operator. Cloudflare deployment writes and external dashboard actions do not share a lock.
+
+### Before planning
+
+- Use a dedicated, trusted checkout on Node 24 with Git, tar and pnpm 9.15.2. Install dependencies using the frozen lockfile. Require a protected branch and review changes before running them with access to the operator environment.
+- Start from an installed version that reports its package version in the anonymous Flow state response. Older installations need a manual baseline upgrade first. Complete any D1 or Durable Object migrations independently. This path handles signed, code-only updates and leaves migrations, DNS, routes, schedules and website publication alone.
+- Obtain a fresh, consistent [recovery checkpoint](DEPLOYMENT.md#offline-operator-drill) outside the checkout. Verify its installation origin and source account. The controller checks the bytes and schema, but cannot establish whether an offline export is recent or exhaustive. Keep independent backups of your secrets. Pause content publication and configuration edits during the rollout.
+- Use the exact clean commit produced by the signed installer and fetch its parent. Keep the verified release directory with flow.json, flow.sig and flow.patch outside the checkout. Set the same public key, channel and policy used for installation. A release requiring manual version approval still needs FLOW_APPROVE_VERSION.
+- Use a tracked, provisioned wrangler.jsonc in plain JSON format with explicit DB and BUCKET identifiers, ASSETS and preview URLs disabled. The configuration and all custom domain mappings must match the active installation. Custom build hooks, service bindings, deployment environments and pending migrations are unsupported.
+- Set FLOW_ROLLOUT_ACCOUNT to the installation account ID and FLOW_EXPECTED_DEPLOYMENT to the exact current deployment UUID from Infrastructure or the [deployment list](https://developers.cloudflare.com/api/workers/deployments/methods/list/). This is distinct from the version UUID. Start with a single version receiving all traffic.
+
+### Plan and apply
+
+1. Without any deployment token, run `pnpm rollout plan RELEASE_DIRECTORY CHECKPOINT_DIRECTORY`. The controller checks the signed patch against the parent, reproduces the entire Git tree, rehearses the database, verifies release pointers and rebuilds the candidate in a temporary checkout. It runs tests and a Wrangler dry run. Dependency installation may require registry access. Planning does not call the Cloudflare deployment API.
+2. Review the account, Worker, admin origin, deployment ID, commit, site count, recovery and configuration checksums. Keep the plan private. After explicit owner approval, supply the returned approval digest as FLOW_ROLLOUT_APPROVAL for this run only. The digest binds the inputs but cannot authenticate the person granting approval. Enforce that boundary using the protected environment.
+3. Only for an authorized live switch, provide a separate short-lived FLOW_ROLLOUT_TOKEN scoped to Workers Scripts Write on the target account and run `pnpm rollout apply RELEASE_DIRECTORY CHECKPOINT_DIRECTORY`. Use a trusted runner and a separate secret manager. Never put this token in Flow, a file in the repository or a command argument.
+4. The controller repeats planning, checks DB, BUCKET and ASSETS against the live version, checks anonymous installation health and owner access denial, and compares every active homepage with its offline digest. It uses [Wrangler version upload](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/) and checks the structured version receipt. The new version must have the same reported bindings as the old one. Secret values hidden by Cloudflare cannot be compared.
+5. After checking the deployment ID again, the controller [creates a 100% deployment](https://developers.cloudflare.com/api/workers/deployments/methods/create/). It requires three consecutive successful samples in six attempts, five seconds apart. These check the served package version, database and storage readiness, anonymous permission boundaries, built admin HTML, homepage bytes and current deployment. A proxy that rewrites HTML, a login wall or a concurrent publish may prevent verification.
+6. Inspect `pnpm update:flow history` and Cloudflare after the run. Revoke the temporary token. The controller does not update the source branch or roll back customer data.
+
+### Failure recovery
+
+An upload without a switch can leave an unused version. An unhealthy switch triggers one restoration of the previous Worker version only while the exact new deployment is still current. The controller checks the restored version and original page bytes, then returns failure to flag the rejected upgrade. Reconcile the source checkout separately before resuming automation.
+
+After a timeout, lost activation response, changed deployment, failed rollback or interrupted runner, stop competing workflows. Inspect the last recorded checkpoint, upload and deployment IDs against Cloudflare. The controller will not replay an uncertain traffic change or overwrite a newer deployment. Restore the previous verified version through the account owner if needed. Recheck admin, asset and public URLs and retain the diagnostic history. A local Git lock only protects one checkout.
+
+### Optional owner workflow
+
+The inactive [workflow template](config/flow-rollout.yml) is for protected private clones only. Review it before copying it under .github/workflows. Provide an isolated, ephemeral self-hosted runner labelled flow-operator with the toolchain above, protected read-only release and checkpoint mounts and no unrelated credentials. Restrict the runner to trusted owner jobs. Require approval on the flow-rollouts environment. Use the same concurrency group as the source update manager.
+
+Configure FLOW_RELEASE_DIRECTORY, FLOW_RECOVERY_CHECKPOINT, FLOW_RELEASE_PUBLIC_KEY and FLOW_ROLLOUT_ACCOUNT as protected variables with the desired channel and policy. Dispatch on the protected default branch with the current deployment UUID and an empty approval field to plan. For an explicitly authorized switch, enable FLOW_ENABLE_ROLLOUT=true, provide FLOW_ROLLOUT_TOKEN as a protected secret and dispatch again with the exact digest. The template skips the upstream repository and never runs on a pull request. Retain private job logs for recovery. No workflow is installed by the CLI.
