@@ -15,6 +15,7 @@ export type Bindings = {
   FLOW_REPORT_PROVIDERS?: string;
   FLOW_FORM_DELIVERY?: string;
   FLOW_RELEASE_WEBHOOKS?: string;
+  FLOW_CLOUDFLARE_READ?: string;
   FLOW_WORKER_METRICS?: string;
   FLOW_FORM_TURNSTILE_KEY?: string;
   FLOW_FORM_TURNSTILE_SECRET?: string;
@@ -29,6 +30,7 @@ export type Bindings = {
   FLOW_SETUP_KEY?: string;
   FLOW_ADMIN_HOST?: string;
   FLOW_DOMAINS?: string;
+  FLOW_REVIEW_HOSTS?: string;
   FLOW_ALIAS_REDIRECTS?: string;
   FLOW_RELEASE_PUBLIC_KEY?: string;
   FLOW_RELEASE_CHECKS?: string;

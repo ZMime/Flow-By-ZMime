@@ -1,3 +1,4 @@
+import { monitor } from "../../packages/core/cloudflare";
 import { draftSearchAudit } from "./searchAudit";
 import { policy, changePolicy } from "./guard";
 import { inspectOutput } from "../../packages/engine/performance";
@@ -9,6 +10,7 @@ import { checkResources, resourceHeaders } from "./resources";
 import { host as domainName } from "./routing";
 import {
   domainMap,
+  reviewMap,
   siteURL,
   aliasTarget,
   redirectsAlias,
@@ -52,7 +54,16 @@ import {
 } from "../../packages/engine/seo";
 import { Hono } from "hono";
 import { z } from "zod";
-import { access, audit, fail, query, type App, type C } from "./service";
+import {
+  access,
+  audit,
+  fail,
+  login,
+  throttle,
+  query,
+  type App,
+  type C,
+} from "./service";
 import { decode } from "./content";
 import {
   resolveSiteDocument,
@@ -106,6 +117,18 @@ export async function publicRoute(c: C) {
     !["GET", "HEAD", "POST"].includes(c.req.method)
   )
     return c.notFound();
+  const modes = reviewMap(c, map);
+  const review = mapped
+    ? modes[url.host]
+    : Object.keys(modes).some((h) => map[h] === id);
+  if (
+    review &&
+    (c.req.method === "POST" ||
+      path.startsWith("_submit/") ||
+      path === "_preferences" ||
+      path.endsWith(".xml"))
+  )
+    return c.notFound();
   const { value } = await active(c, id);
   if (!value?.id || (!mapped && value.origin !== url.origin))
     return c.notFound();
@@ -127,9 +150,20 @@ export async function publicRoute(c: C) {
     );
     return c.body(null, 204);
   }
+  if (review && path === "robots.txt")
+    return new Response(
+      c.req.method === "HEAD" ? null : "User-agent: *\nDisallow: /\n",
+      {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      },
+    );
   if (value.consent && path === "_preferences")
     return preferences(c, id, mapped ? "/" : "/s/" + id + "/");
-  const canMeasure = !value.consent || optedIn(c, id);
+  const canMeasure = !review && (!value.consent || optedIn(c, id));
   if (c.req.method === "POST" || path.startsWith("_submit/")) {
     const parts = path.split("/");
     if (
@@ -160,7 +194,9 @@ export async function publicRoute(c: C) {
       !!mapped && url.protocol === "https:" && url.origin !== value.origin,
     );
   }
-  const target = aliasTarget(map, url, c.env.FLOW_ALIAS_REDIRECTS);
+  const target = review
+    ? undefined
+    : aliasTarget(map, url, c.env.FLOW_ALIAS_REDIRECTS);
   const redirect = value.routes?.find((r) => r.from === path);
   if (redirect) {
     const destination = new URL(target ?? url.origin);
@@ -245,6 +281,15 @@ export async function publicRoute(c: C) {
     "Cache-Control",
     png || resource ? "public, max-age=31536000, immutable" : "no-cache",
   );
+  if (review) {
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+    headers.set("Cache-Control", "private, no-store");
+    if (!resource && !png)
+      headers.set(
+        "Content-Security-Policy",
+        "sandbox allow-downloads; default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; font-src https: http:; media-src https: http:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      );
+  }
   if (
     resource &&
     (path.endsWith(".mp4") || path.endsWith(".wav")) &&
@@ -894,11 +939,12 @@ publishing.get("/domains/plan", async (c) => {
     );
   const primary = Object.keys(map).find((h) => map[h] === s.id);
   const role =
-    !primary || primary === name
+    reviewMap(c, map)[name] ??
+    (!primary || primary === name
       ? "primary"
       : redirectsAlias(primary, name, c.env.FLOW_ALIAS_REDIRECTS)
         ? "redirect"
-        : "alias";
+        : "alias");
   return c.json({
     host: name,
     role,
@@ -906,9 +952,33 @@ publishing.get("/domains/plan", async (c) => {
     entry: JSON.stringify({ [name]: s.id }),
   });
 });
+publishing.get("/domains/provider", async (c) => {
+  const s = await access(c, "manage");
+  const host = c.req.query("host") || "";
+  if (
+    domainMap(c)[host] !== s.id ||
+    !(await query(
+      c,
+      "SELECT 1 FROM installations WHERE owner=?",
+      login(c).id,
+    ).first())
+  )
+    fail(404, "Domain unavailable or permission missing.");
+  await throttle(c, "domain-provider", 20);
+  return c.json(
+    await monitor(c.env.FLOW_CLOUDFLARE_READ, (api) => api.inspect(host)),
+  );
+});
 publishing.get("/domains", async (c) => {
   const s = await access(c, "manage");
-  return c.json(await domainStatus(c, s.id));
+  const provider =
+    !!c.env.FLOW_CLOUDFLARE_READ &&
+    !!(await query(
+      c,
+      "SELECT 1 FROM installations WHERE owner=?",
+      login(c).id,
+    ).first());
+  return c.json({ ...(await domainStatus(c, s.id)), provider });
 });
 publishing.get("/releases", async (c) => {
   const s = await access(c);

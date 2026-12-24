@@ -234,3 +234,84 @@ it("isolates shared paths by hostname, tenant and active release across switches
     vi.unstubAllGlobals();
   }
 });
+
+import { reviewHosts } from "../../apps/worker/routing";
+it("requires every review hostname to belong to an isolated review site", () => {
+  const site = crypto.randomUUID(),
+    map = { "stage.example": site, "alt.example": site };
+  for (const raw of [
+    '{"stage.example":"preview"}',
+    '{"unknown.example":"preview"}',
+    '{"stage.example":"wrong"}',
+    '{"stage.example":"preview","stage.example":"staging","alt.example":"preview"}',
+  ])
+    expect(() => reviewHosts(raw, map)).toThrow();
+  expect(reviewHosts(undefined, map)).toEqual({});
+});
+it("serves only the active release without indexing, postbacks or alias redirects on review hosts", async () => {
+  const site = crypto.randomUUID(),
+    version = crypto.randomUUID();
+  const get = async (url: string, method = "GET") =>
+    publicRoute({
+      env: {
+        FLOW_DOMAINS: JSON.stringify({
+          "stage.example": site,
+          "preview.example": site,
+        }),
+        FLOW_REVIEW_HOSTS: JSON.stringify({
+          "stage.example": "staging",
+          "preview.example": "preview",
+        }),
+        FLOW_ALIAS_REDIRECTS: "true",
+        BUCKET: {
+          get: async (key: string) =>
+            key.endsWith("active.json")
+              ? {
+                  json: async () => ({
+                    origin: "https://admin.example",
+                    id: version,
+                    consent: true,
+                  }),
+                }
+              : {
+                  body: key,
+                  customMetadata: {
+                    forms: "yes",
+                    base: "https://stage.example/",
+                  },
+                },
+        },
+      },
+      req: { url, method },
+      notFound: () => new Response(null, { status: 404 }),
+      executionCtx: { waitUntil: () => {} },
+    } as unknown as C);
+  vi.stubGlobal("caches", {
+    default: { match: async () => undefined, put: async () => {} },
+  });
+  try {
+    await Promise.all(
+      [
+        "https://stage.example/",
+        "https://preview.example/",
+        "https://admin.example/s/" + site + "/",
+      ].map(async (base) => {
+        const page = await get(base);
+        expect(await page!.text()).toContain(site + "/releases/" + version);
+        expect(page!.headers.get("content-security-policy")).toContain(
+          "form-action 'none'",
+        );
+        expect(page!.headers.get("x-robots-tag")).toContain("noindex");
+        expect(page!.headers.get("cache-control")).toContain("no-store");
+        expect(await (await get(base + "robots.txt"))!.text()).toContain(
+          "Disallow: /",
+        );
+        expect((await get(base + "sitemap.xml"))?.status).toBe(404);
+        expect((await get(base + "_preferences"))?.status).toBe(404);
+        expect((await get(base + "_submit/test", "POST"))?.status).toBe(404);
+      }),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

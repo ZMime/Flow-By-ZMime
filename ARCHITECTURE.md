@@ -158,3 +158,7 @@ Migration 0037 keys each receipt by connection and request UUID. Hash the tool n
 ## Static export customization
 
 The admin requests a verified ZIP through the existing publisher export route and fetches it again at build time. A lazy Monaco editor and a separate browser worker keep source editing and compilation local. The worker parses markup with parse5, checks styles with css-tree and minifies classic scripts with Terser. It emits hashed assets and relative links for eligible public pages. It never evaluates the supplied code. Settings travel as local JSON files. No extra bindings, migrations or changes to stored releases are involved.
+
+## Domain monitoring and review sites
+
+Optional provider checks use fixed Cloudflare API paths, scoped bearer credentials, bounded listings and validated response fields. No provider call runs in public request routing. The operator CLI shares parsing and inspection code and uses local DNS and a per-host directory lock. No new database tables or required bindings are introduced. Review mode is assigned per hostname on separate website IDs, applies to temporary routes and enforces read-only responses after cache lookup. Release storage and publishing permissions are unchanged.

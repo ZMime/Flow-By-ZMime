@@ -1,3 +1,4 @@
+import type { Snapshot } from "../../packages/core/cloudflare";
 import { useState } from "react";
 import { Activity } from "lucide-react";
 import { Modal, api, useTask } from "./ui";
@@ -79,6 +80,7 @@ function WorkerUsage({ data }: { data: Metrics }) {
   );
 }
 type Report = {
+  deployments: Snapshot<"history">;
   worker: Metrics;
   integrationKeys: { expired: number; expiring: number } | null;
   formProtection: string;
@@ -157,6 +159,39 @@ export function Infrastructure() {
                 </p>
               </section>
               <WorkerUsage data={data.worker} />
+              <section className="listing">
+                <h3>Recent Worker deployments</h3>
+                {data.deployments.state === "disabled" ? (
+                  <p>Deployment monitoring is off.</p>
+                ) : data.deployments.state === "error" ? (
+                  <p role="alert">{data.deployments.message}</p>
+                ) : data.deployments.data.length ? (
+                  <>
+                    <p>
+                      Cloudflare traffic allocations, newest first. These
+                      percentages do not measure request success.
+                    </p>
+                    {data.deployments.data.map((item) => (
+                      <details key={item.id}>
+                        <summary>
+                          {new Date(item.created_on).toLocaleString()} ·{" "}
+                          {item.versions.length} version(s)
+                        </summary>
+                        <p>
+                          Deployment <code>{item.id}</code>
+                        </p>
+                        {item.versions.map((v) => (
+                          <p key={v.version_id}>
+                            {v.percentage}% · <code>{v.version_id}</code>
+                          </p>
+                        ))}
+                      </details>
+                    ))}
+                  </>
+                ) : (
+                  <p>No deployments returned.</p>
+                )}
+              </section>
               <a
                 href="https://developers.cloudflare.com/workers/platform/limits/"
                 target="_blank"

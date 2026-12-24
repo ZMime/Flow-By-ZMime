@@ -1,10 +1,13 @@
-import { routing } from "./routing";
+import { routing, reviewHosts } from "./routing";
 import type { C } from "./service";
 import { query } from "./service";
 import { pointer } from "./releases";
 export { routing } from "./routing";
 export function domainMap(c: C) {
   return routing(c.env.FLOW_DOMAINS, c.env.FLOW_ADMIN_HOST);
+}
+export function reviewMap(c: C, map = domainMap(c)) {
+  return reviewHosts(c.env.FLOW_REVIEW_HOSTS, map);
 }
 export function siteURL(c: C, id: string) {
   const map = domainMap(c);
@@ -57,16 +60,19 @@ export function httpsTarget(
   return aliasTarget(map, dest, mode) ?? dest.href;
 }
 export async function domainStatus(c: C, id: string) {
-  const names = Object.entries(domainMap(c))
+  const map = domainMap(c),
+    review = reviewMap(c, map);
+  const names = Object.entries(map)
     .filter(([, target]) => target === id)
     .map(([host], i, entries) => ({
       host,
       role:
-        i === 0
+        review[host] ??
+        (i === 0
           ? "primary"
           : redirectsAlias(entries[0][0], host, c.env.FLOW_ALIAS_REDIRECTS)
             ? "redirect"
-            : "alias",
+            : "alias"),
     }));
   const object = await c.env.BUCKET.get(pointer(id));
   const active = object
@@ -82,6 +88,10 @@ export async function domainStatus(c: C, id: string) {
     : null;
   const expected = siteURL(c, id);
   const checks: string[] = [];
+  if (names.some((n) => review[n.host]))
+    checks.push(
+      "Public review site. Serve only approved releases. Indexing, form submissions and page analytics are disabled.",
+    );
   if (!names.length)
     checks.push(
       "No custom domains configured. The temporary URL uses the admin origin.",

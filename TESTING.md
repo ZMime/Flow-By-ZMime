@@ -3,6 +3,12 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Domain checks, deployments and review hosts
+
+- Formatting, strict TypeScript, production build and Wrangler dry run passed. Local suites passed with 163 unit tests, 14 update and recovery tests, 10 domain operator tests, 13 static performance fixtures and eight Chromium scenarios. The separate signed upgrade drill preserved operator configuration and restored the exact source. Earlier Lighthouse zero-blocking-time checks remain open.
+- Run `pnpm test:domains` for simulated DNS and provider API checks. These cover paginated discovery, redaction, credential rejection, partial results, DNS and route conflicts, stale mapping and approval failures, competing operations in one checkout, exact binding removal, post-change verification and deployment ordering. No external DNS lookup or provider operation is needed by these tests.
+- Browser tests cover denied access to unmapped and unauthorized domain checks, a simulated certificate expiry and route conflict, and disabled deployment monitoring. Unit tests cover duplicate and mixed review mappings, isolated concurrent reads, form rejection, sitemap and robots behavior and temporary addresses. Public DNS propagation, certificate issuance and cross-machine races remain unverified. No live Cloudflare action was performed.
+
 ## Dialog focus regression
 
 GitHub run 51608316411 failed during Home navigation from Blog to Pages after closing a dialog. After guarding deferred focus restoration, the full local suite below passed again, including returning to the Task guide trigger on Escape and navigating the content tabs with ArrowRight and Home.

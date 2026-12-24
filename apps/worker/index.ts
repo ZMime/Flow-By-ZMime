@@ -1,6 +1,7 @@
+import { monitor } from "../../packages/core/cloudflare";
 import { searchContent, notifications } from "./navigation";
 import { pageAccess, limitUnlock } from "./pageAccess";
-import { domainMap, httpsTarget } from "./domains";
+import { domainMap, httpsTarget, reviewMap } from "./domains";
 import { mediaOrigin } from "../../packages/core/importMedia";
 import { ownership } from "./ownership";
 export { SiteInsights } from "./insights";
@@ -183,11 +184,12 @@ app.use("*", async (c, next) => {
     );
   }
   if (!local(url) && url.protocol !== "https:") {
+    const map = domainMap(c);
     const target = httpsTarget(
-      domainMap(c),
+      map,
       url,
       c.req.method,
-      c.env.FLOW_ALIAS_REDIRECTS,
+      reviewMap(c, map)[url.host] ? undefined : c.env.FLOW_ALIAS_REDIRECTS,
     );
     return target ? c.redirect(target, 308) : c.notFound();
   }
@@ -371,6 +373,9 @@ api.get("/infrastructure", async (c) => {
             Date.now() - 3600000,
           ).first()
         : null,
+    deployments: await monitor(c.env.FLOW_CLOUDFLARE_READ, (api) =>
+      api.history(),
+    ),
     worker: await workerMetrics(c.env.FLOW_WORKER_METRICS),
     formProtection: formKeys(c.env)
       ? "configured"

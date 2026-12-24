@@ -441,3 +441,7 @@ Open the website and choose **Activity**. Choose **MCP and OAuth** to review too
 ## Guide people through a form
 
 In the form builder, use **Help text** for a short example or format instruction (up to 240 characters). For a text input, choose **Autofill purpose** when the field has a matching meaning. Email and telephone fields already supply their purposes. Check each conditional checkbox using the keyboard and verify the follow-up fields appear in the expected order.
+
+## Check a website address
+
+In **Domains**, check the primary and published URLs first. If the installation owner enabled provider monitoring and has site management rights, **Check DNS and certificates** shows the zone, binding, relevant record types, conflicts and available certificate dates. Check HTTPS separately after propagation. In **Infrastructure**, expand a deployment to see which Worker versions received traffic. See the [operator guide](../DEPLOYMENT.md#domain-operator-commands) for permissions, external registrars and public review sites.

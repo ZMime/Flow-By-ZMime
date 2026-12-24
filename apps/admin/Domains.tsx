@@ -1,14 +1,92 @@
+import type { Snapshot } from "../../packages/core/cloudflare";
 import probeUrl from "./domainProbe?worker&url";
 import { useState } from "react";
 import { Globe } from "lucide-react";
 import { api, Modal, useTask } from "./ui";
 type Status = {
+  provider?: boolean;
   names: { host: string; role: string }[];
   active: string | null;
   expected: string;
   published: string | null;
   checks: string[];
 };
+function DomainCheck({ site, host }: { site: string; host: string }) {
+  const [report, set] = useState<Snapshot<"inspect">>();
+  const { busy, error, run } = useTask();
+  const data = report?.state === "ready" ? report.data : null;
+  return (
+    <section>
+      <button
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            set(undefined);
+            set(
+              await api(
+                "sites/" +
+                  site +
+                  "/domains/provider?host=" +
+                  encodeURIComponent(host),
+              ),
+            );
+          })
+        }
+      >
+        Check DNS and certificates
+      </button>
+      {error}
+      {report?.state === "disabled" && <p>Cloudflare monitoring is off.</p>}
+      {report?.state === "error" && <p role="alert">{report.message}</p>}
+      {data && (
+        <div role="status">
+          <p>
+            Zone {data.zone} · {data.status} · Worker binding {data.binding}
+          </p>
+          <p>
+            Relevant DNS records ·{" "}
+            {data.records.map((x) => x.name + " " + x.type).join(", ") ||
+              "None returned"}
+          </p>
+          {data.conflicts.map((x) => (
+            <p key={x}>{x}</p>
+          ))}
+          {!data.certificates.length && (
+            <p>
+              No matching certificate pack returned. Check issuance in
+              Cloudflare.
+            </p>
+          )}
+          {data.certificates.map((x, i) => (
+            <p key={i}>
+              Certificate pack · {x.status} ·{" "}
+              {x.expires.length
+                ? x.expires
+                    .map((d) => {
+                      const days = Math.ceil(
+                        (Date.parse(d) - Date.now()) / 86400000,
+                      );
+                      return (
+                        (Date.parse(d) <= Date.now()
+                          ? "Expired "
+                          : days <= 14
+                            ? "Expires soon · "
+                            : "Expires ") + new Date(d).toLocaleDateString()
+                      );
+                    })
+                    .join(", ")
+                : "Expiry unavailable"}
+            </p>
+          ))}
+          <small>
+            Provider configuration only. Use Check HTTPS route to test the
+            active release.
+          </small>
+        </div>
+      )}
+    </section>
+  );
+}
 export function Domains({ site }: { site: string }) {
   const [host, setHost] = useState("");
   const [plan, preview] = useState<{
@@ -150,11 +228,32 @@ export function Domains({ site }: { site: string }) {
               </ol>
             </section>
           )}
+          <details>
+            <summary>Using an external registrar</summary>
+            <ol>
+              <li>
+                Add the zone in the installation owner's Cloudflare account.
+                Copy all DNS records, including mail and verification records,
+                and compare them to your existing provider.
+              </li>
+              <li>
+                Check DNSSEC and registrar requirements with the zone owner
+                before changing nameservers. Use only the nameservers Cloudflare
+                assigns to this zone.
+              </li>
+              <li>
+                Wait for the zone to become active. Ask the operator to run{" "}
+                <code>pnpm domains check HOST</code> before attaching a Worker.
+                Resolve conflicts without deleting unrelated records.
+              </li>
+            </ol>
+          </details>
           <p>Configured URL · {data.expected}</p>
           <p>Published URL · {data.published ?? "Unavailable"}</p>
           {data.names.map((d) => (
             <div className="listing" key={d.host}>
               <strong>{d.host}</strong> · {d.role}
+              {data.provider && <DomainCheck site={site} host={d.host} />}
               {data.active && (
                 <button
                   disabled={busy}

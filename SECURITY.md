@@ -49,3 +49,7 @@ Public form protection adds a third-party trust boundary on the dedicated form p
 ## Customized static sites
 
 Treat snippets and imported settings as trusted publisher source. Syntax checks and warnings cannot prove code safe. The admin handles snippets as text and provides no running preview. Keep customized downloads on a separate origin with no shared admin cookies or credentials. Audit external resources and scripts before hosting. Custom scripts can read visitor input on the exported site. Never put private data or credentials in an export.
+
+## Domain operator boundary
+
+Only the installation owner with site management rights can request provider checks for a hostname already mapped to that site. No endpoint accepts Cloudflare credentials or changes provider state. Keep write tokens strictly local. The operator CLI relies on a trusted current mapping and a single writer across machines. Its lock and fresh checks cannot make separate API requests atomic against other dashboards or deployments. Verify live state after ambiguous responses. Review hosts are public. Do not use them for private drafts.

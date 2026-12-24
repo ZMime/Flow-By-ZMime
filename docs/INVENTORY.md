@@ -136,6 +136,8 @@ Never hardcode the following in deployments.
 
 ## 10. Domain management
 
+Local coverage includes an operator CLI, installation-owner dashboard and simulated Cloudflare and resolver responses. No provider requests or DNS changes were made during testing. Applying FLOW_DOMAINS changes remains an owner deployment step.
+
 - [x] Root domains. Configured hostname mappings tested locally. Provider provisioning is separate.
 - [x] WWW domains. Configured hostname mappings tested locally. Provider provisioning is separate.
 - [x] Subdomains. Configured hostname mappings tested locally. Provider provisioning is separate.
@@ -144,14 +146,14 @@ Never hardcode the following in deployments.
 - [x] Domain aliases. Configured hostname mappings tested locally. Provider provisioning is separate.
 - [x] Permanent redirects.
 - [x] HTTPS enforcement. Mapped public GET and HEAD upgrade to HTTPS. Other nonlocal HTTP requests are rejected.
-- [ ] SSL status monitoring.
-- [ ] DNS verification.
-- [ ] Domain ownership verification.
-- [ ] Domain connection diagnostics.
-- [ ] Domain removal.
-- [ ] Domain reassignment.
-- [ ] Preview domains.
-- [ ] Staging domains.
+- [x] SSL status monitoring. On-demand certificate pack inspection.
+- [x] DNS verification.
+- [ ] Domain ownership verification. Account membership and nameserver delegation are checked. Independent proof of registrant control remains open.
+- [x] Domain connection diagnostics.
+- [x] Domain removal. Disconnect the exact binding and generate a revised map for the operator.
+- [ ] Domain reassignment. The operator can generate a new map and check the old assignment. Live configuration handoff remains manual.
+- [x] Preview domains.
+- [x] Staging domains.
 
 ### Centralized administration
 
@@ -160,14 +162,14 @@ Never hardcode the following in deployments.
 
 ### Automatic domain provisioning
 
-- [ ] Discover authorized zones.
-- [ ] Check zone ownership and status.
-- [ ] Inspect existing DNS records.
-- [ ] Attach Worker Custom Domains.
-- [ ] Verify domain configuration.
-- [ ] Check certificate status.
-- [ ] Disconnect authorized domains.
-- [ ] Detect DNS conflicts.
+- [x] Discover authorized zones.
+- [x] Check zone ownership and status.
+- [x] Inspect existing DNS records.
+- [x] Attach Worker Custom Domains.
+- [x] Verify domain configuration.
+- [x] Check certificate status.
+- [x] Disconnect authorized domains.
+- [x] Detect DNS conflicts.
 
 ### Routing
 
@@ -180,10 +182,10 @@ Never hardcode the following in deployments.
 
 ### Domain management
 
-- [ ] Account identification.
-- [ ] Zone discovery.
-- [ ] Worker domain bindings.
-- [ ] DNS inspection.
+- [x] Account identification.
+- [x] Zone discovery.
+- [x] Worker domain bindings.
+- [x] DNS inspection.
 - [ ] DNS modification when explicitly enabled.
 - [ ] Cache invalidation when required.
 
@@ -191,7 +193,7 @@ Never hardcode the following in deployments.
 
 - [ ] Worker version uploads.
 - [ ] Worker deployments.
-- [ ] Deployment inspection.
+- [x] Deployment inspection.
 - [ ] D1 migrations where required.
 - [ ] Global API keys.
 - [ ] Super Administrator access.
@@ -1250,8 +1252,8 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] Database status.
 - [x] Storage status.
 - [x] Domain status. Mapping checks and manual browser verification against the active release.
-- [ ] SSL status. Browser HTTPS reachability is available. Issuance and expiry are unverified.
-- [ ] Deployment status. Running version and recent database tables are visible. Provider deployment state is unverified.
+- [x] SSL status. Provider pack status and expiry plus a separate browser HTTPS probe. Simulated provider responses.
+- [x] Deployment status. Running version and recent deployment allocations. Provider API tested with fixtures only.
 - [x] Backup status.
 - [x] Update status.
 - [x] Resource usage. Recorded storage, D1 size and optional estimated Worker usage.
@@ -1264,7 +1266,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] Expired credentials. Recent integration key expirations and denied monitoring access.
 - [x] Failed backups. Owner report shows unresolved schedule failures and overdue jobs.
 - [ ] Failed deployments.
-- [ ] DNS conflicts.
+- [x] DNS conflicts.
 - [x] Failed publishing jobs.
 
 ## 38. Administration interface
@@ -1372,7 +1374,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [ ] Free-tier resource exhaustion.
 - [ ] Unavailable ZMime release service.
 - [x] Invalid release signature. Local fixtures only.
-- [ ] Expired Cloudflare credentials.
+- [x] Expired Cloudflare credentials. Simulated authorization failures in provider monitoring.
 - [ ] Published website operation during CMS updates.
 
 ## 41. Performance acceptance criteria

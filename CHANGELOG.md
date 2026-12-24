@@ -1,6 +1,9 @@
 # Changes
 ## Unreleased
 
+- Added optional installation-owner deployment history and domain diagnostics. Operators can validate mappings, check DNS delegation and explicitly attach or detach a production Worker domain. See [operator commands](DEPLOYMENT.md#domain-operator-commands) before use.
+- Added read-only preview and staging hosts for separate public review websites. No new migration is required.
+
 - Publishers can add validated head and body markup, CSS and deferred JavaScript to independently hosted ZIP exports. Settings can be saved and restored locally.
 - Form fields now support help text, autofill purposes and accessible descriptions of conditional questions.
 

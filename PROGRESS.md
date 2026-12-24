@@ -5,6 +5,13 @@ Apply migrations through 0037 for MCP authorization, workspace site proposals, s
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Domain operations and deployment monitoring
+
+- The installation owner can inspect Cloudflare deployment allocations and check zone, DNS, Worker binding, route and certificate information for sites they manage. Monitoring is opt-in via a separate read-only secret.
+- Operator commands can preview mapping changes, compare public delegation, verify zone membership and attach or detach an explicitly confirmed binding. Changes run only on the operator machine. Configuration deployment and final verification remain with the owner.
+- Isolated preview and staging sites serve public active releases with noindex headers, disabled form actions and no Flow page measurements. Existing bindings and migration 0037 remain unchanged.
+- See [deployment instructions](DEPLOYMENT.md#domain-operator-commands) and [local evidence](TESTING.md). Remote credentials, DNS propagation, issued certificates and live routing are untested.
+
 ## Dialog focus
 
 Deferred dialog cleanup now preserves a new focus target when the user has already moved on. The original trigger still receives focus when focus falls back to the document.

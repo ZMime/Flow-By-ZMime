@@ -697,6 +697,9 @@ test("installation, recovery and tenant boundaries", async ({
   const first = await get(pub + "releases");
   expect(first.active).toBeTruthy();
   expect((await guest.request.get(path + pub + "domains")).status()).toBe(404);
+  const providerPath = path + pub + "domains/provider?host=www.example.org";
+  expect((await guest.request.get(providerPath)).status()).toBe(404);
+  expect((await p.get(providerPath)).status()).toBe(404);
   const reportsForHost = await Promise.all([
     get(pub + "domains"),
     get(pub + "domains"),
@@ -730,7 +733,25 @@ test("installation, recovery and tenant boundaries", async ({
     route.fulfill({
       json: {
         ...reportsForHost[0],
+        provider: true,
         names: [{ host: mockedHost, role: "primary" }],
+      },
+    }),
+  );
+  await page.route(domainApi + "/provider?host=" + mockedHost, (route) =>
+    route.fulfill({
+      json: {
+        state: "ready",
+        data: {
+          zone: "example.org",
+          status: "active",
+          binding: "matched",
+          records: [{ type: "MX", name: mockedHost }],
+          conflicts: ["A Worker route may intercept requests."],
+          certificates: [
+            { status: "active", expires: ["2020-01-01T00:00:00Z"] },
+          ],
+        },
       },
     }),
   );
@@ -759,6 +780,11 @@ test("installation, recovery and tenant boundaries", async ({
       });
     });
   await button("Domains");
+  await button("Check DNS and certificates");
+  await expect(
+    page.getByText(/Certificate pack · active · Expired/),
+  ).toBeVisible();
+  await expect(page.getByText(/A Worker route may intercept/)).toBeVisible();
   await button("Check HTTPS route");
   await expect(
     page.getByText(/HTTPS responded with the expected site/),
@@ -769,6 +795,7 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBeVisible();
   await button("Close");
   await page.unroute(domainApi);
+  await page.unroute(domainApi + "/provider?host=" + mockedHost);
   const html = await (await p.get(live)).text();
   const redirect = await p.get(live + "newsroom?src=test", { maxRedirects: 0 });
   expect(redirect.status()).toBe(301);
@@ -2584,6 +2611,7 @@ test("installation, recovery and tenant boundaries", async ({
       expiring: expect.any(Number),
     });
     expect(report.schedules).toMatchObject({ failed: 0, overdue: 0 });
+    expect(report.deployments).toEqual({ state: "disabled" });
     expect(report.worker).toEqual({ state: "disabled" });
     expect(report.formProtection).toBe("disabled");
     expect(report.routing).toEqual({ hosts: 0, inactive: 0 });
@@ -2596,6 +2624,7 @@ test("installation, recovery and tenant boundaries", async ({
     expect(JSON.stringify(report)).not.toContain(mail);
   }
   await button("Infrastructure");
+  await expect(page.getByText("Deployment monitoring is off.")).toBeVisible();
   await expect(page.getByText("R2 metadata read succeeded")).toBeVisible();
   await button("Refresh checks");
   await expect(page.getByText("Worker and database responding")).toBeVisible();
