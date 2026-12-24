@@ -89,6 +89,15 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBeVisible();
   await button("Close");
   await button("Dismiss steps");
+  await button("Activity");
+  const events = page.getByRole("combobox", { name: "Show activity" });
+  await events.selectOption("saved");
+  await expect(events).toHaveValue("saved");
+  await expect(page.getByText("No events on this page.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Older events" }),
+  ).toBeDisabled();
+  await button("Close");
   await button("Websites");
   await expect(
     page.getByRole("heading", { name: "All websites" }),
@@ -161,7 +170,9 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(404);
   expect((await g("sites", { ...site, workspace })).status()).toBe(404);
   expect(
-    (await guest.request.get(path + "sites/" + b + "/history")).status(),
+    (
+      await guest.request.get(path + "sites/" + b + "/history?category=saved")
+    ).status(),
   ).toBe(404);
   expect(
     (await post("sites/" + a + "/archive", { archived: true })).ok(),
@@ -881,7 +892,10 @@ test("installation, recovery and tenant boundaries", async ({
       requestInit: { headers: { Authorization: "Bearer " + reader } },
     }),
   );
-  const tools = (await client.listTools()).tools.map((t) => t.name);
+  const discovered = (await client.listTools()).tools;
+  for (const tool of discovered)
+    expect(tool.inputSchema.additionalProperties, tool.name).toBe(false);
+  const tools = discovered.map((t) => t.name);
   expect(tools).toEqual(
     expect.arrayContaining(
       "list_workspaces list_sites get_site create_site clone_site get_site_usage export_site list_pages get_page create_page update_page duplicate_page archive_page get_page_history restore_page_version get_document create_element update_element move_element duplicate_element remove_element update_styles update_responsive_styles create_component update_component insert_component update_design_tokens apply_document_patch list_collections create_collection update_collection list_collection_items create_collection_item update_collection_item import_collection_items list_posts create_post update_post schedule_post manage_categories manage_tags audit_site_seo audit_page_seo get_seo_metadata update_seo_metadata inspect_internal_links suggest_redirects create_redirect validate_structured_data list_assets upload_asset update_asset_metadata optimize_asset find_unused_assets get_performance_report inspect_page_weight audit_performance suggest_optimizations create_preview validate_release publish_site publish_page list_releases compare_releases bulk_update_collection_items rollback_release get_site_analytics get_page_analytics get_form_statistics list_domains get_domain_status diagnose_domain".split(
@@ -961,13 +975,24 @@ test("installation, recovery and tenant boundaries", async ({
       .text,
   ).toContain("previous");
   expect((await get(pageURL)).version).toBe(5);
+  const committed = { ...edit, dryRun: false, request: crypto.randomUUID() };
+  const again = async () =>
+    (await (await rpc(writer, "update_element", committed)).json()).result;
+  const retryResults = await Promise.all([again(), again()]);
+  for (const result of retryResults)
+    expect(result.content[0].text).toContain('"version":6');
   expect(
     (
       await (
-        await rpc(writer, "update_element", { ...edit, dryRun: false })
+        await rpc(writer, "update_element", {
+          ...committed,
+          version: 6,
+          text: "Different",
+        })
       ).json()
-    ).result.content[0].text,
-  ).toContain('"version":6');
+    ).result.isError,
+  ).toBe(true);
+  expect((await get(pageURL)).version).toBe(6);
   expect((await get(pageURL)).document.blocks[2].text).toBe("Assisted edit");
   const designToken = await jwt("flow:read flow:design");
   const styling = {
@@ -985,7 +1010,7 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await post(pub + "connections/revoke", { id: grant.id })).ok(),
   ).toBeTruthy();
-  expect((await rpc(writer, "list_sites", {})).status()).toBe(403);
+  expect((await rpc(writer, "update_element", committed)).status()).toBe(403);
   const designGrant = await (
     await post(pub + "connections", {
       subject: "agent",
@@ -1019,17 +1044,22 @@ test("installation, recovery and tenant boundaries", async ({
     (await call(designToken, "update_styles", styling)).content[0].text,
   ).toContain("previous");
   expect((await get(pageURL)).version).toBe(6);
-  const applyStyle = { ...styling, dryRun: false };
+  const applyStyle = {
+    ...styling,
+    dryRun: false,
+    request: crypto.randomUUID(),
+  };
   expect(
     (await call(designToken, "update_styles", applyStyle)).isError,
   ).toBeFalsy();
-  expect((await call(designToken, "update_styles", applyStyle)).isError).toBe(
-    true,
-  );
+  expect(
+    (await call(designToken, "update_styles", applyStyle)).content[0].text,
+  ).toContain('"version":7');
   expect(
     (
       await call(designToken, "update_responsive_styles", {
         ...applyStyle,
+        request: crypto.randomUUID(),
         version: 7,
         breakpoint: "mobile",
         patch: { fontSize: 16 },
@@ -2450,11 +2480,16 @@ test("installation, recovery and tenant boundaries", async ({
       })
     ).isError,
   ).toBe(true);
-  expect(
-    untrusted(
-      await call(libraryKey, "insert_component", { ...place, dryRun: false }),
-    ).version,
-  ).toBe(2);
+  const insertRequest = {
+    ...place,
+    dryRun: false,
+    request: crypto.randomUUID(),
+  };
+  const insertOnce = async () =>
+    untrusted(await call(libraryKey, "insert_component", insertRequest));
+  const inserts = await Promise.all([insertOnce(), insertOnce()]);
+  expect(inserts[0]).toEqual(inserts[1]);
+  expect(inserts[0].version).toBe(2);
   expect(
     untrusted(
       await call(libraryKey, "insert_component", {
@@ -2466,6 +2501,7 @@ test("installation, recovery and tenant boundaries", async ({
     ).version,
   ).toBe(3);
   const added = (await get(formSite + "pages/" + postDraft.id)).document.blocks;
+  expect(added.at(-2).id).toBe(inserts[0].element);
   expect(added.at(-2).instance.component).toBe(treeId);
   expect(added.at(-1).text).toBe(proposed.title);
   expect((await p.get(addr + "blog/orchard")).status()).toBe(404);
@@ -2528,7 +2564,7 @@ test("installation, recovery and tenant boundaries", async ({
     expect(report.databaseBudget.bytes).toBeGreaterThan(0);
     expect(report.storageBudget.bytes).toBeGreaterThan(0);
     expect(report.stats.versionTables).toBe(3);
-    expect(report.stats.recentTables).toBe(4);
+    expect(report.stats.recentTables).toBe(5);
     expect(report.integrationKeys).toMatchObject({
       expired: 0,
       expiring: expect.any(Number),

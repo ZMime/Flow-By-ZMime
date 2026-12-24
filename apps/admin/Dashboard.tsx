@@ -453,6 +453,20 @@ function Manage({
     >([]);
   const { run, busy, error } = useTask(),
     base = "sites/" + s?.id + "/";
+  const [historyFilter, filterHistory] = useState("all");
+  const [historyStarts, setHistoryStarts] = useState<number[]>([]);
+  async function activity(category: string, starts: number[]) {
+    const before = starts.at(-1);
+    const rows = await api<typeof logs>(
+      base +
+        "history?category=" +
+        category +
+        (before ? "&before=" + before : ""),
+    );
+    L(rows);
+    filterHistory(category);
+    setHistoryStarts(starts);
+  }
   async function refresh() {
     U(await api(base + "members"));
     links(await api(base + "invitations"));
@@ -464,8 +478,7 @@ function Manage({
         F(await api("authenticator"));
       });
     if (title === "Collaborators") void run(refresh);
-    if (title === "Activity")
-      void run(async () => L(await api(base + "history")));
+    if (title === "Activity") void run(() => activity("all", []));
   }, []);
   return (
     <Modal title={title} close={close}>
@@ -772,13 +785,72 @@ function Manage({
             </label>
           </>
         ) : title === "Activity" ? (
-          logs.map((l) => (
-            <p key={l.id}>
-              {l.name} · {l.action}
-              <br />
-              {new Date(l.created).toLocaleString()}
+          <>
+            <label>
+              Show activity
+              <select
+                value={historyFilter}
+                disabled={busy}
+                onChange={(e) => {
+                  const category = e.currentTarget.value;
+                  void run(() => activity(category, []));
+                }}
+              >
+                <option value="all">All activity</option>
+                <option value="mcp">MCP and OAuth</option>
+                <option value="saved">MCP draft receipts</option>
+              </select>
+            </label>
+            <small>
+              Tool calls record access. A draft receipt confirms a saved
+              revision for a request UUID.
+            </small>
+            <div className="row">
+              <button
+                type="button"
+                disabled={busy || !historyStarts.length}
+                onClick={() =>
+                  void run(() =>
+                    activity(historyFilter, historyStarts.slice(0, -1)),
+                  )
+                }
+              >
+                Newer events
+              </button>
+              <button
+                type="button"
+                disabled={busy || logs.length < 50}
+                onClick={() =>
+                  void run(() =>
+                    activity(historyFilter, [
+                      ...historyStarts,
+                      logs[logs.length - 1].id,
+                    ]),
+                  )
+                }
+              >
+                Older events
+              </button>
+            </div>
+            <p role="status">
+              {busy
+                ? "Loading activity…"
+                : logs.length
+                  ? "Page " +
+                    (historyStarts.length + 1) +
+                    " · " +
+                    logs.length +
+                    " events"
+                  : "No events on this page."}
             </p>
-          ))
+            {logs.map((l) => (
+              <p key={l.id} style={{ overflowWrap: "anywhere" }}>
+                {l.name} · {l.action}
+                <br />
+                {new Date(l.created).toLocaleString()}
+              </p>
+            ))}
+          </>
         ) : (
           <p>
             {s?.name} will be {s?.archived ? "restored" : "archived"}. Published

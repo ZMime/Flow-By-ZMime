@@ -424,3 +424,7 @@ Select an unlocked layer and drag it onto an unlocked sibling with a mouse or pe
 - Use the embed element for simple body markup such as `<blockquote>Fresh daily<br><cite>Garden Café</cite></blockquote>`. The source view highlights tags. Check nesting, use lowercase tag names and omit attributes.
 
 Review the result at every breakpoint before saving. Text may become unreadable or controls may disappear with an unsuitable declaration. Never put private details in published metadata. The editors accept a restricted vocabulary and reject executable markup, remote resources and arbitrary stylesheet rules.
+
+## Reviewing MCP activity
+
+Open the website and choose **Activity**. Choose **MCP and OAuth** to review tool access and authorization events. A tool call can be a preview, an unsuccessful save or a retry. Choose **MCP draft receipts** to see committed edits made with a request UUID. Each saved action includes the tool, connection, page and revision. Duplicate requests for the same edit produce a single saved action. Older and newer controls navigate within the current filter. Use page history to compare the revision before restoring it. Ordinary draft edits and older clients without request UUIDs still appear under All activity.

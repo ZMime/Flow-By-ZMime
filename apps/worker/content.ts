@@ -159,17 +159,73 @@ content.post("/pages/:page", async (c) => {
     .parse(await c.req.json());
   return c.json(await savePage(c, s.id, c.req.param("page"), p));
 });
+export type DraftReceipt = {
+  tool: string;
+  connection: string;
+  request: string;
+  fingerprint: string;
+  element?: string;
+  copy?: string;
+};
+export async function openDraftWrite(
+  c: C,
+  connection: string,
+  tool: string,
+  input: { site: string; page: string; dryRun: boolean; request?: string },
+) {
+  // Read the draft first so a concurrent commit is visible to the receipt lookup
+  // or caught by the conditional mutation in savePage.
+  const current = await readPage(c, input.site, input.page);
+  const receipt =
+    input.request && !input.dryRun
+      ? {
+          connection,
+          tool,
+          request: input.request,
+          fingerprint: createHash("sha256")
+            .update(JSON.stringify([tool, input]))
+            .digest("hex"),
+        }
+      : undefined;
+  const prior = receipt ? await replayDraft(c, receipt) : undefined;
+  return { current, receipt, prior };
+}
+async function replayDraft(c: C, key: DraftReceipt) {
+  const prior = await query(
+    c,
+    "SELECT fingerprint,version,element,copy FROM mcp_draft_writes WHERE connection=? AND request=?",
+    key.connection,
+    key.request,
+  ).first<{
+    fingerprint: string;
+    version: number;
+    element: string | null;
+    copy: string | null;
+  }>();
+  if (!prior) return;
+  if (prior.fingerprint !== key.fingerprint)
+    fail(409, "Use a new request ID for changed input.");
+  return {
+    version: prior.version,
+    element: prior.element ?? undefined,
+    copy: prior.copy ?? undefined,
+  };
+}
 export async function savePage(
   c: C,
   site: string,
   id: string,
   p: Draft & { archived: boolean; version: number },
   libraryVersion?: number,
+  receipt?: DraftReceipt,
 ) {
   await checkAssets(c, site, p.document);
-  const res = await query(
+  const mutation = query(
     c,
-    "UPDATE pages SET title=?,slug=?,document=?,archived=?,version=version+1,author=?,updated=? WHERE site=? AND id=? AND version=? AND kind=? AND (slug<>'' OR (?='' AND ?=0)) AND (? IS NULL OR (SELECT version FROM site_design WHERE site=pages.site)=?)",
+    "UPDATE pages SET title=?,slug=?,document=?,archived=?,version=version+1,author=?,updated=? WHERE site=? AND id=? AND version=? AND kind=? AND (slug<>'' OR (?='' AND ?=0)) AND (? IS NULL OR (SELECT version FROM site_design WHERE site=pages.site)=?)" +
+      (receipt
+        ? " AND EXISTS(SELECT 1 FROM mcp_connections m JOIN sites s ON s.id=m.site JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user WHERE m.id=? AND m.site=pages.site AND m.user=? AND s.archived=0 AND w.role IN ('owner','admin')) AND NOT EXISTS(SELECT 1 FROM mcp_draft_writes WHERE connection=? AND request=?)"
+        : ""),
     p.title,
     p.slug,
     JSON.stringify(p.document),
@@ -184,13 +240,63 @@ export async function savePage(
     Number(p.archived),
     libraryVersion ?? null,
     libraryVersion ?? null,
-  ).run();
+    ...(receipt
+      ? [
+          receipt.connection,
+          c.get("user")!.id,
+          receipt.connection,
+          receipt.request,
+        ]
+      : []),
+  );
+  const res = receipt
+    ? (
+        await c.env.DB.batch([
+          mutation,
+          query(
+            c,
+            "INSERT INTO mcp_draft_writes(connection,request,fingerprint,page,element,copy,version,created) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1",
+            receipt.connection,
+            receipt.request,
+            receipt.fingerprint,
+            id,
+            receipt.element ?? null,
+            receipt.copy ?? null,
+            p.version + 1,
+            Date.now(),
+          ),
+          query(
+            c,
+            "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,?,workspace,id,? FROM sites WHERE id=? AND changes()=1",
+            c.get("user")!.id,
+            "mcp.saved." +
+              receipt.tool +
+              "." +
+              receipt.connection +
+              "." +
+              id +
+              ".v" +
+              (p.version + 1),
+            Date.now(),
+            site,
+          ),
+        ])
+      )[0]
+    : await mutation.run();
+  if (!res.meta.changes && receipt) {
+    const previous = await replayDraft(c, receipt);
+    if (previous) return previous;
+  }
   if (!res.meta.changes)
     fail(
       409,
       "This draft changed, or the home page address is protected. Reload before saving.",
     );
-  return { version: p.version + 1 };
+  return {
+    version: p.version + 1,
+    element: receipt?.element,
+    copy: receipt?.copy,
+  };
 }
 content.get("/pages/:page/versions", async (c) => {
   const s = await access(c);
@@ -256,7 +362,7 @@ export async function listAssets(c: C, site: string) {
  (SELECT count(DISTINCT p.id) FROM pages p LEFT JOIN json_each(p.document,'$.blocks') b ON 1=1 WHERE p.site=a.site AND p.archived=0 AND (json_extract(b.value,'$.image')=a.id OR json_extract(b.value,'$.smallImage')=a.id OR json_extract(p.document,'$.search.icon')=a.id OR json_extract(p.document,'$.article.featured')=a.id)) drafts,
  (SELECT count(DISTINCT json_extract(t.value,'$.id')) FROM site_design d,json_each(d.data,'$.components') t,json_each(t.value,'$.blocks') b WHERE d.site=a.site AND (json_extract(b.value,'$.image')=a.id OR json_extract(b.value,'$.smallImage')=a.id)) components,
  (SELECT count(DISTINCT r.rowid) FROM collection_items r JOIN collections c ON c.site=r.site AND c.id=r.collection,json_each(c.fields) f WHERE r.site=a.site AND json_extract(f.value,'$.type') IN ('image','images') AND instr(json_extract(r.data,'$['||f.key||']'),a.id)>0) records
- FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? ORDER BY created DESC`,
+ FROM assets a LEFT JOIN media_details m ON a.site=m.site AND a.id=m.asset WHERE a.site=? ORDER BY created DESC,a.id`,
       site,
     ).all()
   ).results;

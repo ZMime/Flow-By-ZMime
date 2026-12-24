@@ -10,7 +10,7 @@ import {
   instantiate,
 } from "../../packages/engine/design";
 import { saveDesign, designFor } from "./design";
-import { checkAssets, readPage, savePage } from "./content";
+import { checkAssets, readPage, savePage, openDraftWrite } from "./content";
 
 export function libraryWorkflows(
   c: C,
@@ -42,7 +42,7 @@ export function libraryWorkflows(
     {
       description:
         "Read component identifiers, shared style names, colors and the site library version.",
-      inputSchema: { site },
+      inputSchema: z.strictObject({ site }),
       annotations: { readOnlyHint: true },
     },
     async ({ site }) => {
@@ -65,7 +65,7 @@ export function libraryWorkflows(
     {
       description:
         "Read a single linked component definition with its site library version.",
-      inputSchema: { site, component },
+      inputSchema: z.strictObject({ site, component }),
       annotations: { readOnlyHint: true },
     },
     async ({ site, component }) => {
@@ -82,14 +82,14 @@ export function libraryWorkflows(
       {
         description:
           "Preview saving a selected draft subtree as a shared component. Supply a new UUID when creating. Saving requires explicit confirmation. Replacement affects all linked drafts.",
-        inputSchema: {
+        inputSchema: z.strictObject({
           ...shared,
           component,
           page,
           version,
           element: z.uuid(),
           name,
-        },
+        }),
         annotations: { destructiveHint: !create },
       },
       async ({
@@ -147,33 +147,43 @@ export function libraryWorkflows(
     "insert_component",
     {
       description:
-        "Preview appending a linked instance or independent copy to a draft container. Supply both the draft and library versions.",
-      inputSchema: {
+        "Preview appending a linked instance or independent copy to a draft container. Supply both the draft and library versions. Reuse request UUID on save retries.",
+      inputSchema: z.strictObject({
         site,
         page,
         version,
         libraryVersion,
         component,
+        request: z.uuid().optional(),
         parent: z.uuid().optional(),
         mode: z.enum(["link", "copy"]).default("link"),
         dryRun,
-      },
+      }),
       annotations: { destructiveHint: false },
     },
-    async ({
-      site,
-      page,
-      version,
-      libraryVersion,
-      component,
-      parent,
-      mode,
-      dryRun,
-    }) => {
-      const lib = await load(site, "insert_component", libraryVersion);
+    async (input) => {
+      const {
+        site,
+        page,
+        version,
+        libraryVersion,
+        component,
+        parent,
+        mode,
+        dryRun,
+      } = input;
+      const { grant } = await permit(site, "insert_component", "library");
+      const {
+        current: p,
+        receipt,
+        prior,
+      } = await openDraftWrite(c, grant, "insert_component", input);
+      if (prior) return output(prior);
+      const lib = await designFor(c, site);
+      if (libraryVersion !== lib.version)
+        throw Error("Reload the current library and review changes.");
       const definition = lib.data.components.find((d) => d.id === component);
       if (!definition) throw Error("Unknown component.");
-      const p = await readPage(c, site, page);
       if (p.archived || p.version !== version)
         throw Error("Reload the active draft.");
       if (
@@ -214,8 +224,9 @@ export function libraryWorkflows(
         page,
         { ...value, version, archived: false },
         libraryVersion,
+        receipt ? { ...receipt, element: additions[0].id } : undefined,
       );
-      return output({ ...saved, element: additions[0].id });
+      return output({ ...saved, element: saved.element ?? additions[0].id });
     },
   );
   server.registerTool(
@@ -223,12 +234,12 @@ export function libraryWorkflows(
     {
       description:
         "Preview upserting one site color token. Use a fresh token UUID for creation. Confirm every save explicitly.",
-      inputSchema: {
+      inputSchema: z.strictObject({
         ...shared,
         token: z.uuid(),
         name,
         color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      },
+      }),
       annotations: { destructiveHint: true },
     },
     async ({

@@ -3,7 +3,7 @@ Append ordered migration files and keep applied files immutable. Use the D1 migr
 
 ### Rehearsing an upgrade on an offline checkpoint
 
-With Node 24, run `pnpm recovery rehearse /external/checkpoint` on a trusted checkpoint created by Flow. Allow room in the system temporary directory for a full SQLite copy. Use an isolated machine suitable for the data. The tool checks the recovery inventory before and after the rehearsal, including release objects and pointers. It requires the tables supported by the recovery reader (0036 or an older compatible checkpoint from 0023 onward).
+With Node 24, run `pnpm recovery rehearse /external/checkpoint` on a trusted checkpoint created by Flow. Allow room in the system temporary directory for a full SQLite copy. Use an isolated machine suitable for the data. The tool checks the recovery inventory before and after the rehearsal, including release objects and pointers. It requires the tables supported by the recovery reader (0037 or an older compatible checkpoint from 0023 onward).
 
 The rehearsal matches the original schema to an ordered prefix of the reviewed SQL files. It compares an existing d1_migrations ledger to that prefix and reports whether a ledger was present. A missing ledger allows a local schema comparison only. On a temporary copy each remaining migration is interrupted, rolled back and retried. The final schema, SQLite integrity, foreign keys and every pre-existing column value in the original tables are checked. No source restoration, ledger update, network request or production change is performed.
 

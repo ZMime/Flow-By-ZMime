@@ -317,7 +317,7 @@ api.get("/infrastructure", async (c) => {
     c,
     `SELECT
     (SELECT count(*) FROM sites WHERE archived=0) sites,
-    (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('backup_schedules','integration_writes','page_access','performance_policy')) recentTables,
+    (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('backup_schedules','integration_writes','page_access','performance_policy','mcp_draft_writes')) recentTables,
     (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('release_events','site_transfers','workspace_libraries')) versionTables,
     (SELECT count(*) FROM sites s WHERE s.archived=0 AND NOT EXISTS(SELECT 1 FROM backups b WHERE b.site=s.id)) unprotected,
     (SELECT max(created) FROM backups) latest,
@@ -347,7 +347,7 @@ api.get("/infrastructure", async (c) => {
   return c.json({
     stats,
     integrationKeys:
-      stats.recentTables === 4
+      stats.recentTables === 5
         ? await query(
             c,
             `SELECT
@@ -362,7 +362,7 @@ api.get("/infrastructure", async (c) => {
           ).first()
         : null,
     schedules:
-      stats.recentTables === 4
+      stats.recentTables === 5
         ? await query(
             c,
             `SELECT count(*) enabled,
@@ -733,12 +733,29 @@ api.post("/sites/:id/remove", async (c) => {
 });
 api.get("/sites/:id/history", async (c) => {
   const s = await access(c);
+  const { before, category, limit } = z
+    .strictObject({
+      before: z.coerce.number().int().positive().optional(),
+      category: z.enum(["all", "mcp", "saved"]).default("all"),
+      limit: z.coerce.number().int().min(1).max(50).default(50),
+    })
+    .parse(c.req.query());
+  const filter =
+    category === "saved"
+      ? " AND a.action GLOB 'mcp.saved.*'"
+      : category === "mcp"
+        ? " AND (a.action GLOB 'mcp.*' OR a.action GLOB 'oauth.*')"
+        : "";
   return c.json(
     (
       await query(
         c,
-        "SELECT a.id,u.name,a.action,a.created FROM audit_logs a JOIN users u ON u.id=a.actor WHERE a.site=? ORDER BY a.id DESC LIMIT 50",
+        "SELECT a.id,u.name,a.action,a.created FROM audit_logs a JOIN users u ON u.id=a.actor WHERE a.site=? AND a.id<?" +
+          filter +
+          " ORDER BY a.id DESC LIMIT ?",
         s.id,
+        before ?? Number.MAX_SAFE_INTEGER,
+        limit,
       ).all()
     ).results,
   );

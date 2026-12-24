@@ -24,7 +24,7 @@ import {
   type C,
 } from "./service";
 import { draftSearchAudit } from "./searchAudit";
-import { readPage, savePage } from "./content";
+import { readPage, savePage, openDraftWrite } from "./content";
 import { audit as seo, draft, style } from "../../packages/engine";
 import { can } from "../../packages/core";
 export const connections = new Hono<App>();
@@ -106,7 +106,29 @@ type Grant = {
   id: string;
   permission: Capability;
 };
-function output(data: unknown) {
+export function output(
+  data: unknown,
+  pagination?: { offset: number; limit: number },
+) {
+  if (pagination && Array.isArray(data)) {
+    const { offset, limit } = pagination;
+    // One extra row signals more results. Reduce the page for large records.
+    let count = Math.min(data.length, limit);
+    while (true) {
+      const text = JSON.stringify({
+        untrusted_content: data.slice(0, count),
+        pagination: {
+          offset,
+          next: count < data.length ? offset + count : null,
+        },
+      });
+      if (new TextEncoder().encode(text).length <= 64000)
+        return { content: [{ type: "text" as const, text }] };
+      if (count <= 1)
+        throw Error("Single result too large. Use the dashboard.");
+      count = Math.ceil(count / 2);
+    }
+  }
   const text = JSON.stringify({ untrusted_content: data });
   if (new TextEncoder().encode(text).length > 64000)
     throw Error("Result too large. Use the dashboard.");
@@ -200,6 +222,11 @@ export async function mcp(c: C) {
     await audit(c, "mcp." + action + "." + grant.id, s.workspace, s.id).run();
     return { ...s, grant: grant.id };
   }
+  const browsing = {
+    offset: z.number().int().nonnegative().max(2147483647).default(0),
+    limit: z.number().int().min(1).max(50).default(50),
+  };
+  grants.sort((a, b) => a.site.localeCompare(b.site));
   workflows(c, server, permitted, output);
   const site = z.uuid(),
     page = z.uuid();
@@ -208,18 +235,28 @@ export async function mcp(c: C) {
     {
       description:
         "List enabled declarative page review tools for one granted site.",
-      inputSchema: z.strictObject({ site }),
+      inputSchema: z.strictObject({ site, ...browsing }),
       annotations: { readOnlyHint: true },
     },
-    async ({ site }) => {
+    async ({ site, offset, limit }) => {
       await permitted(site, "list_extension_tools");
       const data = await extensionsFor(c, site);
       return output(
-        data.items.flatMap(({ enabled, manifest: m }) =>
-          enabled && m.mcp
-            ? [{ id: m.id, version: m.version, name: m.name, operation: m.mcp }]
-            : [],
-        ),
+        data.items
+          .flatMap(({ enabled, manifest: m }) =>
+            enabled && m.mcp
+              ? [
+                  {
+                    id: m.id,
+                    version: m.version,
+                    name: m.name,
+                    operation: m.mcp,
+                  },
+                ]
+              : [],
+          )
+          .slice(offset, offset + limit + 1),
+        { offset, limit },
       );
     },
   );
@@ -263,25 +300,33 @@ export async function mcp(c: C) {
     "list_sites",
     {
       description: "List site identifiers granted to this client.",
-      inputSchema: {},
+      inputSchema: z.strictObject(browsing),
       annotations: { readOnlyHint: true },
     },
-    async () => output(grants.map((g) => ({ id: g.site }))),
+    async ({ offset, limit }) =>
+      output(
+        grants.slice(offset, offset + limit + 1).map((g) => ({ id: g.site })),
+        { offset, limit },
+      ),
   );
   server.registerTool(
     "list_workspaces",
     {
       description:
         "Group granted active site IDs by workspace. Other websites and memberships stay private.",
-      inputSchema: z.strictObject({}),
+      inputSchema: z.strictObject(browsing),
       annotations: { readOnlyHint: true },
     },
-    async () =>
+    async ({ offset, limit }) =>
       output(
-        [...new Set(grants.map((g) => g.workspace))].map((id) => ({
-          id,
-          sites: grants.filter((g) => g.workspace === id).map((g) => g.site),
-        })),
+        [...new Set(grants.map((g) => g.workspace))]
+          .sort()
+          .slice(offset, offset + limit + 1)
+          .map((id) => ({
+            id,
+            sites: grants.filter((g) => g.workspace === id).map((g) => g.site),
+          })),
+        { offset, limit },
       ),
   );
   server.registerTool(
@@ -309,13 +354,14 @@ export async function mcp(c: C) {
           name === "list_posts"
             ? "Read blog post draft summaries."
             : "Read a page of draft summaries.",
-        inputSchema: {
+        inputSchema: z.strictObject({
           site,
-          offset: z.number().int().nonnegative().default(0),
-        },
+          ...browsing,
+          limit: browsing.limit.default(25),
+        }),
         annotations: { readOnlyHint: true },
       },
-      async ({ site, offset }) => {
+      async ({ site, offset, limit }) => {
         await permitted(site, name);
         return output(
           (
@@ -323,11 +369,13 @@ export async function mcp(c: C) {
               c,
               "SELECT id,kind,title,slug,version FROM pages WHERE site=? AND archived=0 " +
                 (name === "list_posts" ? "AND kind='post' " : "") +
-                "ORDER BY slug LIMIT 25 OFFSET ?",
+                "ORDER BY slug,id LIMIT ? OFFSET ?",
               site,
+              limit + 1,
               offset,
             ).all()
           ).results,
+          { offset, limit },
         );
       },
     );
@@ -343,7 +391,7 @@ export async function mcp(c: C) {
       name,
       {
         description: readTools[name],
-        inputSchema: { site, page },
+        inputSchema: z.strictObject({ site, page }),
         annotations: { readOnlyHint: true },
       },
       async ({ site, page }) => {
@@ -383,11 +431,11 @@ export async function mcp(c: C) {
     {
       description:
         "List revision numbers, paths and timestamps, newest first. Use before to fetch older revisions.",
-      inputSchema: {
+      inputSchema: z.strictObject({
         site,
         page,
         before: z.number().int().positive().default(2147483647),
-      },
+      }),
       annotations: { readOnlyHint: true },
     },
     async ({ site, page, before }) => {
@@ -413,7 +461,7 @@ export async function mcp(c: C) {
           name === "inspect_internal_links"
             ? "List internal draft links and flag missing destinations."
             : "Check active drafts for duplicate metadata, missing links and indexing issues.",
-        inputSchema: { site },
+        inputSchema: z.strictObject({ site }),
         annotations: { readOnlyHint: true },
       },
       async ({ site }) => {
@@ -428,9 +476,9 @@ export async function mcp(c: C) {
       name,
       {
         description: responsive
-          ? "Merge validated tablet, phone landscape or phone portrait styles into a draft element. Previews by default."
-          : "Merge validated base styles into a draft element. Previews by default.",
-        inputSchema: {
+          ? "Merge validated tablet, phone landscape or phone portrait styles into a draft element. Reuse request UUID on save retries. Previews by default."
+          : "Merge validated base styles into a draft element. Reuse request UUID on save retries. Previews by default.",
+        inputSchema: z.strictObject({
           site,
           page,
           element: z.uuid(),
@@ -438,14 +486,22 @@ export async function mcp(c: C) {
           breakpoint: responsive
             ? z.enum(["tablet", "landscape", "mobile"])
             : z.literal("style").default("style"),
+          request: z.uuid().optional(),
           patch: style,
           dryRun: z.boolean().default(true),
-        },
+        }),
         annotations: { destructiveHint: false },
       },
-      async ({ site, page, element, version, breakpoint, patch, dryRun }) => {
-        await permitted(site, name, "design");
-        const p = await readPage(c, site, page);
+      async (input) => {
+        const { site, page, element, version, breakpoint, patch, dryRun } =
+          input;
+        const { grant: connection } = await permitted(site, name, "design");
+        const {
+          current: p,
+          receipt,
+          prior,
+        } = await openDraftWrite(c, connection, name, input);
+        if (prior) return output(prior);
         if (p.archived || p.version !== version) throw Error("Reload draft.");
         const block = p.document.blocks.find((b) => b.id === element);
         if (!block || !Object.keys(patch).length)
@@ -455,14 +511,21 @@ export async function mcp(c: C) {
         if (dryRun) return output({ version, breakpoint, previous, next });
         block[breakpoint] = next;
         return output(
-          await savePage(c, site, page, {
-            title: p.title,
-            kind: p.kind,
-            slug: p.slug,
-            document: p.document,
-            version,
-            archived: false,
-          }),
+          await savePage(
+            c,
+            site,
+            page,
+            {
+              title: p.title,
+              kind: p.kind,
+              slug: p.slug,
+              document: p.document,
+              version,
+              archived: false,
+            },
+            undefined,
+            receipt,
+          ),
         );
       },
     );
@@ -471,21 +534,32 @@ export async function mcp(c: C) {
     "update_element",
     {
       description:
-        "Replace a plain text block in a draft. Preview by default. Never publishes.",
-      inputSchema: {
+        "Replace a plain text block in a draft. Preview by default. Reuse request UUID on save retries. Never publishes.",
+      inputSchema: z.strictObject({
         site,
         page,
         version: z.number().int().positive(),
         element: z.uuid(),
+        request: z.uuid().optional(),
         text: z.string().max(20000),
         dryRun: z.boolean().default(true),
-      },
+      }),
       annotations: { destructiveHint: false },
     },
-    async ({ site, page, version, element, text, dryRun }) => {
+    async (input) => {
       try {
-        await permitted(site, "update_element", "edit");
-        const p = await readPage(c, site, page);
+        const { site, page, version, element, text, dryRun } = input;
+        const { grant: connection } = await permitted(
+          site,
+          "update_element",
+          "edit",
+        );
+        const {
+          current: p,
+          receipt,
+          prior,
+        } = await openDraftWrite(c, connection, "update_element", input);
+        if (prior) return output(prior);
         if (p.archived || p.version !== version) throw Error("Reload draft");
         const b = p.document.blocks.find((x) => x.id === element);
         if (!b || ["rich", "form", "collection", "instance"].includes(b.tag))
@@ -500,7 +574,14 @@ export async function mcp(c: C) {
         });
         if (dryRun) return output({ previous, text, version });
         return output(
-          await savePage(c, site, page, { ...value, version, archived: false }),
+          await savePage(
+            c,
+            site,
+            page,
+            { ...value, version, archived: false },
+            undefined,
+            receipt,
+          ),
         );
       } catch {
         return {

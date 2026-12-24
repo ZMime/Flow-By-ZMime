@@ -8,20 +8,28 @@ import { z } from "zod";
 import { name } from "../../packages/core";
 import { draft, element, tree, type Draft } from "../../packages/engine";
 import { componentTree, instantiate } from "../../packages/engine/design";
-import { formerPaths, checkAssets, readPage, savePage } from "./content";
+import {
+  formerPaths,
+  checkAssets,
+  readPage,
+  savePage,
+  openDraftWrite,
+  type DraftReceipt,
+} from "./content";
 import { login, query, type C } from "./service";
 import type { Permit, Output } from "./workflows";
 
 const id = z.uuid(),
   version = z.number().int().positive();
-const shared = {
+const basic = {
   site: id,
   page: id,
   version,
   dryRun: z.boolean().default(true),
   confirm: z.boolean().default(false),
 };
-const common = z.object(shared);
+const shared = { ...basic, request: id.optional() };
+const common = z.strictObject(shared);
 type Edit = z.infer<typeof common>;
 const slug = draft.shape.slug;
 export function editorialTools(
@@ -35,7 +43,7 @@ export function editorialTools(
     {
       description:
         "Apply up to 20 text and alt-text replacements as one draft revision. Supply the exact previous value for each block.",
-      inputSchema: {
+      inputSchema: z.strictObject({
         ...shared,
         changes: z
           .array(
@@ -47,10 +55,11 @@ export function editorialTools(
           )
           .min(1)
           .max(20),
-      },
+      }),
     },
     async (input) => {
-      const d = await load(input, "apply_document_patch");
+      const { d, prior, receipt } = await load(input, "apply_document_patch");
+      if (prior) return output({ ...prior, saved: true });
       const seen = new Set<string>();
       for (const change of input.changes) {
         const b = d.document.blocks.find((b) => b.id === change.element);
@@ -64,7 +73,10 @@ export function editorialTools(
         seen.add(b.id);
         b.text = change.text;
       }
-      return save(input, d, { affected: seen.size, elements: [...seen] });
+      return save(receipt, input, d, {
+        affected: seen.size,
+        elements: [...seen],
+      });
     },
   );
   server.registerTool(
@@ -73,12 +85,12 @@ export function editorialTools(
       description:
         "Compile a private page to untrusted HTML in memory. Request subsequent chunks using the returned digest and offset. Never publishes or creates a public URL.",
       annotations: { readOnlyHint: true },
-      inputSchema: {
+      inputSchema: z.strictObject({
         site: id,
         page: id,
         offset: z.number().int().nonnegative().default(0),
         digest: z.string().length(64).optional(),
-      },
+      }),
     },
     async (input) => {
       const s = await permit(input.site, "create_preview", "read");
@@ -101,8 +113,13 @@ export function editorialTools(
     },
   );
   async function load(input: Edit, tool: string) {
-    await permit(input.site, tool, "editorial");
-    const p = await readPage(c, input.site, input.page);
+    const { grant } = await permit(input.site, tool, "editorial");
+    const {
+      current: p,
+      receipt,
+      prior,
+    } = await openDraftWrite(c, grant, tool, input);
+    if (prior) return { prior };
     if (
       p.version !== input.version ||
       (p.archived && tool !== "restore_page_version")
@@ -110,14 +127,18 @@ export function editorialTools(
       throw Error("Review the current draft first.");
     if (!input.dryRun && !input.confirm)
       throw Error("Review the preview and confirm the edit before saving.");
-    return draft.parse({
-      kind: p.kind,
-      title: p.title,
-      slug: p.slug,
-      document: p.document,
-    });
+    return {
+      receipt,
+      d: draft.parse({
+        kind: p.kind,
+        title: p.title,
+        slug: p.slug,
+        document: p.document,
+      }),
+    };
   }
   async function save(
+    receipt: DraftReceipt | undefined,
     input: Edit,
     d: Draft,
     summary: object,
@@ -128,22 +149,47 @@ export function editorialTools(
       await checkAssets(c, input.site, checked.document);
       return output({ ...summary, saved: false, version: input.version });
     }
-    const result = await savePage(c, input.site, input.page, {
-      ...checked,
-      archived,
-      version: input.version,
-    });
-    return output({ ...summary, ...result, saved: true });
+    const result = await savePage(
+      c,
+      input.site,
+      input.page,
+      {
+        ...checked,
+        archived,
+        version: input.version,
+      },
+      undefined,
+      receipt
+        ? {
+            ...receipt,
+            element:
+              "element" in summary ? id.parse(summary.element) : undefined,
+            copy:
+              "copy" in summary ? id.optional().parse(summary.copy) : undefined,
+          }
+        : undefined,
+    );
+    return output(
+      receipt
+        ? { ...result, saved: true }
+        : { ...result, ...summary, saved: true },
+    );
   }
   server.registerTool(
     "duplicate_page",
     {
       description:
         "Copy an active draft with a new UUID, title and path. Omits redirects and translation group.",
-      inputSchema: { ...shared, copy: id, title: name, slug: slug.min(1) },
+      inputSchema: z.strictObject({
+        ...basic,
+        copy: id,
+        title: name,
+        slug: slug.min(1),
+      }),
     },
     async (input) => {
-      const d = await load(input, "duplicate_page");
+      const { d, prior } = await load(input, "duplicate_page");
+      if (prior) return output({ ...prior, saved: true });
       if (d.kind === "post" && !input.slug.startsWith("blog/"))
         throw Error("Use a blog/ path.");
       const document = {
@@ -194,12 +240,14 @@ export function editorialTools(
       description:
         "Archive a non-home draft. Does not change the current public release.",
       annotations: { destructiveHint: true },
-      inputSchema: shared,
+      inputSchema: z.strictObject(shared),
     },
     async (input) => {
-      const d = await load(input, "archive_page");
+      const { d, prior, receipt } = await load(input, "archive_page");
+      if (prior) return output({ ...prior, saved: true });
       if (!d.slug) throw Error("The home page cannot be archived.");
       return save(
+        receipt,
         input,
         d,
         { title: d.title, slug: d.slug, archived: true },
@@ -213,10 +261,11 @@ export function editorialTools(
       description:
         "Restore a saved draft revision as a new active revision. Also unarchives.",
       annotations: { destructiveHint: true },
-      inputSchema: { ...shared, revision: version },
+      inputSchema: z.strictObject({ ...shared, revision: version }),
     },
     async (input) => {
-      const d = await load(input, "restore_page_version");
+      const { d, prior, receipt } = await load(input, "restore_page_version");
+      if (prior) return output({ ...prior, saved: true });
       const row = await query(
         c,
         "SELECT title,slug,document FROM page_versions WHERE site=? AND page=? AND version=?",
@@ -226,6 +275,7 @@ export function editorialTools(
       ).first<{ title: string; slug: string; document: string }>();
       if (!row || (!d.slug && row.slug)) throw Error("Revision unavailable.");
       return save(
+        receipt,
         input,
         { ...row, document: JSON.parse(row.document), kind: d.kind },
         { title: row.title, slug: row.slug, revision: input.revision },
@@ -238,10 +288,15 @@ export function editorialTools(
       {
         description:
           "Edit a draft title and optional non-home path. Review internal links before publishing.",
-        inputSchema: { ...shared, title: name, slug: slug.optional() },
+        inputSchema: z.strictObject({
+          ...shared,
+          title: name,
+          slug: slug.optional(),
+        }),
       },
       async (input) => {
-        const d = await load(input, tool);
+        const { d, prior, receipt } = await load(input, tool);
+        if (prior) return output({ ...prior, saved: true });
         const path = input.slug ?? d.slug;
         if (
           (tool === "update_post") !== (d.kind === "post") ||
@@ -260,6 +315,7 @@ export function editorialTools(
         )
           throw Error("Path already taken.");
         return save(
+          receipt,
           input,
           { ...d, title: input.title, slug: path },
           {
@@ -277,19 +333,20 @@ export function editorialTools(
       {
         description:
           "Replace a post's category or tag list. Supply an empty list to clear.",
-        inputSchema: {
+        inputSchema: z.strictObject({
           ...shared,
           values: z.array(name).max(tool === "manage_tags" ? 12 : 1),
-        },
+        }),
       },
       async (input) => {
-        const d = await load(input, tool);
+        const { d, prior, receipt } = await load(input, tool);
+        if (prior) return output({ ...prior, saved: true });
         if (d.kind !== "post") throw Error("Choose a post.");
         const a = d.document.article ?? {};
         const field = tool === "manage_tags" ? "tags" : "category";
         const next = field === "tags" ? input.values : input.values[0];
         d.document.article = { ...a, [field]: next };
-        return save(input, d, { field, previous: a[field], next });
+        return save(receipt, input, d, { field, previous: a[field], next });
       },
     );
   }
@@ -297,18 +354,23 @@ export function editorialTools(
     "create_element",
     {
       description: "Append a simple draft element to the root or a container.",
-      inputSchema: {
+      inputSchema: z.strictObject({
         ...shared,
         parent: id.optional(),
         tag: z.enum(["section", "div", "h2", "h3", "p", "aside"]),
         text: z.string().max(2000).default(""),
-      },
+      }),
     },
     async (input) => {
-      const d = await load(input, "create_element");
+      const { d, prior, receipt } = await load(input, "create_element");
+      if (prior) return output({ ...prior, saved: true });
       const b = element(input.tag, input.text, {}, input.parent ?? null);
       d.document.blocks.push(b);
-      return save(input, d, { element: b.id, tag: b.tag, text: b.text });
+      return save(receipt, input, d, {
+        element: b.id,
+        tag: b.tag,
+        text: b.text,
+      });
     },
   );
   for (const tool of [
@@ -324,14 +386,15 @@ export function editorialTools(
             ? "Move a subtree before another sibling."
             : "Duplicate or remove the selected subtree.",
         annotations: { destructiveHint: tool === "remove_element" },
-        inputSchema: {
+        inputSchema: z.strictObject({
           ...shared,
           element: id,
           before: tool === "move_element" ? id : id.optional(),
-        },
+        }),
       },
       async (input) => {
-        const d = await load(input, tool);
+        const { d, prior, receipt } = await load(input, tool);
+        if (prior) return output({ ...prior, saved: true });
         const nodes = tree(d.document.blocks);
         const root = nodes.find((b) => b.id === input.element);
         if (!root) throw Error("Element unavailable.");
@@ -351,7 +414,11 @@ export function editorialTools(
           nodes.splice(nodes.indexOf(root) + subtree.length, 0, ...clones);
           d.document.blocks = nodes;
         } else d.document.blocks = rest;
-        return save(input, d, { element: root.id, copy, affected: ids.size });
+        return save(receipt, input, d, {
+          element: root.id,
+          copy,
+          affected: ids.size,
+        });
       },
     );
   }
@@ -361,10 +428,11 @@ export function editorialTools(
       {
         description:
           "List image metadata and counts in active drafts, components and collection records. Other releases and revisions may still reference these images.",
-        inputSchema: {
+        inputSchema: z.strictObject({
           site: id,
           offset: z.number().int().nonnegative().default(0),
-        },
+          limit: z.number().int().min(1).max(30).default(30),
+        }),
       },
       async (input) => {
         await permit(input.site, tool, "read");
@@ -375,7 +443,11 @@ export function editorialTools(
         );
         return output({
           total: rows.length,
-          assets: rows.slice(input.offset, input.offset + 30),
+          assets: rows.slice(input.offset, input.offset + input.limit),
+          next:
+            input.offset + input.limit < rows.length
+              ? input.offset + input.limit
+              : null,
         });
       },
     );
@@ -432,7 +504,11 @@ export function editorialTools(
     {
       description:
         "Validate and store a PNG by content hash. Review the hash before confirming.",
-      inputSchema: { ...write, name, base64: z.base64().max(230000) },
+      inputSchema: z.strictObject({
+        ...write,
+        name,
+        base64: z.base64().max(230000),
+      }),
     },
     async (input) => {
       const s = await permit(input.site, "upload_asset", "editorial");
@@ -448,13 +524,13 @@ export function editorialTools(
     {
       description:
         "Change an image folder and default alt text. Existing blocks retain their own alt text.",
-      inputSchema: {
+      inputSchema: z.strictObject({
         ...write,
         asset: mediaId,
         version: z.number().int().nonnegative(),
         folder: z.string().trim().max(64),
         alt: z.string().trim().max(300),
-      },
+      }),
     },
     async (input) => {
       await permit(input.site, "update_asset_metadata", "editorial");
@@ -487,7 +563,7 @@ export function editorialTools(
     "suggest_redirects",
     {
       description: "Find unused former paths from a page's revision history.",
-      inputSchema: { site: id, page: id },
+      inputSchema: z.strictObject({ site: id, page: id }),
     },
     async (input) => {
       await permit(input.site, "suggest_redirects", "read");
@@ -505,14 +581,15 @@ export function editorialTools(
     {
       description:
         "Append a relative former path to a draft. Review the full site before publishing.",
-      inputSchema: {
+      inputSchema: z.strictObject({
         ...shared,
         from: slug.min(1),
         status: z.union([z.literal(301), z.literal(302)]),
-      },
+      }),
     },
     async (input) => {
-      const d = await load(input, "create_redirect");
+      const { d, prior, receipt } = await load(input, "create_redirect");
+      if (prior) return output({ ...prior, saved: true });
       if (
         await query(
           c,
@@ -525,7 +602,7 @@ export function editorialTools(
         throw Error("Source path already in use.");
       const rule = { from: input.from, status: input.status };
       d.document.redirects = [...(d.document.redirects ?? []), rule];
-      return save(input, d, { ...rule, to: d.slug });
+      return save(receipt, input, d, { ...rule, to: d.slug });
     },
   );
   server.registerTool(
@@ -533,7 +610,7 @@ export function editorialTools(
     {
       description:
         "Compile the site and check generated JSON-LD fields. No external search engine validation.",
-      inputSchema: { site: id, page: id },
+      inputSchema: z.strictObject({ site: id, page: id }),
     },
     async (input) => {
       const s = await permit(input.site, "validate_structured_data", "read");

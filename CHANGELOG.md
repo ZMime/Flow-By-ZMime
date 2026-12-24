@@ -1,6 +1,8 @@
 # Changes
 ## Unreleased
 
+- Apply additive migration 0037 before starting this Worker. MCP tool calls now reject unknown arguments. List tools expose continuation offsets, and draft editing tools support optional retry UUIDs. Clients should use the published argument names and respect Retry-After. Activity can filter MCP calls and committed draft revisions and browse older entries.
+
 - Added validated CSS paste, highlighted static HTML and structured author, application name, theme color and color scheme metadata for individual pages.
 
 - Save WebP and AVIF alternatives in Media, select them in the designer and publish with PNG fallback. Image priority, matching preloads and fewer unused base styles apply on the next publish.

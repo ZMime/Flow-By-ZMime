@@ -3,6 +3,12 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## MCP validation, retries and activity
+
+- The final local run passed strict TypeScript, 157 unit tests, 14 update and recovery tests, the production build, Worker dry run, 13 static performance fixtures and seven Chromium scenarios. Signed installation preserved the owner configuration and exact source rollback passed. The production dependency audit reported no known vulnerabilities.
+- The SDK checked strict argument declarations for all 76 tools. Integration coverage includes rejection of unknown arguments, invalid limits and foreign sites, repeated and simultaneous writes, changed input, revoked grants, missing archive confirmation, replay after restore and matching component IDs. The dashboard exercises the receipt filter. The API tests verify one saved action per keyed revision and cursor order.
+- SQLite tests cover 121 calls in one network window, the retry delay and independent windows. UTF-8 paging tests cover shortened results and the single-row limit. Recovery rehearsals apply fourteen pending migrations from 0023 through 0037 and preserve the checkpoint. Migration 0037 requires an operator upgrade. No live MCP client or provider trial was run. The earlier Lighthouse zero-blocking-time failures remain open.
+
 ## Image delivery, routing and customization
 
 - Final local run passed TypeScript, 155 unit tests, 14 update and recovery tests, production build, Worker dry run, 13 static fixtures and 7 Chromium scenarios. The signed installation rehearsal preserved owner configuration and verified exact source rollback. The production dependency audit reported no known vulnerabilities. Cloudflare deployment and remote verification remain with the owner.

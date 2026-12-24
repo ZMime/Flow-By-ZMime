@@ -895,20 +895,20 @@ Example paths cover authored slugs, canonical metadata and internal links.
 
 ### MCP safety
 
-- [ ] Strict input validation.
+- [x] Strict input validation. All 76 tools reject unexpected top-level arguments.
 - [x] Output size limits.
-- [ ] Pagination.
-- [ ] Rate limiting.
-- [ ] Idempotency.
+- [x] Pagination. List offsets, revision cursors and byte-bounded record pages.
+- [x] Rate limiting. Per-address window with retry timing.
+- [ ] Idempotency. Versioned draft edits accept retry UUIDs. Coverage of other mutations varies.
 - [x] Optimistic concurrency.
 - [x] Site-specific authorization.
 - [x] Change previews.
 - [x] Dry-run operations.
 - [x] Explicit publishing approval where required.
-- [ ] Destructive action approval.
-- [ ] Audit trails.
-- [ ] Version history.
-- [ ] Rollback.
+- [ ] Destructive action approval. Archive and restore require confirmation. Manager approval covers public release changes.
+- [x] Audit trails. Site activity filters for authorized calls and committed keyed revisions.
+- [x] Version history. Draft revisions with older-version queries and restoration.
+- [x] Rollback. Release rollback requires a manager decision in Flow.
 
 ## 21. REST API and developer SDK
 

@@ -17,6 +17,7 @@ import {
   insertPage,
   readPage,
   savePage,
+  openDraftWrite,
   checkAssets,
 } from "./content";
 import { query, login, type C } from "./service";
@@ -37,7 +38,10 @@ export type Permit = (
   action: string,
   permission: Capability,
 ) => Promise<Site & { grant: string }>;
-export type Output = (v: unknown) => {
+export type Output = (
+  v: unknown,
+  pagination?: { offset: number; limit: number },
+) => {
   content: { type: "text"; text: string }[];
 };
 export function workflows(
@@ -61,35 +65,47 @@ export function workflows(
       {
         description:
           tool === "list_releases"
-            ? "Read the latest 50 release summaries for the granted site."
+            ? "Read release summaries in descending order. Continue with pagination.next as offset."
             : "Inspect configured hostnames and canonical URL. DNS and TLS require separate verification.",
         annotations: { readOnlyHint: true },
-        inputSchema: { site: z.uuid() },
+        inputSchema: z.strictObject({
+          site: z.uuid(),
+          offset: z.number().int().nonnegative().max(2147483647).default(0),
+          limit: z.number().int().min(1).max(50).default(50),
+        }),
       },
-      async ({ site }) => {
+      async ({ site, offset, limit }) => {
         await permit(site, tool, "read");
         if (tool === "list_releases")
           return output(
             (
               await query(
                 c,
-                "SELECT id,created,files,bytes,base FROM releases WHERE site=? ORDER BY created DESC LIMIT 50",
+                "SELECT id,created,files,bytes,base FROM releases WHERE site=? ORDER BY created DESC,id LIMIT ? OFFSET ?",
                 site,
+                limit + 1,
+                offset,
               ).all()
             ).results,
+            { offset, limit },
           );
         const data = await domainStatus(c, site);
+        if (tool === "list_domains")
+          return output(data.names.slice(offset, offset + limit + 1), {
+            offset,
+            limit,
+          });
+        if (offset !== 0 || limit !== 50)
+          throw Error("Use list_domains for pagination.");
         return output(
-          tool === "list_domains"
-            ? data.names
-            : tool === "diagnose_domain"
-              ? {
-                  expected: data.expected,
-                  checks: data.checks,
-                  dns: null,
-                  tls: null,
-                }
-              : data,
+          tool === "diagnose_domain"
+            ? {
+                expected: data.expected,
+                checks: data.checks,
+                dns: null,
+                tls: null,
+              }
+            : data,
         );
       },
     );
@@ -100,12 +116,12 @@ export function workflows(
       description:
         "Compare two stored releases of the same site. Returns page, redirect, shared input and file changes from the first release to the second.",
       annotations: { readOnlyHint: true },
-      inputSchema: {
+      inputSchema: z.strictObject({
         site: z.uuid(),
         from: z.uuid(),
         to: z.uuid(),
         offset: z.number().int().nonnegative().default(0),
-      },
+      }),
     },
     async ({ site, from, to, offset }) => {
       await permit(site, "compare_releases", "read");
@@ -128,7 +144,7 @@ export function workflows(
     {
       description:
         "Read site file sizes and backup date. Requires analytics access.",
-      inputSchema: { site: z.uuid() },
+      inputSchema: z.strictObject({ site: z.uuid() }),
       annotations: { readOnlyHint: true },
     },
     async ({ site }) => {
@@ -141,7 +157,7 @@ export function workflows(
     {
       description:
         "Read the granted website name, default language, kind and timezone.",
-      inputSchema: { site: z.uuid() },
+      inputSchema: z.strictObject({ site: z.uuid() }),
       annotations: { readOnlyHint: true },
     },
     async ({ site }) => {
@@ -168,10 +184,10 @@ export function workflows(
       tool,
       {
         description,
-        inputSchema: {
+        inputSchema: z.strictObject({
           site: z.uuid(),
           page: tool === "inspect_page_weight" ? z.uuid() : z.uuid().optional(),
-        },
+        }),
         annotations: { readOnlyHint: true },
       },
       async ({ site, page }) => {
@@ -228,11 +244,11 @@ export function workflows(
             : tool === "get_form_statistics"
               ? "Count accepted forms during the selected analytics window. No submitted values."
               : "Report first-party site traffic in UTC. No visitor identifiers.",
-        inputSchema: {
+        inputSchema: z.strictObject({
           site,
           days,
           page: tool === "get_page_analytics" ? page : page.optional(),
-        },
+        }),
         annotations: { readOnlyHint: true },
       },
       async ({ site, page, days }) => {
@@ -267,7 +283,7 @@ export function workflows(
           "Preview a new " +
           (post ? "blog post under blog/" : "page") +
           ". Reuse the same request UUID when saving or retrying. No publication.",
-        inputSchema: {
+        inputSchema: z.strictObject({
           site,
           request: z.uuid(),
           title: name,
@@ -277,7 +293,7 @@ export function workflows(
           translationKey: doc.shape.translationKey,
           description: doc.shape.description.default(""),
           dryRun: z.boolean().default(true),
-        },
+        }),
         annotations: { destructiveHint: false, idempotentHint: true },
       },
       async ({
@@ -384,11 +400,12 @@ export function workflows(
     "update_seo_metadata",
     {
       description:
-        "Preview or save a title, search description and indexing preference on a versioned draft. No publication.",
-      inputSchema: {
+        "Preview or save a title, search description and indexing preference on a versioned draft. Reuse request UUID on save retries. No publication.",
+      inputSchema: z.strictObject({
         site,
         page,
         version: z.number().int().positive(),
+        request: z.uuid().optional(),
         title: name.optional(),
         search: doc.shape.search.nullable(),
         language: doc.shape.language.nullable(),
@@ -396,23 +413,34 @@ export function workflows(
         description: doc.shape.description.optional(),
         noindex: z.boolean().optional(),
         dryRun: z.boolean().default(true),
-      },
+      }),
       annotations: { destructiveHint: false },
     },
-    async ({
-      site,
-      page,
-      version,
-      title,
-      description,
-      noindex,
-      search,
-      language,
-      translationKey,
-      dryRun,
-    }) => {
-      await permit(site, "update_seo_metadata", "author");
-      const current = await readPage(c, site, page);
+    async (input) => {
+      const {
+        site,
+        page,
+        version,
+        title,
+        description,
+        noindex,
+        search,
+        language,
+        translationKey,
+        dryRun,
+      } = input;
+      const { grant: connection } = await permit(
+        site,
+        "update_seo_metadata",
+        "author",
+      );
+      const { current, receipt, prior } = await openDraftWrite(
+        c,
+        connection,
+        "update_seo_metadata",
+        input,
+      );
+      if (prior) return output(prior);
       if (current.archived || version !== current.version)
         throw Error("Reload the active draft.");
       if (
@@ -446,21 +474,28 @@ export function workflows(
       };
       if (dryRun) return output({ version, previous, next });
       return output(
-        await savePage(c, site, page, {
-          kind: current.kind,
-          slug: current.slug,
-          title: next.title,
-          document: {
-            ...current.document,
-            search: next.search,
-            language: next.language,
-            translationKey: next.translationKey,
-            description: next.description,
-            noindex: next.noindex,
+        await savePage(
+          c,
+          site,
+          page,
+          {
+            kind: current.kind,
+            slug: current.slug,
+            title: next.title,
+            document: {
+              ...current.document,
+              search: next.search,
+              language: next.language,
+              translationKey: next.translationKey,
+              description: next.description,
+              noindex: next.noindex,
+            },
+            version,
+            archived: false,
           },
-          version,
-          archived: false,
-        }),
+          undefined,
+          receipt,
+        ),
       );
     },
   );
@@ -469,7 +504,7 @@ export function workflows(
     {
       description:
         "Compile saved drafts for review. Returns warnings and estimated bytes. Never stages or activates a release.",
-      inputSchema: { site },
+      inputSchema: z.strictObject({ site }),
       annotations: { readOnlyHint: true },
     },
     async ({ site }) => {

@@ -38,7 +38,7 @@ export function publicationTools(
           "Preview or request " +
           tool +
           ". A site manager must approve in Flow within 30 minutes. Use a unique request UUID. Schedule times are Unix milliseconds.",
-        inputSchema: {
+        inputSchema: z.strictObject({
           site: z.uuid(),
           request: z.uuid(),
           dryRun: z.boolean().default(true),
@@ -48,9 +48,12 @@ export function publicationTools(
             : {}),
           ...(tool === "schedule_post" ? { due: z.number().int() } : {}),
           ...(tool === "rollback_release" ? { release: z.uuid() } : {}),
-        },
+        }),
       },
       async (input) => {
+        const page = z.uuid().optional().parse(input.page),
+          release = z.uuid().optional().parse(input.release),
+          due = z.number().int().optional().parse(input.due);
         const site = await permit(input.site, tool, "publication");
         const { etag, value } = await active(c, site.id);
         const proposal: Proposal = {
@@ -65,37 +68,32 @@ export function publicationTools(
             c,
             "SELECT created,base FROM releases WHERE site=? AND id=?",
             site.id,
-            input.release,
+            release,
           ).first<{ created: number; base: string }>();
-          if (!row || input.release === value?.id)
+          if (!row || release === value?.id)
             throw Error("Choose a different release from this site.");
-          proposal.release = input.release;
+          proposal.release = release;
           proposal.summary =
             "Activate " +
-            input.release +
+            release +
             " from " +
             new Date(row.created).toISOString() +
             " for " +
             row.base;
         } else {
-          const { pages, report } = await snapshot(
-            c,
-            site,
-            undefined,
-            input.page,
-          );
-          const target = pages.find((p) => p.id === input.page);
+          const { pages, report } = await snapshot(c, site, undefined, page);
+          const target = pages.find((p) => p.id === page);
           if (tool === "schedule_post") {
             if (
               target?.kind !== "post" ||
-              !input.due ||
-              input.due <= Date.now() ||
-              input.due > Date.now() + 366 * 86400000
+              !due ||
+              due <= Date.now() ||
+              due > Date.now() + 366 * 86400000
             )
               throw Error("Choose a post and a future time within one year.");
-            proposal.due = input.due;
+            proposal.due = due;
           }
-          proposal.page = input.page;
+          proposal.page = page;
           proposal.summary =
             (target
               ? target.title + " /" + target.slug + " v" + target.version

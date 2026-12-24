@@ -150,3 +150,7 @@ The dashboard and designer use the same release controls. The designer requires 
 ## Published image alternatives
 
 A draft image may pair its PNG asset with a site-scoped WebP or AVIF file ID. This uses the existing content-addressed file store and release manifest. The browser checks decodability during upload. The Worker checks container structure, dimensions and size without decoding compressed pixels. The static exporter rewrites picture sources and matching preload URLs while keeping canonical references absolute. Backups include the file in the existing resource list. Older versions may reject the new file formats or discard the optional block fields when editing, so keep a backup before rolling back.
+
+## Retryable MCP draft edits
+
+Migration 0037 keys each receipt by connection and request UUID. Hash the tool name and parsed input, then store only the fingerprint, page, revision, timestamp and relevant element IDs. A connection deletion cascades to its receipts. Every tool invocation still checks the site, user and scope. Read the draft before checking the receipt so a concurrent commit is visible either in that lookup or in the guarded update. The database batch records a receipt only when the versioned page update succeeds. A losing writer rereads the receipt and rejects a fingerprint mismatch. This mechanism is limited to draft revisions and does not authorize publication.

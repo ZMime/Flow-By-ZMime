@@ -1,9 +1,17 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0036 for MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0037 for MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, automated remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+
+## MCP retries, validation and pagination
+
+- Added migration 0037 for connection-scoped revision receipts and extended the installation report and offline recovery rehearsal. Existing draft history, bindings and published output stay unchanged.
+- All registered tools use strict argument objects. Added page size controls and continuation offsets to resource lists, including a smaller response when UTF-8 records would exceed the output budget.
+- Versioned draft text, styling, component insertion, SEO and editorial changes accept a retry UUID. The draft change and receipt commit in one database batch. Other mutation families retain their own concurrency and approval behavior.
+- Activity now filters MCP and OAuth events and shows saved draft receipts with older and newer controls. Each successful keyed revision writes one audit entry, even when clients retry.
+- Rate-limited requests now tell clients how long to wait. Live provider connections, non-draft workflow retry coverage, remote upgrades and field performance remain open.
 
 ## Validated page customization
 

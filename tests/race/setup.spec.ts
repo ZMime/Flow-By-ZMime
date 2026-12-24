@@ -386,20 +386,64 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         }),
       );
     await modify("update_page", 1, { title: "Hours" });
-    const blockId = (
-      await modify("create_element", 2, { tag: "h2", text: "Hours" })
-    ).element;
+    const insertion = {
+      tag: "h2",
+      text: "Hours",
+      request: crypto.randomUUID(),
+    };
+    const [oneBlock, otherBlock] = await Promise.all([
+      modify("create_element", 2, insertion),
+      modify("create_element", 2, insertion),
+    ]);
+    expect(oneBlock).toEqual(otherBlock);
+    const blockId = oneBlock.element;
+    expect(blockId).toBeTruthy();
     const secondId = (
       await modify("duplicate_element", 3, { element: blockId })
     ).copy;
     await modify("move_element", 4, { element: secondId, before: blockId });
     await modify("remove_element", 5, { element: blockId });
-    await modify("archive_page", 6);
+    const archiveRequest = { request: crypto.randomUUID() };
+    expect(
+      (
+        await call(editor, "archive_page", {
+          site: b,
+          page: pageCopy,
+          version: 6,
+          ...archiveRequest,
+          dryRun: false,
+        })
+      ).isError,
+    ).toBe(true);
+    await modify("archive_page", 6, archiveRequest);
     const readCopy = () => get(formSite + "pages/" + pageCopy);
     expect((await readCopy()).archived).toBe(1);
-    await modify("restore_page_version", 7, { revision: 1 });
+    await modify("restore_page_version", 7, {
+      revision: 1,
+      request: crypto.randomUUID(),
+    });
+    expect((await modify("archive_page", 6, archiveRequest)).version).toBe(7);
     expect((await readCopy()).title).toBe("New page");
     expect((await readCopy()).archived).toBe(0);
+    const commits = await get(formSite + "history?category=saved");
+    const actionsForPage = commits.filter((item: { action: string }) =>
+      item.action.includes(pageCopy),
+    );
+    expect(
+      actionsForPage.map(
+        (item: { action: string }) => item.action.split(".")[2],
+      ),
+    ).toEqual(["restore_page_version", "archive_page", "create_element"]);
+    const newest = await get(formSite + "history?category=saved&limit=1");
+    expect(newest).toEqual([commits[0]]);
+    expect(
+      await get(
+        formSite + "history?category=saved&limit=1&before=" + newest[0].id,
+      ),
+    ).toEqual([commits[1]]);
+    expect(
+      (await p.get(path + formSite + "history?category=unknown")).status(),
+    ).toBe(400);
     expect((await p.get(addr + "opening-hours")).status()).toBe(404);
     const png =
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -1236,6 +1280,33 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       expect(untrusted(await call(bearer, "list_sites", {}))).toEqual([
         { id: b },
       ]);
+      const pageOf = async (offset: number) =>
+        JSON.parse(
+          (await call(bearer, "list_pages", { site: b, limit: 1, offset }))
+            .content[0].text,
+        );
+      const firstPage = await pageOf(0);
+      expect(firstPage.untrusted_content).toHaveLength(1);
+      expect(firstPage.pagination.offset).toBe(0);
+      const count = (await get(pub + "pages")).filter(
+        (p: { archived: boolean }) => !p.archived,
+      ).length;
+      expect(firstPage.pagination.next).toBe(count > 1 ? 1 : null);
+      if (count > 1)
+        expect((await pageOf(1)).untrusted_content[0].id).not.toBe(
+          firstPage.untrusted_content[0].id,
+        );
+      expect((await pageOf(count)).pagination.next).toBeNull();
+      expect(
+        (await call(bearer, "list_pages", { site: b, limit: 0 })).isError,
+      ).toBe(true);
+      expect(
+        (await call(bearer, "list_pages", { site: b, unexpected: true }))
+          .isError,
+      ).toBe(true);
+      expect(
+        (await call(bearer, "list_pages", { site: a, offset: 1 })).isError,
+      ).toBe(true);
       expect((await get("state")).sites).toHaveLength(before + 2);
       await test.step("Run enabled release rules through site-scoped MCP and block invalid staging", async () => {
         const registry = pub + "extensions";

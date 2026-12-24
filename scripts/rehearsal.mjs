@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const directory = fileURLToPath(new URL("../migrations/", import.meta.url));
 // Pin names, order and bytes of the reviewed migration sequence.
 const reviewed =
-  "0c14df1d0396ad63473c5342d35629f5ebc891da186f32b744e8c7b59a64cbe5";
+  "857d8ff24a5f4522dd290aefc85cd291c2303fbe67a4ee3de1ea2782965a8079";
 function check(ok, message) {
   if (!ok) throw Error(message);
 }

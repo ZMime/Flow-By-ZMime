@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import { create, verify, restore, rehearse } from "../../scripts/recovery.mjs";
 
-function sample(t, version = 36) {
+function sample(t, version = 37) {
   const dir = mkdtempSync(join(tmpdir(), "flow-recovery-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const dbPath = join(dir, "source.sqlite"),
@@ -114,8 +114,8 @@ test("rehearses interrupted schema upgrades in independent copies and preserves 
   assert.deepEqual(a, b);
   assert.equal(a.migration.ledger, true);
   assert.equal(a.migration.from, 23);
-  assert.equal(a.migration.to, 36);
-  assert.equal(a.migration.applied.length, 13);
+  assert.equal(a.migration.to, 37);
+  assert.equal(a.migration.applied.length, 14);
   assert.ok(a.migration.records >= 10);
   assert.deepEqual(await verify(out), original);
   assert.equal(db.prepare("SELECT count(*) n FROM d1_migrations").get().n, 23);

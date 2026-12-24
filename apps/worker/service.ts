@@ -98,8 +98,11 @@ export async function throttle(c: C, bucket: string, max: number) {
     key,
     now + 600000,
   ).first<number>("count");
-  if (!count || count > max)
-    fail(429, "Too many attempts. Wait ten minutes and try again.");
+  if (!count || count > max) {
+    const seconds = Math.ceil((600000 - (now % 600000)) / 1000);
+    c.header("Retry-After", String(seconds));
+    fail(429, "Too many attempts. Try again in " + seconds + " seconds.");
+  }
   if (count === 1)
     await c.env.DB.batch([
       query(c, "DELETE FROM attempts WHERE until<?", now),

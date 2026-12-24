@@ -173,7 +173,7 @@ export function Infrastructure() {
                 Public form Turnstile · {data.formProtection}
               </p>
               {!data.schedules && (
-                <p role="alert">Check database migrations through 0036.</p>
+                <p role="alert">Check database migrations through 0037.</p>
               )}
               <p>
                 {data.stats.versionTables === 3
