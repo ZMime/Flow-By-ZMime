@@ -175,7 +175,7 @@ it("isolates shared paths by hostname, tenant and active release across switches
   };
   vi.stubGlobal("caches", { default: cache });
   let reads = 0;
-  const get = async (host: string, path = "/shared") => {
+  const get = async (host: string, path = "/shared", validator?: string) => {
     const pending: Promise<unknown>[] = [];
     const c = {
       env: {
@@ -195,7 +195,12 @@ it("isolates shared paths by hostname, tenant and active release across switches
           },
         },
       },
-      req: { method: "GET", url: "https://" + host + path },
+      req: {
+        method: "GET",
+        url: "https://" + host + path,
+        header: (key: string) =>
+          key === "If-None-Match" ? validator : undefined,
+      },
       executionCtx: { waitUntil: (p: Promise<unknown>) => pending.push(p) },
       notFound: () => new Response(null, { status: 404 }),
     } as unknown as C;
@@ -211,11 +216,19 @@ it("isolates shared paths by hostname, tenant and active release across switches
     expect(await first!.text()).toContain(a + "/releases/" + v1);
     expect(await other!.text()).toContain(b + "/releases/" + v1);
     expect(first!.headers.get("cache-control")).toBe("no-cache");
-    await get("one.example", "/shared?ref=home");
+    const etag = first!.headers.get("etag")!;
+    expect(etag).toBeTruthy();
+    expect(other!.headers.get("etag")).not.toEqual(etag);
+    expect((await get("one.example", "/shared?ref=home", etag))!.status).toBe(
+      304,
+    );
+    expect((await get("two.example", "/shared", etag))!.status).toBe(200);
+    expect((await get("two.example", "/shared", "*"))!.status).toBe(304);
     expect(reads).toBe(2);
     await get("www.one.example");
     expect(reads).toBe(3);
     active[a] = v2;
+    expect((await get("one.example", "/shared", etag))!.status).toBe(200);
     expect(await (await get("one.example"))!.text()).toContain(
       a + "/releases/" + v2,
     );
@@ -297,6 +310,7 @@ it("serves only the active release without indexing, postbacks or alias redirect
         "https://admin.example/s/" + site + "/",
       ].map(async (base) => {
         const page = await get(base);
+        expect(page!.headers.has("etag")).toBe(false);
         expect(await page!.text()).toContain(site + "/releases/" + version);
         expect(page!.headers.get("content-security-policy")).toContain(
           "form-action 'none'",

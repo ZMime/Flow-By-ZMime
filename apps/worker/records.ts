@@ -2,7 +2,8 @@ import { slugSegment } from "../../packages/engine/paths";
 import { z } from "zod";
 import { choices } from "../../packages/sdk/extensions";
 import { name } from "../../packages/core";
-import { query, fail, access, login, type C } from "./service";
+import { query, fail, access, type C } from "./service";
+import { collectionWriter } from "./collectionWrites";
 import { rich } from "../../packages/engine";
 const imageId = z.string().regex(/^[a-f0-9]{64}$/);
 const fileId = z.string().regex(/^[a-f0-9]{64}\.(?:pdf|txt)$/);
@@ -433,6 +434,7 @@ export async function changeRecords(
   site: { id: string; workspace: string },
   id: string,
   input: z.infer<typeof editBatch>,
+  writer = collectionWriter(c, site),
 ) {
   const { items, column, value, preview } = input;
   const raw = await query(
@@ -477,31 +479,22 @@ export async function changeRecords(
     fail(400, "Choose fewer records to keep this change under 240 KB.");
   if (preview) return { changes };
   // Materialize the matching versions before touching any rows, including those shared by concurrent selections.
-  const [saved] = await c.env.DB.batch([
+  await writer.commit(
     query(
       c,
       `WITH current AS MATERIALIZED (${matches})
  UPDATE collection_items SET data=json_extract(p.value,'$.data'), version=collection_items.version+1
  FROM json_each(?) p WHERE site=? AND collection=? AND collection_items.id=json_extract(p.value,'$.id')
- AND (SELECT count(*) FROM current)=? RETURNING id`,
+ AND (SELECT count(*) FROM current)=?${writer.guard} RETURNING id`,
       ...args,
       encoded,
       site.id,
       id,
       items.length,
+      ...writer.args,
     ),
-    query(
-      c,
-      "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,?,?,?,? WHERE changes()=?",
-      login(c).id,
-      "collection.bulk." + id + "." + items.length,
-      site.workspace,
-      site.id,
-      Date.now(),
-      items.length,
-    ),
-  ]);
-  // Triggered revision inserts can contribute to D1 metadata. Count only the rows returned by this UPDATE.
-  if (saved.results.length !== items.length) fail(409, conflict);
+    "collection.bulk." + id + "." + items.length,
+    items.length,
+  );
   return { saved: items.length };
 }

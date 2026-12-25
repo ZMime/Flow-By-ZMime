@@ -1,6 +1,9 @@
 # Changes
 ## Unreleased
 
+- Published HTML, feeds, sitemaps and robots files support conditional GET and HEAD by site, file and release. Review sites keep private, no-store responses.
+- MCP clients can retry collection creation, renaming, individual record edits and bulk edits with request UUIDs. Retries return the original acknowledgement without creating another revision.
+
 - Apply migrations 0038 and 0039 before updating the Worker. The relational catalog includes collection record history. Restoring a prior version creates a new draft revision.
 - Added site-level administrative, design, content, SEO and review roles. Owners can delegate workspace administration and installation monitoring separately.
 - Added light and dark color palettes under Themes, revision-specific client feedback and counts in Site usage.

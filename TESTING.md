@@ -3,6 +3,14 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Conditional reads, starter browser checks and MCP retries
+
+All 283 local tests passed on Node 24. The run included 203 unit, 31 recovery and update, 12 domain and provider, 13 static performance, one Codex CLI and 23 browser scenarios. Formatting, template verification, TypeScript, production build, Wrangler dry run and the signed upgrade and rollback rehearsal passed. The static tests are separate from Lighthouse and field measurements.
+
+- The public Worker suite checks 200 after a changed release, 304 for a matching GET or HEAD, 404 for a missing file despite a wildcard, and a full response for a different file. The domain fixture confirms the same path on another website cannot match and review hosts omit the validator.
+- Each of 13 Playwright starter tests intercepts a local HTML fixture, disables scripting and checks the title, description, language, social and indexing metadata, visible H1, overflow and request list at mobile and desktop widths. These checks cover the default content only.
+- The collections suite uses a separate local Worker from the general workflow test to keep both within the normal MCP request limit. It tests competing identical requests, stale versions, name changes, preview behavior, mismatched inputs, read-only denial, revocation and replacement grants.
+
 ## Role delegation, themes and collection history
 
 Node 24 local verification passed 270 tests across the suites below. Formatting, TypeScript, template validation, build and Wrangler dry run also passed. The optional `pnpm check:dependencies` production audit reported no known advisories at the time of testing.
@@ -10,7 +18,7 @@ Node 24 local verification passed 270 tests across the suites below. Formatting,
 - 203 unit tests cover migration interruption and retry on populated data, administrative host routing, cookie policy, CSRF and response headers among other behavior.
 - 31 update and recovery tests include isolation checks for the new catalog tables and cross-site foreign keys. 12 domain and provider tests use local fixtures.
 - 13 static starter checks passed. These checks do not measure real-device responsiveness or guarantee zero blocking time.
-- One local Codex CLI scenario and ten browser scenarios passed. The new `FLOW_ROLE_TEST=1` suite uses a fresh local Worker. It checks competing administrator grants and draft writes, role denials, review notes, palette editing and record restoration. The main suite exercises competing MCP bulk edits. Counts now use updated record IDs because history triggers add database writes.
+- One local Codex CLI scenario and ten browser scenarios passed. The new `FLOW_ROLE_TEST=1` suite uses a fresh local Worker. It checks competing administrator grants and draft writes, role denials, review notes, palette editing and record restoration. The collections suite now exercises competing MCP bulk edits. Counts now use updated record IDs because history triggers add database writes.
 - `pnpm verify:upgrade` checked baseline, signed test upgrade and rollback against local Worker state with simulated external services. The rehearsal starts with 0039 applied. It exercises a separate compatible expansion. Apply 0038 and 0039 manually as documented in [Deployment](DEPLOYMENT.md) for an existing 0037 installation.
 
 ## Website export, hosting, recovery and administration

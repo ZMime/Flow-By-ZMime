@@ -295,6 +295,25 @@ export async function publicRoute(c: C) {
         "sandbox allow-downloads; default-src 'none'; style-src 'unsafe-inline'; img-src https: http:; font-src https: http:; media-src https: http:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       );
   }
+  // The immutable release prefix includes both site and release IDs.
+  // Check existence first so wildcard validators never turn a 404 into a 304.
+  if (!review && !resource && !png) {
+    const tag = '"' + digest(dir + file) + '"';
+    headers.set("ETag", "W/" + tag);
+    const condition = c.req.header("If-None-Match")?.trim();
+    if (
+      condition === "*" ||
+      condition
+        ?.split(",")
+        .some((item) => item.trim().replace(/^W\//, "") === tag)
+    ) {
+      // A cloned stream's cancellation can wait for the cache branch.
+      // Initiate cancellation without delaying the response or cache write.
+      void response.body?.cancel().catch(() => {});
+      headers.delete("Content-Length");
+      return new Response(null, { status: 304, headers });
+    }
+  }
   if (
     resource &&
     (path.endsWith(".mp4") || path.endsWith(".wav")) &&

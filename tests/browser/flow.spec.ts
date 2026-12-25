@@ -1666,8 +1666,33 @@ test("installation, recovery and tenant boundaries", async ({
     });
   };
   expect((await publishLinked()).status()).toBe(201);
-  const readLinked = async () =>
-    (await p.get("/s/" + linkedCopy.id + "/")).text();
+  const linkedURL = "/s/" + linkedCopy.id + "/";
+  const readLinked = async () => (await p.get(linkedURL)).text();
+  const firstLinkedResponse = await p.get(linkedURL);
+  expect(firstLinkedResponse.status()).toBe(200);
+  const validator = firstLinkedResponse.headers().etag;
+  expect(validator).toMatch(/^W\/"[0-9a-f]{64}"$/);
+  const conditional = {
+    headers: { "If-None-Match": '"unrelated", ' + validator.slice(2) },
+  };
+  const unchanged = await p.get(linkedURL, conditional);
+  expect(unchanged.status()).toBe(304);
+  expect(unchanged.headers().etag).toBe(validator);
+  expect(unchanged.headers()["cache-control"]).toBe("no-cache");
+  expect(await unchanged.text()).toBe("");
+  expect(
+    (
+      await p.head(linkedURL, { headers: { "If-None-Match": validator } })
+    ).status(),
+  ).toBe(304);
+  expect((await p.get(linkedURL + "sitemap.xml", conditional)).status()).toBe(
+    200,
+  );
+  expect(
+    (
+      await p.get(linkedURL + "missing", { headers: { "If-None-Match": "*" } })
+    ).status(),
+  ).toBe(404);
   expect(await readLinked()).toContain("Inline edit");
   const revised = await get(ref + "design");
   const reviewBefore = await get(ref + "report");
@@ -1700,7 +1725,10 @@ test("installation, recovery and tenant boundaries", async ({
   ).toBe(409);
   expect((await publishLinked()).status()).toBe(201);
   expect(await readLinked()).toContain("New &lt;shared&gt; heading");
-  const globalHTML = await readLinked();
+  const refreshed = await p.get(linkedURL, conditional);
+  expect(refreshed.status()).toBe(200);
+  expect(refreshed.headers().etag).not.toBe(validator);
+  const globalHTML = await refreshed.text();
   expect(globalHTML).toContain("Every page header</p></header><main>");
   expect(globalHTML).toContain("</main><footer");
   expect(globalHTML).toContain("Every page footer");
@@ -2288,102 +2316,6 @@ test("installation, recovery and tenant boundaries", async ({
   };
   expect((await call(author, "create_page", proposed)).isError).toBe(true);
   await removeGrant(reportGrant);
-  const collectionGrant = await newGrant("collections");
-  const cms = await jwt("flow:read flow:collections");
-  const schemaArgs = {
-    site: b,
-    collection: crypto.randomUUID(),
-    name: "Stock",
-    fields: [{ label: "Count", type: "number", required: true }],
-  };
-  expect((await call(reader, "list_collections", { site: b })).isError).toBe(
-    true,
-  );
-  expect((await call(cms, "list_collections", { site: a })).isError).toBe(true);
-  untrusted(await call(cms, "create_collection", schemaArgs));
-  expect(
-    untrusted(await call(cms, "list_collections", { site: b })),
-  ).toHaveLength(0);
-  untrusted(
-    await call(cms, "create_collection", { ...schemaArgs, dryRun: false }),
-  );
-  const targetCollection = { site: b, collection: schemaArgs.collection };
-  const rename = {
-    ...targetCollection,
-    name: "Products",
-    previous: "Stock",
-    dryRun: false,
-  };
-  untrusted(await call(cms, "update_collection", rename));
-  expect((await call(cms, "update_collection", rename)).isError).toBe(true);
-  const one = untrusted(
-    await call(cms, "create_collection_item", {
-      ...targetCollection,
-      data: [1],
-      request: crypto.randomUUID(),
-      dryRun: false,
-    }),
-  );
-  const rows = {
-    ...targetCollection,
-    request: crypto.randomUUID(),
-    rows: [[2], [3]],
-    dryRun: false,
-  };
-  const append = () => call(cms, "import_collection_items", rows);
-  const results = await Promise.all([append(), append()]);
-  expect(untrusted(results[0])).toEqual(untrusted(results[1]));
-  expect(
-    (await call(cms, "import_collection_items", { ...rows, rows: [[4]] }))
-      .isError,
-  ).toBe(true);
-  const updateRow = () =>
-    call(cms, "update_collection_item", {
-      ...targetCollection,
-      item: one.ids[0],
-      version: 1,
-      data: [5],
-      dryRun: false,
-    });
-  expect(
-    (await Promise.all([updateRow(), updateRow()])).filter((r) => r.isError),
-  ).toHaveLength(1);
-  const records = untrusted(
-    await call(cms, "list_collection_items", targetCollection),
-  );
-  expect(records).toHaveLength(3);
-  const filtered = untrusted(
-    await call(cms, "list_collection_items", {
-      ...targetCollection,
-      column: 0,
-      order: "ascending",
-      search: "5",
-      exact: true,
-    }),
-  );
-  expect(filtered).toEqual([records[2]]);
-  expect(records[2].data).toEqual([5]);
-  const patchRecords = {
-    ...targetCollection,
-    column: 0,
-    value: 9,
-    items: records.map(({ id, version }: { id: string; version: number }) => ({
-      id,
-      version,
-    })),
-  };
-  const batchTool = "bulk_update_collection_items";
-  expect((await call(reader, batchTool, patchRecords)).isError).toBe(true);
-  expect(
-    untrusted(await call(cms, batchTool, patchRecords)).changes,
-  ).toHaveLength(3);
-  const saveBatch = () =>
-    call(cms, batchTool, { ...patchRecords, dryRun: false });
-  const bulkWrites = await Promise.all([saveBatch(), saveBatch()]);
-  expect(bulkWrites.filter((r) => r.isError)).toHaveLength(1);
-  expect(untrusted(bulkWrites.find((r) => !r.isError)!)).toEqual({ saved: 3 });
-  await removeGrant(collectionGrant);
-  expect((await rpc(cms, "list_collections", { site: b })).status()).toBe(403);
   const authorGrant = await newGrant("author");
   expect(
     (await call(reporter, "get_site_analytics", { site: b })).isError,

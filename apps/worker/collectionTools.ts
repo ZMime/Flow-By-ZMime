@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Permit, Output } from "./workflows";
 import { name } from "../../packages/core";
+import { collectionEdit } from "./collectionWrites";
 import { digest } from "../../packages/auth";
 import {
   fields,
@@ -155,64 +156,102 @@ export function collectionTools(
     "create_collection",
     {
       description:
-        "Preview or create a typed collection. Supply a fresh UUID as collection.",
-      inputSchema: z.strictObject({ site, collection, name, fields, dryRun }),
+        "Preview or create a typed collection. Supply a fresh collection UUID and reuse the optional request UUID on retries.",
+      inputSchema: z.strictObject({
+        site,
+        collection,
+        name,
+        fields,
+        request: request.optional(),
+        dryRun,
+      }),
     },
-    async ({ site, collection, name, fields, dryRun }) => {
+    async ({ site, collection, name, fields, request, dryRun }) => {
       const s = await allowed(site, "create_collection");
-      await checkReferences(c, site, fields, []);
-      if (dryRun) return output({ collection, name, fields });
-      await c.env.DB.batch([
-        query(
+      const result = { collection };
+      return output(
+        await collectionEdit(
           c,
-          "INSERT INTO collections VALUES(?,?,?,?)",
-          site,
+          s,
           collection,
-          name,
-          JSON.stringify(fields),
+          dryRun ? undefined : request,
+          ["create", name, fields],
+          [],
+          result,
+          async (writer) => {
+            await checkReferences(c, site, fields, []);
+            if (dryRun) return { collection, name, fields };
+            await writer.commit(
+              query(
+                c,
+                `INSERT INTO collections(site,id,name,fields) SELECT ?,?,?,? WHERE 1${writer.guard} RETURNING id`,
+                site,
+                collection,
+                name,
+                JSON.stringify(fields),
+                ...writer.args,
+              ),
+              "collection.created",
+            );
+            return result;
+          },
         ),
-        audit(c, "collection.created", s.workspace, site),
-      ]);
-      return output({ collection });
+      );
     },
   );
   server.registerTool(
     "update_collection",
     {
       description:
-        "Rename a collection if its name is unchanged. Existing field positions stay intact.",
+        "Rename a collection if its name is unchanged. Reuse the optional request UUID on retries.",
       inputSchema: z.strictObject({
         site,
         collection,
         name,
         previous: name,
+        request: request.optional(),
         dryRun,
       }),
     },
-    async ({ site, collection, name, previous, dryRun }) => {
-      await allowed(site, "update_collection");
-      const current = await query(
-        c,
-        "SELECT name FROM collections WHERE site=? AND id=?",
-        site,
-        collection,
-      ).first<string>("name");
-      if (current !== previous) throw Error("Reload the collection.");
-      if (
-        !dryRun &&
-        !(
-          await query(
-            c,
-            "UPDATE collections SET name=? WHERE site=? AND id=? AND name=?",
-            name,
-            site,
-            collection,
-            previous,
-          ).run()
-        ).meta.changes
-      )
-        throw Error("Reload the collection.");
-      return output({ collection, name, previous, saved: !dryRun });
+    async ({ site, collection, name, previous, request, dryRun }) => {
+      const s = await allowed(site, "update_collection");
+      const result = { collection, name, previous, saved: !dryRun };
+      return output(
+        await collectionEdit(
+          c,
+          s,
+          collection,
+          dryRun ? undefined : request,
+          ["rename", previous, name],
+          [],
+          result,
+          async (writer) => {
+            if (dryRun) {
+              const current = await query(
+                c,
+                "SELECT name FROM collections WHERE site=? AND id=?",
+                site,
+                collection,
+              ).first<string>("name");
+              if (current !== previous) throw Error("Reload the collection.");
+            } else {
+              await writer.commit(
+                query(
+                  c,
+                  `UPDATE collections SET name=? WHERE site=? AND id=? AND name=?${writer.guard} RETURNING id`,
+                  name,
+                  site,
+                  collection,
+                  previous,
+                  ...writer.args,
+                ),
+                "collection.renamed",
+              );
+            }
+            return result;
+          },
+        ),
+      );
     },
   );
   server.registerTool(
@@ -282,66 +321,100 @@ export function collectionTools(
     "bulk_update_collection_items",
     {
       description:
-        "Preview changing one column for up to 25 records. Supply each item ID and version. Review hidden field clearing before committing with dryRun=false.",
+        "Preview changing one column for up to 25 records. Supply each item ID and version. Review hidden field clearing before committing with dryRun=false. Reuse the optional request UUID on retries.",
       inputSchema: z.strictObject({
         site,
         collection,
+        request: request.optional(),
         items: editBatch.shape.items,
         column: editBatch.shape.column,
         value: editBatch.shape.value,
         dryRun,
       }),
     },
-    async ({ site, collection, dryRun, ...body }) => {
+    async ({ site, collection, request, dryRun, ...body }) => {
       const granted = await allowed(site, "bulk_update_collection_items");
       return output(
-        await changeRecords(c, granted, collection, {
-          ...body,
-          preview: dryRun,
-        }),
+        await collectionEdit(
+          c,
+          granted,
+          collection,
+          dryRun ? undefined : request,
+          ["bulk", body.items, body.column, body.value],
+          body.items.map((i) => i.id),
+          { saved: body.items.length },
+          (writer) =>
+            changeRecords(
+              c,
+              granted,
+              collection,
+              { ...body, preview: dryRun },
+              writer,
+            ),
+        ),
       );
     },
   );
   server.registerTool(
     "update_collection_item",
     {
-      description: "Preview or replace one record at its current revision.",
+      description:
+        "Preview or replace one record at its current revision. Reuse the optional request UUID on retries.",
       inputSchema: z.strictObject({
         site,
         collection,
         item,
+        request: request.optional(),
         version: z.number().int().positive(),
         data: row,
         dryRun,
       }),
     },
-    async ({ site, collection, item, version, data, dryRun }) => {
-      await allowed(site, "update_collection_item");
-      const shape = await schema(c, site, collection);
-      const next = parseItem(shape, data);
-      await checkReferences(c, site, shape, [next]);
-      const before = await query(
-        c,
-        "SELECT data FROM collection_items WHERE site=? AND collection=? AND id=? AND version=?",
-        site,
-        collection,
-        item,
-        version,
-      ).first<string>("data");
-      if (!before) throw Error("Reload the record.");
-      if (dryRun)
-        return output({ previous: JSON.parse(before), next, version });
-      const saved = await query(
-        c,
-        "UPDATE collection_items SET data=?,version=version+1 WHERE site=? AND collection=? AND id=? AND version=?",
-        JSON.stringify(next),
-        site,
-        collection,
-        item,
-        version,
-      ).run();
-      if (!saved.meta.changes) throw Error("Reload the record.");
-      return output({ item, version: version + 1 });
+    async ({ site, collection, item, version, data, request, dryRun }) => {
+      const s = await allowed(site, "update_collection_item");
+      const result = { item, version: version + 1 };
+      return output(
+        await collectionEdit(
+          c,
+          s,
+          collection,
+          dryRun ? undefined : request,
+          ["item", item, version, data],
+          [item],
+          result,
+          async (writer) => {
+            const shape = await schema(c, site, collection);
+            const next = parseItem(shape, data);
+            await checkReferences(c, site, shape, [next]);
+            if (dryRun) {
+              const before = await query(
+                c,
+                "SELECT data FROM collection_items WHERE site=? AND collection=? AND id=? AND version=?",
+                site,
+                collection,
+                item,
+                version,
+              ).first<string>("data");
+              if (!before) throw Error("Reload the record.");
+              return { previous: JSON.parse(before), next, version };
+            }
+            await writer.commit(
+              query(
+                c,
+                `UPDATE collection_items SET data=?,version=version+1 WHERE site=? AND collection=? AND id=? AND version=?${writer.guard} RETURNING id`,
+                JSON.stringify(next),
+                site,
+                collection,
+                item,
+                version,
+                ...writer.args,
+              ),
+              "collection.item.updated",
+            );
+            return result;
+          },
+        ),
+      );
     },
   );
 }

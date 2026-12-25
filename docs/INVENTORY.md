@@ -912,7 +912,7 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] Output size limits.
 - [x] Pagination. List offsets, revision cursors and byte-bounded record pages.
 - [x] Rate limiting. Per-address window with retry timing.
-- [ ] Idempotency. Versioned draft edits accept retry UUIDs. Coverage of other mutations varies.
+- [ ] Idempotency. Versioned draft edits and collection writes accept retry UUIDs. Coverage of other mutations varies.
 - [x] Optimistic concurrency.
 - [x] Site-specific authorization.
 - [x] Change previews.
@@ -1397,11 +1397,11 @@ Checks in this section record the specific safeguards exercised locally. Indepen
 - [x] Contain semantic server-generated HTML. Static fixtures.
 - [x] Be readable without JavaScript where functionality permits. Static fixtures.
 - [x] Avoid loading the React administration runtime. Static fixtures.
-- [ ] Avoid unnecessary render-blocking resources.
+- [x] Avoid unnecessary render-blocking resources. All 13 starters load with one HTML request at 320 and 1280 pixels in local Chrome.
 - [ ] Meet defined performance budgets under documented test conditions.
 - [x] Provide correct image dimensions. Static fixtures.
 - [x] Support responsive images. Static fixtures.
-- [ ] Provide correct metadata.
-- [ ] Provide valid HTTP status codes.
+- [x] Provide correct metadata. Checked titles, descriptions, language, indexing directives, canonical URLs and social tags for the 13 default starters.
+- [x] Provide valid HTTP status codes. Local public Worker checks cover normal and conditional reads, redirects, missing pages, stale form actions and range requests.
 - [ ] Support keyboard navigation.
 - [ ] Avoid unexpected layout shifts.

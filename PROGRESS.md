@@ -5,6 +5,16 @@ Apply migrations through 0039 for record history, delegated roles, MCP authoriza
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, live verification of remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
 
+## Published page validation
+
+The inventory has 1,001 of 1,121 entries checked locally (89.3%). The three new checks cover starter metadata, render-blocking resources and HTTP responses. The 120 open entries include broader MCP approvals and retries, additional data models, field and provider testing, security review, accessibility and performance goals.
+
+All 13 default starters load in Chrome with scripting disabled at 320 and 1280 pixels, without linked stylesheets or additional network requests. Tests check language, visible headings, canonical and social metadata, indexing directives and horizontal overflow. Published pages, feeds, sitemaps and robots files support conditional reads. Validators change on publication and are isolated by site and file. Real-device performance and user-authored content still require separate review.
+
+## MCP collection retries
+
+Collection creation, renaming and single or bulk record updates support retry UUIDs. These four tools recheck the active connection, workspace authority and site in the write statement. A single D1 batch commits the change, audit entry and receipt. The existing collection import ledger stores only a fingerprint and affected IDs under a separate key for the connection. No migration or binding change is required beyond 0039. Broader MCP idempotency remains open.
+
 ## Role delegation, draft review, themes and collection history
 
 The inventory has 998 of 1,121 entries checked locally (89.0%). The 45 new checks include coverage of existing controls. The 123 open entries include ten additional data models, broader MCP retry and approval coverage, hosted MCP clients, accessibility, performance and security checks, provider trials and field testing. These counts measure checklist coverage, not production readiness.

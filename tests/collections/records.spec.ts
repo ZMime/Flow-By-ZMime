@@ -1402,4 +1402,246 @@ test("CMS relationships, display fields and isolated recovery", async ({
     const results = await Promise.all([sized(1000000, 1), sized(1000000, 2)]);
     expect(results.map((r) => r.status()).sort()).toEqual([201, 409]);
   });
+  await test.step("Keep collection edits atomic across MCP retries and grant changes", async () => {
+    const a = source.id;
+    const b = (
+      await (
+        await post("sites", { ...site, name: "MCP catalog", workspace })
+      ).json()
+    ).id;
+    const formSite = "sites/" + b + "/";
+    const endpoint = baseURL + "/mcp";
+    const keypair = await importJWK(
+      JSON.parse(process.env.QA_PRIVATE!),
+      "ES256",
+    );
+    const jwt = (scope: string, audience = endpoint) =>
+      new SignJWT({ scope, client_id: "test" })
+        .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+        .setSubject("agent")
+        .setAudience(audience)
+        .setIssuer("https://issuer.example.org")
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(keypair);
+    const rpc = async (bearer: string, name: string, args: object) =>
+      p.post("/mcp", {
+        headers: {
+          Authorization: "Bearer " + bearer,
+          Accept: "application/json, text/event-stream",
+        },
+        data: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: args },
+        },
+      });
+    const newGrant = async (permission: string) =>
+      (
+        await (
+          await post(formSite + "connections", {
+            subject: "agent",
+            client: "test",
+            permission,
+          })
+        ).json()
+      ).id;
+    const removeGrant = async (id: string) =>
+      expect((await post(formSite + "connections/revoke", { id })).ok()).toBe(
+        true,
+      );
+    const untrusted = (result: {
+      content: { text: string }[];
+      isError?: boolean;
+    }) => {
+      expect(result.isError, result.content[0].text).toBeFalsy();
+      return JSON.parse(result.content[0].text).untrusted_content;
+    };
+
+    const reader = await jwt("flow:read");
+    const call = async (token: string, name: string, args: object) => {
+      const response = await rpc(token, name, args);
+      expect(response.status(), name).toBe(200);
+      return (await response.json()).result;
+    };
+    const collectionGrant = await newGrant("collections");
+    const cms = await jwt("flow:read flow:collections");
+    const schemaArgs = {
+      site: b,
+      collection: crypto.randomUUID(),
+      name: "Stock",
+      fields: [{ label: "Count", type: "number", required: true }],
+    };
+    expect((await call(reader, "list_collections", { site: b })).isError).toBe(
+      true,
+    );
+    expect((await call(cms, "list_collections", { site: a })).isError).toBe(
+      true,
+    );
+    const createArgs = { ...schemaArgs, request: crypto.randomUUID() };
+    untrusted(await call(cms, "create_collection", createArgs));
+    expect(
+      untrusted(await call(cms, "list_collections", { site: b })),
+    ).toHaveLength(0);
+    const createSchema = () =>
+      call(cms, "create_collection", { ...createArgs, dryRun: false });
+    const createdSchemas = await Promise.all([createSchema(), createSchema()]);
+    for (const response of createdSchemas)
+      expect(untrusted(response)).toEqual({
+        collection: schemaArgs.collection,
+      });
+    const targetCollection = { site: b, collection: schemaArgs.collection };
+    const rename = {
+      ...targetCollection,
+      name: "Products",
+      previous: "Stock",
+      dryRun: false,
+    };
+    const renameArgs = { ...rename, request: crypto.randomUUID() };
+    const renamed = untrusted(await call(cms, "update_collection", renameArgs));
+    expect(untrusted(await call(cms, "update_collection", renameArgs))).toEqual(
+      renamed,
+    );
+    expect(
+      (
+        await call(cms, "update_collection", {
+          ...renameArgs,
+          previous: "Products",
+          name: "Unsafe",
+        })
+      ).isError,
+    ).toBe(true);
+    expect((await call(cms, "update_collection", rename)).isError).toBe(true);
+    const one = untrusted(
+      await call(cms, "create_collection_item", {
+        ...targetCollection,
+        data: [1],
+        request: crypto.randomUUID(),
+        dryRun: false,
+      }),
+    );
+    const rows = {
+      ...targetCollection,
+      request: crypto.randomUUID(),
+      rows: [[2], [3]],
+      dryRun: false,
+    };
+    const append = () => call(cms, "import_collection_items", rows);
+    const results = await Promise.all([append(), append()]);
+    expect(untrusted(results[0])).toEqual(untrusted(results[1]));
+    expect(
+      (await call(cms, "import_collection_items", { ...rows, rows: [[4]] }))
+        .isError,
+    ).toBe(true);
+    const updateRow = () =>
+      call(cms, "update_collection_item", {
+        ...targetCollection,
+        item: one.ids[0],
+        version: 1,
+        data: [5],
+        dryRun: false,
+      });
+    expect(
+      (await Promise.all([updateRow(), updateRow()])).filter((r) => r.isError),
+    ).toHaveLength(1);
+    const records = untrusted(
+      await call(cms, "list_collection_items", targetCollection),
+    );
+    expect(records).toHaveLength(3);
+    const filtered = untrusted(
+      await call(cms, "list_collection_items", {
+        ...targetCollection,
+        column: 0,
+        order: "ascending",
+        search: "5",
+        exact: true,
+      }),
+    );
+    expect(filtered).toEqual([records[2]]);
+    expect(records[2].data).toEqual([5]);
+    const patchRecords = {
+      ...targetCollection,
+      column: 0,
+      value: 9,
+      items: records.map(
+        ({ id, version }: { id: string; version: number }) => ({
+          id,
+          version,
+        }),
+      ),
+    };
+    const batchTool = "bulk_update_collection_items";
+    expect((await call(reader, batchTool, patchRecords)).isError).toBe(true);
+    expect(
+      untrusted(await call(cms, batchTool, patchRecords)).changes,
+    ).toHaveLength(3);
+    const saveBatch = () =>
+      call(cms, batchTool, { ...patchRecords, dryRun: false });
+    const bulkWrites = await Promise.all([saveBatch(), saveBatch()]);
+    expect(bulkWrites.filter((r) => r.isError)).toHaveLength(1);
+    expect(untrusted(bulkWrites.find((r) => !r.isError)!)).toEqual({
+      saved: 3,
+    });
+    // Receipts preserve the original response after later revisions. A dry
+    // run or failed compare-and-swap must never reserve a request UUID.
+    const retryBatch = {
+      ...patchRecords,
+      request: crypto.randomUUID(),
+      value: 11,
+      items: patchRecords.items.map((row: { id: string; version: number }) => ({
+        ...row,
+        version: row.version + 1,
+      })),
+    };
+    const committedBatch = { ...retryBatch, dryRun: false };
+    expect(
+      (
+        await call(cms, batchTool, {
+          ...committedBatch,
+          items: patchRecords.items,
+        })
+      ).isError,
+    ).toBe(true);
+    expect(
+      untrusted(await call(cms, batchTool, retryBatch)).changes,
+    ).toHaveLength(3);
+    const repeatBatch = () => call(cms, batchTool, committedBatch);
+    for (const response of await Promise.all([repeatBatch(), repeatBatch()]))
+      expect(untrusted(response)).toEqual({ saved: 3 });
+    const recordEdit = {
+      ...targetCollection,
+      request: crypto.randomUUID(),
+      item: one.ids[0],
+      version: 4,
+      data: [13],
+      dryRun: false,
+    };
+    const editTool = "update_collection_item";
+    const repeatRow = () => call(cms, editTool, recordEdit);
+    for (const response of await Promise.all([repeatRow(), repeatRow()]))
+      expect(untrusted(response)).toEqual({
+        item: recordEdit.item,
+        version: 5,
+      });
+    expect(untrusted(await repeatBatch())).toEqual({ saved: 3 });
+    expect(
+      (await call(cms, editTool, { ...recordEdit, version: 5, data: [15] }))
+        .isError,
+    ).toBe(true);
+    expect((await call(reader, editTool, recordEdit)).isError).toBe(true);
+    const latestRecords = untrusted(
+      await call(cms, "list_collection_items", targetCollection),
+    );
+    expect(latestRecords[2]).toMatchObject({ version: 5, data: [13] });
+    expect(latestRecords[1]).toMatchObject({ version: 3, data: [11] });
+    await removeGrant(collectionGrant);
+    expect((await rpc(cms, editTool, recordEdit)).status()).toBe(403);
+    const replacementGrant = await newGrant("collections");
+    expect((await repeatRow()).isError).toBe(true);
+    await removeGrant(replacementGrant);
+    expect((await rpc(cms, "list_collections", { site: b })).status()).toBe(
+      403,
+    );
+  });
 });
