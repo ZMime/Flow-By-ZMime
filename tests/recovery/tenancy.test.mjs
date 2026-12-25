@@ -281,3 +281,54 @@ test("relational indexes follow source revisions without crossing tenant or work
   );
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 });
+
+test("operations keep OAuth consent, history and counters scoped to the correct site", (t) => {
+  const db = installation(t);
+  db.exec(`INSERT INTO installations VALUES(1,'one','https://admin.invalid',1);
+ INSERT INTO domains VALUES('one','www.example.org','plan',1),('two','www.example.org','plan',1);
+ INSERT INTO notifications VALUES('one','one','forms',2,1,3),('two','two','forms',2,1,3);
+ INSERT INTO collections VALUES('two','collection','Products','[]');
+ INSERT INTO collection_items VALUES('two','collection','item','[]',1);
+ UPDATE collection_items SET version=version+1 WHERE site='two';
+ INSERT INTO mcp_connections VALUES('c','one','one','https://admin.invalid','c','client','read');
+ INSERT INTO oauth_sessions(connection,client,registration,consent,resource,scope,epoch,challenge,code,expires)
+ VALUES('c','client','r','consent','resource','flow:read',0,'challenge','code',10);
+ INSERT INTO releases VALUES('one','job',1,'one',1,1,'base');
+ INSERT INTO scheduled_publications VALUES('one','job','one',NULL,2,3,'pending');
+ UPDATE scheduled_publications SET state='cancelled',updated=4 WHERE site='one'`);
+  assert.deepEqual(
+    db
+      .prepare("SELECT records,revisions FROM usage_counters ORDER BY site")
+      .all()
+      .map((r) => [r.records, r.revisions]),
+    [
+      [0, 0],
+      [1, 2],
+    ],
+  );
+  assert.deepEqual(
+    db
+      .prepare("SELECT state FROM publishing_jobs WHERE site='one' ORDER BY id")
+      .all()
+      .map((r) => r.state),
+    ["pending", "cancelled"],
+  );
+  for (const sql of [
+    "UPDATE oauth_authorizations SET site='two' WHERE connection='c'",
+    "UPDATE oauth_authorizations SET registration='wrong' WHERE connection='c'",
+    "INSERT INTO publishing_jobs(site,release,state,due,recorded) VALUES('two','job','pending',0,2)",
+    "INSERT INTO notifications VALUES('one','missing','forms',1,1,1)",
+    "INSERT INTO domains VALUES('one','www.example.org','another',3)",
+    "INSERT INTO accounts(user) VALUES('unknown')",
+    "INSERT INTO feature_flags VALUES(1,'publish',1)",
+    "INSERT INTO update_history VALUES(1,1,1,'1','stable','local','verified',NULL)",
+    "UPDATE usage_counters SET records=-1 WHERE site='one'",
+  ])
+    assert.throws(() => db.exec(sql), /constraint/i);
+  db.exec("DELETE FROM mcp_connections WHERE id='c'");
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM oauth_authorizations").get().n,
+    0,
+  );
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});

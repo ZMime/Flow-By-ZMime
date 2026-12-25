@@ -1,6 +1,7 @@
 import { reserveLogin, resetLogin } from "./loginLimit";
 import { monitor } from "../../packages/core/cloudflare";
-import { searchContent, notifications } from "./navigation";
+import { operations } from "./operations";
+import { searchContent, notifications, acknowledge } from "./navigation";
 import { pageAccess, limitUnlock } from "./pageAccess";
 import { domainMap, httpsTarget, reviewMap } from "./domains";
 import { mediaOrigin } from "../../packages/core/importMedia";
@@ -139,6 +140,22 @@ app.onError((e, c) => {
       },
       400,
     );
+  if (e.message.includes("flow_invites_paused"))
+    return c.json(
+      {
+        error:
+          "The installation owner paused new invitations. Existing links are unchanged.",
+      },
+      409,
+    );
+  if (e.message.includes("flow_connections_paused"))
+    return c.json(
+      {
+        error:
+          "The installation owner paused new MCP connections. Existing access is unchanged.",
+      },
+      409,
+    );
   if (/UNIQUE constraint|FOREIGN KEY constraint/.test(e.message))
     return c.json(
       {
@@ -252,11 +269,20 @@ api.use("*", async (c, next) => {
 });
 api.post("/search", searchContent);
 api.get("/notifications", notifications);
+api.post("/notifications/read", acknowledge);
+api.route("/", operations);
 api.get("/state", async (c) => {
   const user = c.get("user");
   return c.json({
     version,
     installed: !!c.get("origin"),
+    account: user
+      ? await query(
+          c,
+          "SELECT a.last_login AS lastLogin,a.method,s.announcement FROM accounts a CROSS JOIN installation_settings s WHERE a.user=? AND s.installation=1",
+          user.id,
+        ).first()
+      : null,
     brand: z.string().trim().min(1).max(32).safeParse(c.env.FLOW_BRAND).data,
     federated: !!c.env.FLOW_LOGIN_OIDC,
     challengeKey: c.env.FLOW_TURNSTILE_KEY,
@@ -288,8 +314,8 @@ api.get("/state", async (c) => {
     database:
       (await query(
         c,
-        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups','site_design','release_contents','scheduled_publications','release_forms','form_submissions','mcp_design_grants','mcp_workflow_grants','mcp_draft_requests','mcp_library_grants','collection_item_versions','collaborator_roles')",
-      ).first<number>("n")) === 16,
+        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups','site_design','release_contents','scheduled_publications','release_forms','form_submissions','mcp_design_grants','mcp_workflow_grants','mcp_draft_requests','mcp_library_grants','collection_item_versions','collaborator_roles','usage_counters','feature_flags','publishing_jobs')",
+      ).first<number>("n")) === 19,
     ready: z.string().min(32).max(256).safeParse(c.env.FLOW_SETUP_KEY).success,
     storage: await storage(c),
     user,

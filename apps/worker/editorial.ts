@@ -14,6 +14,8 @@ import {
   readPage,
   savePage,
   openDraftWrite,
+  replayDraft,
+  draftReceiptStatements,
   type DraftReceipt,
 } from "./content";
 import { login, query, type C } from "./service";
@@ -129,6 +131,7 @@ export function editorialTools(
       throw Error("Review the preview and confirm the edit before saving.");
     return {
       receipt,
+      grant,
       d: draft.parse({
         kind: p.kind,
         title: p.title,
@@ -181,15 +184,22 @@ export function editorialTools(
       description:
         "Copy an active draft with a new UUID, title and path. Omits redirects and translation group.",
       inputSchema: z.strictObject({
-        ...basic,
+        ...shared,
         copy: id,
         title: name,
         slug: slug.min(1),
       }),
     },
     async (input) => {
-      const { d, prior } = await load(input, "duplicate_page");
-      if (prior) return output({ ...prior, saved: true });
+      const { d, prior, receipt, grant } = await load(input, "duplicate_page");
+      const result = () =>
+        output({
+          saved: !input.dryRun,
+          page: input.copy,
+          title: input.title,
+          slug: input.slug,
+        });
+      if (prior) return result();
       if (d.kind === "post" && !input.slug.startsWith("blog/"))
         throw Error("Use a blog/ path.");
       const document = {
@@ -205,13 +215,21 @@ export function editorialTools(
         input.copy,
         input.slug,
       ).first();
-      if (conflict) throw Error("Choose an unused path and ID.");
+      if (conflict) {
+        if (receipt && (await replayDraft(c, receipt))) return result();
+        throw Error("Choose an unused path and ID.");
+      }
       if (!input.dryRun) {
         const [saved] = await c.env.DB.batch([
           query(
             c,
             `INSERT INTO pages(site,id,title,slug,kind,document,author,updated)
- SELECT site,?,?,?,kind,?,?,? FROM pages WHERE site=? AND id=? AND version=? AND archived=0`,
+ SELECT site,?,?,?,kind,?,?,? FROM pages WHERE site=? AND id=? AND version=? AND archived=0
+ AND EXISTS(SELECT 1 FROM mcp_connections m JOIN sites s ON m.site=s.id
+ JOIN workspace_members w ON w.workspace=s.workspace AND w.user=m.user
+ WHERE m.site=pages.site AND m.id=? AND m.user=? AND s.archived=0 AND w.role IN ('owner','admin'))
+ AND NOT EXISTS(SELECT 1 FROM mcp_draft_writes WHERE connection=? AND request=?)
+ ON CONFLICT DO NOTHING`,
             input.copy,
             input.title,
             input.slug,
@@ -221,17 +239,28 @@ export function editorialTools(
             input.site,
             input.page,
             input.version,
+            grant,
+            login(c).id,
+            grant,
+            receipt?.request ?? null,
           ),
+          ...(receipt
+            ? draftReceiptStatements(c, input.site, input.copy, 1, {
+                ...receipt,
+                copy: input.copy,
+              })
+            : []),
           copyPageAccess(c, input.site, input.page, input.copy),
         ]);
-        if (!saved.meta.changes) throw Error("Reload the source.");
+        if (
+          !saved.meta.changes &&
+          !(receipt && (await replayDraft(c, receipt)))
+        )
+          throw Error(
+            "Reload the source and check the destination path and ID.",
+          );
       }
-      return output({
-        saved: !input.dryRun,
-        page: input.copy,
-        title: input.title,
-        slug: input.slug,
-      });
+      return result();
     },
   );
   server.registerTool(

@@ -198,7 +198,10 @@ export default function StaticCode({
             disabled={oversized || busy || !entries.length}
             onClick={() =>
               download(
-                "flow-code.json",
+                url.replace(
+                  /^\/api\/v1\/sites\/([a-f0-9-]+)\/releases\/([a-f0-9-]+)\/export$/,
+                  "flow-code.$1.$2.json",
+                ),
                 new TextEncoder().encode(source),
                 "application/json",
               )

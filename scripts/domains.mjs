@@ -1,4 +1,5 @@
 import { challenge, provesControl } from "../packages/core/domainProof.ts";
+import { createHash } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { mkdir, rmdir } from "node:fs/promises";
 import { cloudflare, ProviderError } from "../packages/core/cloudflare.ts";
@@ -15,6 +16,8 @@ pnpm domains zones
 pnpm domains check HOST
 pnpm domains challenge HOST SITE_ID
 pnpm domains prove HOST SITE_ID
+pnpm domains txt HOST SITE_ID [CONFIRMATION]
+pnpm domains purge HOST SITE_ID PAGE_PATH [CONFIRMATION]
 pnpm domains attach HOST SITE_ID CONFIRMATION
 pnpm domains detach HOST SITE_ID CONFIRMATION
 pnpm domains map HOST CURRENT_SITE_ID NEW_SITE_ID
@@ -80,6 +83,130 @@ async function verifyTXT(identity, dns) {
   }
   fail("No current DNS proof. Check the TXT record and retry.");
 }
+async function zoneOperation({ args, identity, report, env, send }) {
+  const txt = args[0] === "txt";
+  const confirmation = args[txt ? 3 : 4];
+  const endpoint =
+    "https://api.cloudflare.com/client/v4/zones/" +
+    report.zoneId +
+    (txt ? "/dns_records" : "/purge_cache");
+  const read = env.FLOW_DOMAIN_TOKEN;
+  async function request(token, body, query = "") {
+    try {
+      const res = await send(endpoint + query, {
+        redirect: "error",
+        signal: AbortSignal.timeout(15000),
+        method: body ? "POST" : "GET",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.success === true && json.result) return json;
+      }
+    } catch {
+      /* Never print provider responses or token-bearing errors. */
+    }
+    fail(
+      "Zone operation failed. Check permissions and inspect remote state before retrying.",
+    );
+  }
+  let target;
+  if (txt) {
+    const proof = challenge(identity);
+    target = {
+      name: proof.name,
+      type: "TXT",
+      content: JSON.stringify(proof.value),
+      ttl: 300,
+    };
+    const existing = await request(
+      read,
+      undefined,
+      "?name=" + encodeURIComponent(target.name),
+    );
+    if (
+      !Array.isArray(existing.result) ||
+      existing.result_info?.page !== 1 ||
+      ![0, 1].includes(existing.result_info.total_pages)
+    )
+      fail("Unable to verify all DNS records.");
+    if (existing.result.length) {
+      const [record] = existing.result;
+      if (
+        existing.result.length === 1 &&
+        record.name === target.name &&
+        record.type === "TXT" &&
+        [target.content, proof.value].includes(record.content)
+      )
+        return { unchanged: true, target };
+      fail("Existing verification records need manual review.");
+    }
+  } else {
+    const path = args[3];
+    if (path.length > 512 || !/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(path))
+      fail("Specify a single page path with a trailing slash.");
+    target = { files: ["https://" + identity.host + path] };
+  }
+  const now = Date.now();
+  const expires =
+    confirmation === undefined
+      ? now + 600000
+      : Number(confirmation.split(".")[0]);
+  const digest = createHash("sha256")
+    .update(
+      JSON.stringify([
+        args[0],
+        env.FLOW_DOMAIN_ACCOUNT,
+        env.FLOW_DOMAIN_SCRIPT,
+        report.zoneId,
+        report.bindingId,
+        identity,
+        target,
+        expires,
+      ]),
+    )
+    .digest("hex");
+  const expected = expires + "." + digest;
+  if (confirmation === undefined)
+    return {
+      action: args[0],
+      zone: report.zoneId,
+      identity,
+      target,
+      expires,
+      confirmation: expected,
+    };
+  if (
+    !Number.isSafeInteger(expires) ||
+    expires <= now ||
+    expires > now + 600000 ||
+    confirmation !== expected
+  )
+    fail("Invalid or expired confirmation. Preview this operation again.");
+  const token = txt ? env.FLOW_DOMAIN_TXT_TOKEN : env.FLOW_CACHE_PURGE_TOKEN;
+  if (
+    !token ||
+    token === read ||
+    env.FLOW_DOMAIN_TXT_TOKEN === env.FLOW_CACHE_PURGE_TOKEN ||
+    !/^[A-Za-z0-9_-]{8,512}$/.test(token)
+  )
+    fail("Set a separate zone-scoped token for this operation.");
+  const { result } = await request(token, target);
+  if (
+    !/^[a-f0-9]{32}$/i.test(result.id ?? "") ||
+    (txt &&
+      (result.name !== target.name ||
+        result.type !== "TXT" ||
+        result.proxied !== false ||
+        ![target.content, JSON.parse(target.content)].includes(result.content)))
+  )
+    fail("Unexpected response. Check remote state before retrying.");
+  return { action: args[0], target, id: result.id };
+}
 export async function run(
   args,
   env,
@@ -118,9 +245,18 @@ export async function run(
     const map = routing(env.FLOW_DOMAINS, env.FLOW_ADMIN_HOST);
     return { map, review: reviewHosts(env.FLOW_REVIEW_HOSTS, map) };
   }
-  if (action === "map" || action === "attach" || action === "detach") {
+  const zoneAction = action === "txt" || action === "purge";
+  if (
+    zoneAction ||
+    action === "map" ||
+    action === "attach" ||
+    action === "detach"
+  ) {
     if (
-      args.length !== 4 ||
+      !(zoneAction
+        ? (action === "txt" ? [3, 4] : [4, 5]).includes(args.length)
+        : args.length === 4) ||
+      host === "workers.dev" ||
       !hostname.safeParse(host).success ||
       !hostname.safeParse(env.FLOW_ADMIN_HOST).success ||
       !env.FLOW_DOMAINS
@@ -187,6 +323,20 @@ export async function run(
     );
   }
   try {
+    if (zoneAction) {
+      const report = await api.inspect(host);
+      if (
+        report.zoneId !== env.FLOW_DOMAIN_ZONE ||
+        report.conflicts.length ||
+        (action === "purge" && report.binding !== "matched")
+      )
+        fail(
+          "Check the pinned zone, hostname conflicts and production binding.",
+        );
+      const { problems } = await verifyDNS(report, dns);
+      if (problems.length) fail(problems.join(" "));
+      return await zoneOperation({ args, identity, report, env, send });
+    }
     return await api.change(host, action, value, async (report) => {
       const { problems } = await verifyDNS(report, dns);
       if (problems.length) fail(problems.join(" "));

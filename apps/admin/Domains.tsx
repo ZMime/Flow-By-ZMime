@@ -5,6 +5,7 @@ import { Globe } from "lucide-react";
 import { api, Modal, useTask } from "./ui";
 type Status = {
   provider?: boolean;
+  plans?: { host: string; id: string; created: number }[];
   names: { host: string; role: string }[];
   active: string | null;
   expected: string;
@@ -199,6 +200,23 @@ export function Domains({ site }: { site: string }) {
       }));
     });
   }
+  const savePlan = (target: { host: string; id?: string }) =>
+    run(async () => {
+      const path = "sites/" + site + "/domains";
+      if (target.id) {
+        if (
+          !confirm(
+            "Remove this saved plan? DNS and live routes will stay unchanged.",
+          )
+        )
+          return;
+        await api(path + "/plans/remove", { id: target.id, confirm: true });
+      } else
+        await api(path + "/plans?host=" + encodeURIComponent(target.host), {
+          confirm: true,
+        });
+      D(await api(path));
+    });
   const load = () =>
     run(async () => {
       preview(undefined);
@@ -262,12 +280,54 @@ export function Domains({ site }: { site: string }) {
               change.
             </small>
           </form>
+          {!!data.plans?.length && (
+            <section aria-label="Saved domain plans">
+              <h3>Saved domain plans</h3>
+              <p>
+                Saving a plan keeps a checklist here. DNS and routing stay
+                unchanged.
+              </p>
+              {data.plans.map((entry) => (
+                <div className="listing" key={entry.id}>
+                  <strong style={{ overflowWrap: "anywhere" }}>
+                    {entry.host}
+                  </strong>
+                  <p>
+                    {data.names.some((n) => n.host === entry.host)
+                      ? "Mapped to this site"
+                      : "Awaiting mapping"}
+                  </p>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setHost(entry.host);
+                      preview(undefined);
+                    }}
+                  >
+                    Use hostname
+                  </button>
+                  <button
+                    disabled={busy}
+                    aria-label={"Remove plan for " + entry.host}
+                    onClick={() => savePlan(entry)}
+                  >
+                    Remove plan
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
           {plan && (
             <section className="guide-group" aria-label="Domain plan">
               <p role="status">
                 {plan.host} · {plan.configured ? "Configured" : "Proposed"}{" "}
                 {plan.role}
               </p>
+              {!data.plans?.some((entry) => entry.host === plan.host) && (
+                <button disabled={busy} onClick={() => savePlan(plan)}>
+                  Save domain plan
+                </button>
+              )}
               {plan.proof && (
                 <DomainProof
                   key={plan.host}

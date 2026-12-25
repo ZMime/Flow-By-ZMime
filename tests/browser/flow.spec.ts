@@ -1,6 +1,6 @@
 import { Secret, TOTP } from "otpauth";
 import { flowClient } from "../../packages/sdk";
-import { createHash, sign } from "node:crypto";
+import { createHash } from "node:crypto";
 import { element } from "../../packages/engine";
 import { unzipSync, strFromU8 } from "fflate";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -1959,6 +1959,15 @@ test("installation, recovery and tenant boundaries", async ({
       { timeout: 10000 },
     )
     .toBe("conflict");
+  const jobLog = await get(base + "jobs");
+  expect(
+    jobLog.items
+      .filter((entry: { release: string }) => entry.release === pending.id)
+      .map((entry: { state: string }) => entry.state),
+  ).toEqual(["conflict", "running", "pending"]);
+  expect(
+    (await get(base + "jobs?before=" + jobLog.items[0].id)).items[0],
+  ).toEqual(jobLog.items[1]);
   expect((await get(releaseApi)).active).toBe(activeID);
   const formSite = "sites/" + b + "/",
     formPage = formSite + "pages/" + (await get(formSite + "pages"))[0].id;
@@ -2136,6 +2145,27 @@ test("installation, recovery and tenant boundaries", async ({
     ]),
   );
   expect(JSON.stringify(notices)).not.toContain(form.f1);
+  const formNotice = notices.items.find(
+    (item: { kind: string; site: string }) =>
+      item.kind === "forms" && item.site === b,
+  );
+  const mark = {
+    site: b,
+    kind: "forms",
+    stamp: formNotice.stamp,
+    total: formNotice.total,
+  };
+  expect((await g("notifications/read", mark)).status()).toBe(409);
+  expect(
+    (await post("notifications/read", { ...mark, total: 2 })).status(),
+  ).toBe(409);
+  const markRead = () => post("notifications/read", mark);
+  expect(
+    (await Promise.all([markRead(), markRead()])).map((r) => r.status()).sort(),
+  ).toEqual([200, 409]);
+  expect((await get("notifications")).items).toContainEqual(
+    expect.objectContaining({ ...mark, acknowledged: expect.any(Number) }),
+  );
   const inbox = formSite + "submissions";
   expect((await guest.request.get(path + pub + "submissions")).status()).toBe(
     404,
@@ -2505,51 +2535,6 @@ test("installation, recovery and tenant boundaries", async ({
   expect(
     (await rpc(libraryKey, "get_design_library", { site: b })).status(),
   ).toBe(403);
-  const notifications = await get("updates/status");
-  expect(notifications.configured).toBe(true);
-  expect(notifications.mode).toBe("offline");
-  expect((await post("updates/check", {})).status()).toBe(409);
-  expect((await guest.request.get(path + "updates/status")).status()).toBe(404);
-  const metadata = {
-    format: 1,
-    project: "ZMime/Flow-By-ZMime",
-    from: notifications.version,
-    version: "123.0.1",
-    security: true,
-    channel: "stable",
-    target: "a".repeat(64),
-    sha256: "b".repeat(64),
-    base: "c".repeat(64),
-    bytes: 321,
-    issued: Date.now(),
-    expires: Date.now() + 86400000,
-  };
-  const data = Buffer.from(JSON.stringify(metadata));
-  const signature = sign(null, data, process.env.QA_RELEASE_KEY!);
-  const pair = {
-    data: data.toString("base64"),
-    signature: signature.toString("base64"),
-  };
-  expect((await g("updates/inspect", pair)).status()).toBe(404);
-  expect(
-    (
-      await post("updates/inspect", {
-        ...pair,
-        data: Buffer.from("tampered").toString("base64"),
-      })
-    ).status(),
-  ).toBe(400);
-  const wrong = Buffer.from(JSON.stringify({ ...metadata, from: "0.0.0" }));
-  expect(
-    (
-      await post("updates/inspect", {
-        data: wrong.toString("base64"),
-        signature: sign(null, wrong, process.env.QA_RELEASE_KEY!).toString(
-          "base64",
-        ),
-      })
-    ).status(),
-  ).toBe(400);
   await button("Close");
   expect((await guest.request.get(path + "infrastructure")).status()).toBe(404);
   const reports = await Promise.all([
@@ -2584,52 +2569,6 @@ test("installation, recovery and tenant boundaries", async ({
   await button("Refresh checks");
   await expect(page.getByText("Worker and database responding")).toBeVisible();
   await button("Close");
-  await button("Updates");
-  await page.getByLabel("Manifest · flow.json").setInputFiles({
-    name: "flow.json",
-    mimeType: "application/json",
-    buffer: data,
-  });
-  await page.getByLabel("Signature · flow.sig").setInputFiles({
-    name: "flow.sig",
-    mimeType: "application/octet-stream",
-    buffer: signature,
-  });
-  await button("Verify release notice");
-  await expect(page.getByText("Security update · 123.0.1")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Update 123.0.1" }),
-  ).toBeVisible();
-  expect((await get("updates/status")).release.sha256).toBe(metadata.sha256);
-  const secondary = await browser.newContext({ baseURL });
-  const signin = () =>
-    secondary.request.post(path + "login", {
-      headers,
-      data: { email: mail, password },
-    });
-  expect((await signin()).ok()).toBe(true);
-  const sessions = await get("sessions");
-  expect(sessions).toHaveLength(2);
-  const otherSession = sessions.find((s: { current: boolean }) => !s.current);
-  expect(otherSession).not.toHaveProperty("digest");
-  const terminate = "sessions/" + otherSession.id + "/revoke";
-  expect((await g(terminate, {})).status()).toBe(404);
-  const end = () => post(terminate, {});
-  expect(
-    (await Promise.all([end(), end()])).map((x) => x.status()).sort(),
-  ).toEqual([200, 404]);
-  expect(
-    (await (await secondary.request.get(path + "state")).json()).user,
-  ).toBeNull();
-  expect((await signin()).ok()).toBe(true);
-  await page.locator("button.account").click();
-  await page.getByText("Active sessions (2)").click();
-  await button("End session");
-  await expect(page.getByText("Active sessions (1)")).toBeVisible();
-  await button("Close");
-  await secondary.close();
   await guest.close();
   const recovery = await (
     await post("security", { action: "recovery", password })

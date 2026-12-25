@@ -87,3 +87,11 @@ Site roles use a viewer membership plus a scoped role for the additional capabil
 Scoped copy and metadata changes use strict input schemas, the existing server-side draft and reference checks and an expected revision. Clients cannot resolve notes or retrieve other reviewers' notes. Notes and older values can contain sensitive material. Installation backups include both.
 
 Run `pnpm check:dependencies` on a trusted checkout with registry access to scan production dependencies for published advisories. The command sends dependency metadata to the configured registry and fails on high or critical findings. Review lower severities and development dependencies separately. No automated dependency upgrades are enabled.
+
+## Installation controls and operator files
+
+The owner announcement reaches every signed-in dashboard. Keep sensitive data out of it. Pausing invitations or connections only blocks new grants. Revoke existing invitations, sessions and MCP access separately. Monitoring access does not authorize policy changes or reading owner-only update history.
+
+Private recovery copies may include custom code in addition to account and site data. Encrypt them, restrict access and keep an independent trusted inventory. A matching hash detects changed bytes relative to that inventory. Always review imported code before use. Process trusted, licensed fonts and static releases on an isolated operator machine.
+
+The optional domain TXT and page purge commands require separate short-lived zone credentials. Never put these credentials in Flow, in shell arguments or in a deployment. Read-only previews and local hostname locks cannot prevent races with other machines or external changes.

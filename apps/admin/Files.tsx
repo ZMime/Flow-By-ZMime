@@ -46,6 +46,18 @@ export function Files({
         Only referenced files go live. Uploading a replacement keeps the
         original for earlier revisions.
       </p>
+      {edit && (
+        <details>
+          <summary>Prepare a smaller font</summary>
+          <p>
+            For a licensed font that permits modification, run{" "}
+            <code>pnpm font:subset Original.woff2 Sample.txt New.woff2</code> in
+            your Flow checkout. Supply a text sample with all languages and
+            punctuation or use a downloaded static ZIP. Test future content with
+            the original font available.
+          </p>
+        </details>
+      )}
       <meter aria-label="File space used" min={0} max={2100000} value={used} />
       <small>{(2100000 - used).toLocaleString()} bytes available</small>
       {edit && (

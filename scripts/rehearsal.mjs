@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const directory = fileURLToPath(new URL("../migrations/", import.meta.url));
 // Pin names, order and bytes of the reviewed migration sequence.
 const reviewed =
-  "3843dc3df1ba7738fa6ecb22f3694bc6787c7ce384661dc48a7ccdf94574f657";
+  "445b3c3f92230c09d44979d94f5a9b6df4fbabe5b015a7b3b106f1b0eba1e770";
 function check(ok, message) {
   if (!ok) throw Error(message);
 }
@@ -32,11 +32,11 @@ export function history(root = directory) {
   ]);
   check(
     createHash("sha256")
-      .update(JSON.stringify(entries.slice(0, 39)))
+      .update(JSON.stringify(entries.slice(0, 40)))
       .digest("hex") === reviewed,
     "Migration history changed. Review the ordered SQL files before rehearsal.",
   );
-  for (let i = 39; i < entries.length; i++)
+  for (let i = 40; i < entries.length; i++)
     parseExpansion(...entries[i], i + 1);
   return entries;
 }
@@ -54,12 +54,71 @@ function valid(db) {
     "Integrity or foreign key check failed.",
   );
 }
-function replay(db, sql, commit) {
+// The pin and expansion grammar determine which SQL may run. Independently
+// protect the layout of populated tables, even when existing values still fit.
+export function structuralSnapshot(db) {
+  const tables = db
+    .prepare(
+      "SELECT name,rootpage FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name",
+    )
+    .all();
+  const columns = db.prepare(
+    "SELECT * FROM pragma_table_xinfo(?) ORDER BY cid",
+  );
+  const references = db.prepare(
+    "SELECT * FROM pragma_foreign_key_list(?) ORDER BY id,seq",
+  );
+  return tables.map(({ name, rootpage }) => ({
+    name,
+    rootpage,
+    columns: columns.all(name),
+    references: references.all(name),
+  }));
+}
+export function validateExpansion(original, current) {
+  const after = new Map(current.map((t) => [t.name, t]));
+  for (const prior of original) {
+    const table = after.get(prior.name);
+    check(
+      table,
+      "Missing or renamed table. Keep the original table and use an additive migration.",
+    );
+    for (const field of prior.columns) {
+      const next = table.columns[field.cid];
+      check(
+        next?.name === field.name,
+        "Missing, reordered or renamed column. Add a new field and retain the old one.",
+      );
+      check(
+        next.type === field.type,
+        "Changed column type. Use a separate typed column and verify conversion before switching readers.",
+      );
+      check(
+        isDeepStrictEqual(next, field),
+        "Existing column constraints or defaults changed.",
+      );
+    }
+    check(
+      isDeepStrictEqual(prior.references, table.references),
+      "Changed relationships. Keep existing foreign keys and add a separate mapping table.",
+    );
+    check(
+      table.rootpage === prior.rootpage,
+      "Table rebuild detected. Keep the original table in place.",
+    );
+  }
+}
+function replay(db, sql, commit, prior) {
   db.exec("BEGIN IMMEDIATE");
   try {
+    const before = db.prepare("SELECT total_changes() AS writes").get().writes;
     db.exec(sql);
+    validateExpansion(prior, structuralSnapshot(db));
+    const writes =
+      db.prepare("SELECT total_changes() AS writes").get().writes - before;
     check(db.isTransaction, "Unexpected transaction boundary.");
     db.exec(commit ? "COMMIT" : "ROLLBACK");
+    return writes;
   } catch (error) {
     if (db.isTransaction) db.exec("ROLLBACK");
     throw error;
@@ -128,15 +187,29 @@ function simulate(source, candidate, reference, root) {
       "Migration ledger does not match the checkpoint schema.",
     );
   }
-  const applied = [];
+  const applied = [],
+    impact = [];
+  const size = () =>
+    candidate
+      .prepare(
+        "SELECT page_count*page_size AS bytes FROM pragma_page_count(),pragma_page_size()",
+      )
+      .get().bytes;
   for (const [name, sql] of entries.slice(version)) {
     const before = schema(candidate);
-    replay(candidate, sql, false);
+    const prior = structuralSnapshot(candidate),
+      bytes = size();
+    const expectedWrites = replay(candidate, sql, false, prior);
     check(
       isDeepStrictEqual(before, schema(candidate)),
       "Interrupted migration did not roll back.",
     );
-    replay(candidate, sql, true);
+    const writes = replay(candidate, sql, true, prior);
+    check(
+      writes === expectedWrites,
+      "Retry affected a different number of records.",
+    );
+    impact.push({ name, writes, growthBytes: size() - bytes });
     reference.exec(sql);
     check(
       isDeepStrictEqual(schema(reference), schema(candidate)),
@@ -150,6 +223,9 @@ function simulate(source, candidate, reference, root) {
     to: entries.length,
     ledger: !!ledger,
     applied,
+    impact,
+    requiresMaintenance:
+      impact.reduce((total, row) => total + row.writes, 0) > 10000,
     records: compare(source, candidate, original),
   };
 }

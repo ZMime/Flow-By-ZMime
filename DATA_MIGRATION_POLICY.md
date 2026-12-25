@@ -3,7 +3,7 @@ Append ordered migration files and keep applied files immutable. Use the D1 migr
 
 ### Rehearsing an upgrade on an offline checkpoint
 
-With Node 24, run `pnpm recovery rehearse /external/checkpoint` on a trusted checkpoint created by Flow. Allow room in the system temporary directory for a full SQLite copy. Use an isolated machine suitable for the data. The tool checks the recovery inventory before and after the rehearsal, including release objects and pointers. It requires the tables supported by the recovery reader (0039, recognized expansions or an older compatible checkpoint from 0023 onward).
+With Node 24, run `pnpm recovery rehearse /external/checkpoint` on a trusted checkpoint created by Flow. Allow room in the system temporary directory for a full SQLite copy. Use an isolated machine suitable for the data. The tool checks the recovery inventory before and after the rehearsal, including release objects and pointers. It requires the tables supported by the recovery reader (0040, recognized expansions or an older compatible checkpoint from 0023 onward).
 
 The rehearsal matches the original schema to an ordered prefix of the reviewed SQL files. It compares an existing d1_migrations ledger to that prefix and reports whether a ledger was present. A missing ledger allows a local schema comparison only. On a temporary copy each remaining migration is interrupted, rolled back and retried. The final schema, SQLite integrity, foreign keys and every pre-existing column value in the original tables are checked. No source restoration, ledger update, network request or production change is performed.
 
@@ -11,7 +11,7 @@ An unfamiliar schema, modified migration sequence or inconsistent ledger stops t
 
 ### Signing a compatible expansion
 
-The reviewed 39 files are pinned by ordered name and content. A maintainer can append one sequential `NNNN_expand.sql` file per signed update. Generate its exact contents with `node scripts/expansion.mjs /path/to/plan.json`. For example, this plan exercises all three allowed operations.
+The reviewed 40 files are pinned by ordered name and content. A maintainer can append one sequential `NNNN_expand.sql` file per signed update. Generate its exact contents with `node scripts/expansion.mjs /path/to/plan.json`. For example, this plan exercises all three allowed operations.
 
 ```json
 [
@@ -21,7 +21,7 @@ The reviewed 39 files are pinned by ordered name and content. A maintainer can a
 ]
 ```
 
-Review and test the generated migration against old and new code before signing. Adopt a baseline with this installer first. The example is a fixture. The application uses 0039.
+Review and test the generated migration against old and new code before signing. Adopt a baseline with this installer first. The example is a fixture. The application uses 0040.
 
 - Each file can contain up to eight operations. Reconstructing the SQL from its description must reproduce every byte. Handwritten SQL, edits to history, triggers, renames and destructive changes require a separate operator upgrade.
 - New tables have a non-null text primary key named id. New objects and fields use the flow_ prefix. Add columns only to pages, sites or compatible flow_ tables. Keep using named column lists for writes. Fields can be nullable or have a validated constant integer or text default. Old rows read the default without a rewrite. Derived or large backfills need a separate reviewed migration.
@@ -47,8 +47,12 @@ The signed rollout applies the schema and ledger first, then fills at most 250 r
 
 ### Catalog baseline
 
-0038 and 0039 are reviewed, additive operator migrations. They require a manual baseline update before using the next signed expansion. The rehearsal pins all 39 files. Existing SQL through 0037 is unchanged. A fork with a different 0038 or 0039 needs its own reviewed reconciliation. Never rewrite an applied ledger entry.
+0038, 0039 and 0040 are reviewed, additive operator migrations. They require a manual baseline update before using the next signed expansion. The rehearsal pins all 40 files. Existing SQL through 0037 is unchanged. A fork with a different 0038, 0039 or 0040 needs its own reviewed reconciliation. Never rewrite an applied ledger entry.
 
 0038 uses [D1 JSON functions](https://developers.cloudflare.com/d1/sql-api/query-json/) to backfill site-scoped indexes and installs triggers to maintain them. Existing pages, collection items and design snapshots remain the source of truth. The initial record history has the current version with an unknown original timestamp. Earlier lost versions cannot be reconstructed. Future edits create immutable snapshots. History increases row writes and storage. Plan retention with the owner before purging historical content.
 
 0039 adds roles and review notes. Account, workspace and website grants are separate. No existing user receives additional permissions. D1 enforces [foreign keys](https://developers.cloudflare.com/d1/sql-api/foreign-keys/) between scoped records and their parents. The application also checks authorization and site scope before reading or writing.
+
+0040 adds installation controls and operating history using the same database. Test the backfill on a checkpoint with existing logins, scheduled jobs, managed grants and content. The new triggers maintain counts and block paused grants. Rehearse the previous Worker against the expanded database before a rollback. Settings updates use a conditional first write followed by dependent statements in a [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/).
+
+For each interrupted attempt and retry, rehearsal compares the original column positions, declared types, defaults, key metadata, foreign keys and SQLite table root pages. A changed root page is a rebuild warning. These checks supplement migration hashes and the restricted SQL grammar. SQLite can reuse page numbers, so a matching page number alone cannot establish safety. Review the per-file `impact` report for estimated SQLite growth and row changes including triggers. Different retry counts stop rehearsal. More than 10,000 combined changes set `requiresMaintenance` and block the signed D1 rollout path. This local review threshold does not estimate remote execution time or index creation cost.

@@ -196,3 +196,11 @@ The 0038 migration adds 21 tables. Pages produce search metadata, translation me
 Page lists join the translation table and layout lists use page_templates. Site usage reads the indexed counts. Replacing an editable document updates only its derived entries in the same transaction. The source documents keep their previous format, including for theme palettes, which reuse linked color tokens and shared styles.
 
 Record version history includes each committed revision from direct, bulk and MCP edits. The read API uses a descending version cursor with 25 results per page. Restoration fetches the selected historical row by site, collection, item and version, validates it against the current field definitions and references, then checks both the expected item version and field definitions during the write. A successful restore adds a new revision and audit entry. The active public release stays unchanged. Full website archives include bounded record history. Installation checkpoints remain the recovery mechanism for collaboration data and access grants.
+
+## Installation and site operations
+
+Migration 0040 gives the installation owner a versioned announcement and two creation switches. A conditional owner write, both flag updates and the audit entry share one D1 batch. Database triggers also enforce the switches at insertion time. Sign-in metadata derives from successful authentication events. Managed OAuth authorizations join the site, connection, client registration and session. Operator configuration remains authoritative for allowed clients and hostnames.
+
+Domain plans are site-local intentions. Replacing a plan changes its identifier so stale removals cannot erase a newer plan. Read receipts refer to one user's site summary, timestamp and count. Scheduled publication transitions and owner-only release check results use descending event IDs for pagination. Usage counters include all retained rows. These histories add database writes and require capacity planning. Public release routing has no dependency on the saved plans or read receipts.
+
+The operator tools for static compression, font preparation and private project recovery run locally. Saved static project files are outside the Worker asset tree. Browser customization and offline verification share the same settings schema.

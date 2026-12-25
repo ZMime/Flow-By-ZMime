@@ -9,8 +9,14 @@ const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 function setup() {
   const first = vi.fn(async () => ({ owner: "test" }) as object | null);
   const put = vi.fn(async (_key: string, _record: string) => {});
+  const record = vi.fn(async (..._fields: unknown[]) => {});
   const env = {
-    DB: { prepare: () => ({ first }) },
+    DB: {
+      prepare: () => ({
+        first,
+        bind: (...fields: unknown[]) => ({ run: () => record(...fields) }),
+      }),
+    },
     BUCKET: { put },
     FLOW_RELEASE_CHECKS: "daily",
     FLOW_RELEASE_PUBLIC_KEY: publicKey
@@ -19,7 +25,7 @@ function setup() {
   } as unknown as Bindings;
   const request = vi.fn();
   vi.stubGlobal("fetch", request);
-  return { env, first, put, request };
+  return { env, first, put, request, record };
 }
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,7 +46,7 @@ test("checks only after setup at 04:00 UTC with an explicit daily opt-in and pin
 });
 
 test("scheduled checks save verified metadata without a patch and retain it on a bad signature", async () => {
-  const { env, put, request } = setup();
+  const { env, put, request, record } = setup();
   const manifest = JSON.stringify({
     project: "ZMime/Flow-By-ZMime",
     format: 1,
@@ -84,6 +90,10 @@ test("scheduled checks save verified metadata without a patch and retain it on a
   await dailyCheck(env, due + 86400000);
   expect(request).toHaveBeenCalledTimes(6);
   expect(log).toHaveBeenCalledOnce();
+  expect(record.mock.calls).toEqual([
+    [expect.any(Number), version, "stable", "github", "verified", "123.0.1"],
+    [expect.any(Number), version, "stable", "github", "failed", null],
+  ]);
   expect(put.mock.calls.map(([key]) => key)).toEqual([
     "installation/update-notice.json",
     "installation/update-failure.json",

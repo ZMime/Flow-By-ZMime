@@ -51,6 +51,24 @@ function verifyNotice(env: Bindings, files: z.infer<typeof pair>) {
     sha256: m.sha256,
   };
 }
+async function history(
+  env: Bindings,
+  source: "local" | "github",
+  checked: number,
+  outcome: "verified" | "empty" | "failed",
+  candidate: string | null = null,
+) {
+  // Diagnostic records cannot authorize an upgrade or invalidate a signed notice.
+  try {
+    await env.DB.prepare(
+      "INSERT INTO update_history(installation,checked,installed,channel,source,outcome,candidate) SELECT singleton,?,?,?,?,?,? FROM installations WHERE singleton=1",
+    )
+      .bind(checked, version, track(env), source, outcome, candidate)
+      .run();
+  } catch {
+    console.warn("Update check history unavailable.");
+  }
+}
 async function store(
   env: Bindings,
   release: z.infer<typeof pair> | null,
@@ -59,10 +77,17 @@ async function store(
   const checked = Date.now(),
     installed = version,
     channel = track(env);
-  if (release) verifyNotice(env, release);
+  const candidate = release ? verifyNotice(env, release).version : null;
   await env.BUCKET.put(
     file,
     JSON.stringify({ checked, installed, release, channel, source }),
+  );
+  await history(
+    env,
+    source,
+    checked,
+    candidate ? "verified" : "empty",
+    candidate,
   );
 }
 async function check(env: Bindings) {
@@ -86,6 +111,7 @@ async function check(env: Bindings) {
   );
 }
 async function recordFailure(env: Bindings) {
+  await history(env, "github", Date.now(), "failed");
   await env.BUCKET.put(
     failureFile,
     JSON.stringify({
@@ -127,6 +153,23 @@ notices.use("/updates/*", async (c, next) => {
     fail(404, "Owner access required.");
   c.header("Cache-Control", "private, no-store");
   await next();
+});
+notices.get("/updates/history", async (c) => {
+  const before = z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(Number.MAX_SAFE_INTEGER)
+    .parse(c.req.query("before"));
+  const rows = await query(
+    c,
+    "SELECT id,installed,channel,checked,source,outcome,candidate FROM update_history WHERE installation=1 AND id<? ORDER BY id DESC LIMIT 21",
+    before,
+  ).all();
+  return c.json({
+    items: rows.results.slice(0, 20),
+    more: rows.results.length > 20,
+  });
 });
 notices.get("/updates/status", async (c) => {
   const env = c.env;

@@ -514,3 +514,12 @@ Open **Collections**, choose a collection, then **Record history** beside a reco
 ### Set a website color palette
 
 Open **Themes**, preview Forest, Iris or Clay and adjust the light and dark text and background colors. Save a new shared style with a unique name, then use the style on elements in the designer. Flow checks a minimum preview contrast of 4.5 to 1. Review actual pages too, especially elements with local styling. Changing an existing pair updates all draft styles that use its tokens on this website. Publication remains a separate step.
+
+## Manage installation access and activity
+
+- As the installation owner, press Ctrl+K, search for **Installation settings** and open it. You can show a short message to everyone who signs in. Save an empty message to clear it. If another owner session saves first, reopen the settings before retrying.
+- Clear **Allow new invitations** or **Allow new MCP connections** to pause creation across workspaces. Review pending invitations and active connections separately. They stay valid until they expire or you revoke them.
+- **Mark as read** acknowledges your current notification summary. A newer summary can appear again. This action leaves the underlying messages and events intact.
+- In **Domains**, check a hostname and choose **Save domain plan** to keep it for later. Site managers can save up to 50 plans per site. Removing a plan leaves DNS and website traffic unchanged.
+- Open **Site usage** and expand **Scheduled publishing history** to inspect a release and its state changes. Owners can also expand **Release check history** in Updates. A verified update notice means a check succeeded. Installation is a separate step.
+- To back up custom CSS or JavaScript, keep the original filename from **Save settings**. Include the file in a [private recovery copy](../DEPLOYMENT.md#include-static-code-in-a-private-recovery-copy). To resume, open the same release, choose **Customize ZIP** and **Load settings**, and review your code.

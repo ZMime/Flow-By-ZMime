@@ -3,6 +3,16 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Installation controls, operator commands and recovery
+
+295 local checks passed on Node 24. The total includes 203 unit tests, 34 recovery and update tests, 16 simulated domain and provider tests, four static asset tests, 13 static performance checks, one Codex CLI test and 24 browser scenarios. Formatting, template verification, strict TypeScript, build, Wrangler dry run and the signed upgrade rehearsal passed. Both full and production dependency audits reported no known vulnerabilities at the time of testing.
+
+- Local SQLite and Worker tests cover migration of populated installations through 0040, interruption and retry, cross-site relationships, owner-only access, competing settings and plan changes, paused invitations and OAuth consent, revocation, notification conflicts, job history and simultaneous update checks. Role tests use a separate Worker to preserve normal request limits.
+- Offline fixtures exercise competing exports, project tampering, renamed or retyped columns, foreign key changes, table replacements and a large migration. The signed 1.0.0 → 1.0.1 → 1.0.0 rehearsal compares local Worker state and original CSS and JavaScript. It uses a test key and simulated external services.
+- Browser tests cover the settings command, static settings round trip and a browser-loaded subset font. Asset tests inspect archives and reject malformed input or output collisions. These checks do not measure field performance.
+- The MCP race suite sends simultaneous duplicate_page requests, checks the returned copy ID, rejects a reused request with a different destination and a read-only caller, and retries after a later edit.
+- Domain tests cover changed bindings, mismatched zones, invalid targets, permission failures, verification conflicts and same-host locking. No DNS, cache, live deployment or billing operation ran.
+
 ## Conditional reads, starter browser checks and MCP retries
 
 All 283 local tests passed on Node 24. The run included 203 unit, 31 recovery and update, 12 domain and provider, 13 static performance, one Codex CLI and 23 browser scenarios. Formatting, template verification, TypeScript, production build, Wrangler dry run and the signed upgrade and rollback rehearsal passed. The static tests are separate from Lighthouse and field measurements.

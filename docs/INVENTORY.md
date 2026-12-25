@@ -193,8 +193,8 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 - [x] Zone discovery.
 - [x] Worker domain bindings.
 - [x] DNS inspection.
-- [ ] DNS modification when explicitly enabled.
-- [ ] Cache invalidation when required.
+- [x] DNS modification when explicitly enabled. Operator verification TXT creation only. Simulated API.
+- [x] Cache invalidation when required. Operator purge of one public page URL. Simulated API.
 
 ### Application updates
 
@@ -214,17 +214,17 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 
 ## 12. Database architecture
 
-The local schema checks in tests/recovery/tenancy.test.mjs exercise ownership, uniqueness, typed membership roles and tenant foreign keys across two populated workspaces. Migration 0038 adds 21 relational tables including draft indexes, record revisions and webhook event subscriptions. Entries below refer to distinct tables. Some open capabilities currently use structured documents, manifests or configuration instead.
+The local schema checks in tests/recovery/tenancy.test.mjs exercise ownership, uniqueness, typed membership roles and tenant foreign keys across two populated workspaces. Migration 0038 adds 21 relational tables including draft indexes, record revisions and webhook event subscriptions. Entries below refer to distinct tables. Migration 0040 adds ten tables for installation controls, account and site activity, managed grants and usage. Deployed hostname routing and application registrations remain operator configuration.
 
 - [x] installations
 - [x] users
 - [x] sessions
-- [ ] accounts
+- [x] accounts Last successful sign-in time and method.
 - [x] workspaces
 - [x] workspace_members
 - [x] sites
 - [x] site_members
-- [ ] domains
+- [x] domains Site-scoped hostname plans. Live routes remain operator-managed.
 - [x] pages
 - [x] page_versions
 - [x] page_templates
@@ -248,23 +248,23 @@ The local schema checks in tests/recovery/tenancy.test.mjs exercise ownership, u
 - [x] form_submissions
 - [x] locales
 - [x] translations
-- [ ] publishing_jobs
+- [x] publishing_jobs Scheduled publication transitions.
 - [x] releases
 - [x] release_files
 - [x] scheduled_publications
 - [x] mcp_connections
-- [ ] oauth_clients
-- [ ] oauth_authorizations
+- [x] oauth_clients Managed client registration fingerprints.
+- [x] oauth_authorizations Managed grants tied to site and connection.
 - [x] audit_logs
-- [ ] notifications
+- [x] notifications Per-user acknowledgements of site summaries.
 - [x] plugins
 - [x] plugin_settings
 - [x] webhooks
 - [x] backups
-- [ ] update_history
-- [ ] installation_settings
-- [ ] usage_counters
-- [ ] feature_flags
+- [x] update_history Update checks, separate from installation history.
+- [x] installation_settings Versioned owner announcement.
+- [x] usage_counters Retained pages, collection items and record versions.
+- [x] feature_flags Creation of invitations and MCP connections.
 
 ## 13. R2 storage architecture
 
@@ -720,13 +720,13 @@ Example paths cover authored slugs, canonical metadata and internal links.
 - [x] Lazy loading below the fold.
 - [ ] Correct LCP image prioritization. Author selection and static heuristics implemented. Verify actual LCP on devices.
 - [x] Image width and height attributes.
-- [ ] Font subsetting where supported.
+- [x] Font subsetting where supported. Local WOFF2 tool with a text or public ZIP sample.
 - [x] Font-display optimization.
 - [x] Local font hosting.
 - [x] Selective preloading. Main image, including responsive sources. Separate phone crops skip preload.
 - [x] Content-hashed assets.
 - [x] Immutable asset caching.
-- [ ] Brotli and gzip where supported.
+- [x] Brotli and gzip where supported. Optional precompressed static sidecars for compatible hosts.
 - [x] Reduced third-party script usage.
 - [ ] Minimal DOM complexity.
 - [x] Edge caching.
@@ -1117,8 +1117,8 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] CMS collections.
 - [x] Media.
 - [x] Website designs.
-- [ ] Custom CSS.
-- [ ] Custom JavaScript.
+- [x] Custom CSS. Optional saved projects in offline installation exports.
+- [x] Custom JavaScript. Optional saved projects in offline installation exports.
 - [x] Templates.
 - [x] Components.
 - [x] SEO metadata.
@@ -1136,11 +1136,13 @@ Local checks compare database and file inventories of populated offline fixtures
 - [x] Add compatible columns. Nullable or constant defaults on supported tables.
 - [x] Add validated indexes. Bounded nonunique indexes with up to four columns.
 - [x] Backfill new fields safely. Signed expansion batches resume on NULL and preserve concurrent edits. Limited to supported new columns.
-- [ ] Renaming columns.
-- [ ] Changing column types.
-- [ ] Rebuilding tables.
-- [ ] Changing relationships.
-- [ ] Large data migrations.
+The following checks enforce safeguards. These operations remain outside automatic upgrades.
+
+- [x] Renaming columns. Rehearsal rejects missing and reordered column names.
+- [x] Changing column types. Rehearsal rejects changed declared types.
+- [x] Rebuilding tables. Expansion grammar prohibits replacements. Rehearsal also checks root pages.
+- [x] Changing relationships. Rehearsal rejects changed foreign keys on existing tables.
+- [x] Large data migrations. More than 10,000 rehearsed row writes require separate maintenance review.
 
 ## 31. Backup and recovery
 

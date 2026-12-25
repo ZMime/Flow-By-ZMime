@@ -1,4 +1,9 @@
 import test from "node:test";
+import {
+  structuralSnapshot,
+  validateExpansion,
+} from "../../scripts/rehearsal.mjs";
+import { migrationPlan } from "../../scripts/d1-update.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
@@ -21,6 +26,7 @@ import {
   restore,
   rehearse,
   exportInstallation,
+  exportProjects,
   verifyInstallation,
 } from "../../scripts/recovery.mjs";
 
@@ -186,7 +192,46 @@ test("installation export excludes local state and detects changed code, extra f
     exportInstallation(out, source, join(source, "nested")),
     /separate/,
   );
+  const projects = join(dirname(out), "settings");
+  mkdirSync(projects);
+  const bundle = target + "-custom";
+  const name = "flow-code.site.rev.json";
+  const raw = JSON.stringify(
+    {
+      schema: 1,
+      entries: [
+        {
+          path: "*",
+          css: "body { color: blue; }",
+          javascript: "throw Error('never execute')",
+        },
+      ],
+    },
+    null,
+    2,
+  );
+  const save = () => exportProjects(out, source, projects, bundle);
+  const wrong = join(projects, "flow-code.other.rev.json");
+  writeFileSync(wrong, raw);
+  await assert.rejects(save(), /site and release/);
+  rmSync(wrong);
+  const original = join(projects, name);
+  symlinkSync(dbPath, original);
+  await assert.rejects(save(), /links/);
+  rmSync(original);
+  writeFileSync(original, '{"schema":1,"credentials":"excluded","entries":[]}');
+  await assert.rejects(save(), /Invalid static settings/);
+  writeFileSync(original, raw);
+  const writes = await Promise.allSettled([save(), save()]);
+  assert.equal(writes.filter((r) => r.status === "fulfilled").length, 1);
+  assert.deepEqual(await verifyInstallation(bundle), initial);
+  const copy = join(bundle, "projects", name);
+  assert.equal(readFileSync(copy, "utf8"), raw);
+  writeFileSync(copy, raw.replace("blue", "red"));
+  await assert.rejects(verifyInstallation(bundle), /mismatch/);
+  assert.equal(readFileSync(original, "utf8"), raw);
   assert.deepEqual(await exportInstallation(out, source, target), initial);
+  assert(!existsSync(join(target, "projects")));
   assert(!existsSync(join(target, "application/.dev.vars")));
   assert(!existsSync(join(target, "application/.git")));
   assert(!existsSync(join(target, "application/untracked.log")));
@@ -205,4 +250,55 @@ test("installation export excludes local state and detects changed code, extra f
     /unchanged/,
   );
   assert.deepEqual(await verify(out), initial);
+});
+
+test("rehearsal flags large write sets without changing the checkpoint", async (t) => {
+  const { db, dbPath, bucket, out } = sample(t, 39);
+  db.exec(`WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<10001)
+    INSERT INTO users(id,name,email,password) SELECT 'test-'||i,'User','u'||i||'@example.invalid','fixture' FROM seq`);
+  const baseline = await create(dbPath, bucket, out);
+  const { migration } = await rehearse(out);
+  assert.equal(migration.requiresMaintenance, true);
+  assert.ok(migration.impact[0].writes > 10000);
+  assert.ok(migration.impact[0].growthBytes > 0);
+  assert.deepEqual(await verify(out), baseline);
+  assert.throws(() => migrationPlan(null, [], migration), /10,000 row writes/);
+});
+
+test("schema checks reject hidden structural changes even when row values compare equal", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(`CREATE TABLE team(id INTEGER PRIMARY KEY);
+    CREATE TABLE records(id INTEGER PRIMARY KEY, label TEXT, team INTEGER REFERENCES team(id));
+    INSERT INTO team VALUES(1); INSERT INTO records VALUES(1,'one',1)`);
+  const original = structuralSnapshot(db);
+  for (const [change, problem] of [
+    ["ALTER TABLE records RENAME COLUMN label TO title", /renamed column/],
+    [
+      "ALTER TABLE records ADD COLUMN owner INTEGER REFERENCES team(id)",
+      /relationships/,
+    ],
+    [
+      "CREATE TABLE newer(id INTEGER PRIMARY KEY,label BLOB,team INTEGER REFERENCES team(id));INSERT INTO newer SELECT * FROM records;DROP TABLE records;ALTER TABLE newer RENAME TO records",
+      /column type/,
+    ],
+    [
+      "CREATE TABLE newer(id INTEGER PRIMARY KEY,label TEXT,team INTEGER REFERENCES team(id));INSERT INTO newer SELECT * FROM records;DROP TABLE records;ALTER TABLE newer RENAME TO records",
+      /rebuild/,
+    ],
+  ]) {
+    db.exec("BEGIN");
+    try {
+      db.exec(change);
+      assert.throws(
+        () => validateExpansion(original, structuralSnapshot(db)),
+        problem,
+      );
+    } finally {
+      db.exec("ROLLBACK");
+    }
+  }
+  db.exec("ALTER TABLE records ADD COLUMN flow_new TEXT");
+  validateExpansion(original, structuralSnapshot(db));
+  assert.equal(db.prepare("SELECT label FROM records").get().label, "one");
 });

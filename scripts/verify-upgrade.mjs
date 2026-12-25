@@ -6,7 +6,7 @@ import { command, uploadWorker } from "./rollout.mjs";
 import {
   create,
   verify,
-  exportInstallation,
+  exportProjects,
   verifyInstallation,
 } from "./recovery.mjs";
 import { checksum } from "./release-checks.mjs";
@@ -264,6 +264,22 @@ try {
     writeFileSync(join(base, name), body);
   }
   const original = await create(database, objects, checkpoint);
+  const settings = join(temp, "offline-projects");
+  mkdirSync(settings);
+  const projectName = "flow-code." + site + "." + releaseId + ".json";
+  const localCode = Buffer.from(
+    JSON.stringify({
+      schema: 1,
+      entries: [
+        {
+          path: "*",
+          css: "h1 { color: navy; }",
+          javascript: "document.title = 'Example';",
+        },
+      ],
+    }),
+  );
+  writeFileSync(join(settings, projectName), localCode);
   const backups = join(temp, "installer-checkpoints");
   mkdirSync(backups);
   const previousWorker = snapshotWorker(client, join(temp, "previous-worker"));
@@ -287,12 +303,16 @@ try {
 
   const bundle = join(temp, "installation");
   const exports = await Promise.allSettled([
-    exportInstallation(checkpoint, client, bundle),
-    exportInstallation(checkpoint, client, bundle),
+    exportProjects(checkpoint, client, settings, bundle),
+    exportProjects(checkpoint, client, settings, bundle),
   ]);
   assert.equal(exports.filter((x) => x.status === "fulfilled").length, 1);
   const verified = await verifyInstallation(bundle);
   assert.equal(verified.releases, 1);
+  assert.deepEqual(
+    readFileSync(join(bundle, "projects", projectName)),
+    localCode,
+  );
   assert.deepEqual(
     readFileSync(join(bundle, "application/wrangler.jsonc")),
     config,
@@ -363,6 +383,12 @@ try {
     join(temp, "installed-worker"),
   );
   rollback(client, next.commit);
+  await verifyInstallation(bundle);
+  for (const root of [settings, join(bundle, "projects")])
+    assert.deepEqual(readFileSync(join(root, projectName)), localCode);
+  console.log(
+    "Verified original static CSS and JavaScript through installation, offline export and rollback.",
+  );
   assert.deepEqual(
     await create(database, objects, join(temp, "after-rollback")),
     original,

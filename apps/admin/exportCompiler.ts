@@ -2,38 +2,11 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { parseFragment, serialize, type DefaultTreeAdapterMap } from "parse5";
 import { parse as parseCSS, walk, tokenize, tokenTypes as t } from "css-tree";
 import { minify } from "terser";
-import { z } from "zod";
-
-const snippet = z.string().max(64000).default("");
-export const project = z.strictObject({
-  schema: z.literal(1),
-  entries: z
-    .array(
-      z.strictObject({
-        path: z.string().min(1).max(512),
-        head: snippet,
-        body: snippet,
-        css: snippet,
-        javascript: snippet,
-      }),
-    )
-    .max(256),
-});
-export type Entry = z.infer<typeof project>["entries"][number];
+import { parseProject, type Entry } from "../../scripts/static-settings.mjs";
+export type { Entry };
 export type Field = Exclude<keyof Entry, "path">;
-const limit = 256000;
 export function readProject(raw: string, paths: string[]) {
-  if (strToU8(raw).length > limit)
-    throw Error("Keep the settings file under 256 KB.");
-  const data = project.parse(JSON.parse(raw));
-  const seen = new Set<string>();
-  for (const entry of data.entries) {
-    if (seen.has(entry.path)) throw Error("Duplicate scope in settings.");
-    if (entry.path !== "*" && !paths.includes(entry.path))
-      throw Error("Unavailable page in settings: " + entry.path);
-    seen.add(entry.path);
-  }
-  return data.entries;
+  return parseProject(raw, paths);
 }
 function readZip(zip: Uint8Array) {
   let bytes = 0;

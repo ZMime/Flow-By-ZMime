@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { login, query, type C } from "./service";
+import { login, query, fail, type C } from "./service";
 import type { Destination, Notice } from "../../packages/core/navigation";
 
 const pageOffset = z.coerce.number().int().min(0).max(100000).default(0);
@@ -38,13 +38,7 @@ export async function searchContent(c: C) {
 }
 
 // Operational summaries never include destinations, answers, or private document data.
-export async function notifications(c: C) {
-  const user = login(c).id,
-    offset = pageOffset.parse(c.req.query("offset"));
-  const now = Date.now();
-  const result = await query(
-    c,
-    `WITH managed AS MATERIALIZED (
+const summaries = `WITH managed AS MATERIALIZED (
  SELECT s.id,s.name FROM sites s JOIN workspace_members m ON m.workspace=s.workspace
  WHERE m.user=? AND m.role IN ('owner','admin') AND s.archived=0
  ), notices(site,kind,total,stamp) AS (
@@ -53,10 +47,21 @@ export async function notifications(c: C) {
  UNION ALL SELECT x.site,'schedule',count(*),max(x.updated) FROM managed m JOIN scheduled_publications x ON x.site=m.id WHERE x.state IN ('failed','conflict','revoked') AND x.updated>=? GROUP BY x.site
  UNION ALL SELECT x.site,'delivery',count(*),max(x.due) FROM managed m JOIN form_delivery x ON x.site=m.id WHERE x.state='failed' GROUP BY x.site
  UNION ALL SELECT x.site,'release',count(*),max(x.due) FROM managed m JOIN release_events x ON x.site=m.id WHERE x.state='failed' GROUP BY x.site
- ) SELECT n.*,m.name FROM notices n JOIN managed m ON n.site=m.id ORDER BY kind='forms',stamp DESC,site,kind LIMIT 21 OFFSET ?`,
+ )`;
+export async function notifications(c: C) {
+  const user = login(c).id,
+    offset = pageOffset.parse(c.req.query("offset"));
+  const now = Date.now();
+  const result = await query(
+    c,
+    summaries +
+      ` SELECT n.*,m.name,r.acknowledged FROM notices n JOIN managed m ON n.site=m.id
+ LEFT JOIN notifications r ON r.site=n.site AND r.user=? AND r.kind=n.kind AND r.stamp=n.stamp AND r.total=n.total
+ ORDER BY n.kind='forms',n.stamp DESC,n.site,n.kind LIMIT 21 OFFSET ?`,
     user,
     now - 86400000,
     now - 7 * 86400000,
+    user,
     offset,
   ).all<Notice>();
   c.header("Cache-Control", "private, no-store");
@@ -65,4 +70,42 @@ export async function notifications(c: C) {
     more: result.results.length > 20,
     asOf: now,
   });
+}
+
+export async function acknowledge(c: C) {
+  const user = login(c).id;
+  const input = z
+    .strictObject({
+      site: z.uuid(),
+      kind: z.enum(["forms", "backup", "schedule", "delivery", "release"]),
+      stamp: z.int().nonnegative(),
+      total: z.int().positive(),
+    })
+    .parse(await c.req.json());
+  const now = Date.now();
+  // Rebuild the summary under the caller's current permissions in the write itself.
+  const saved = await query(
+    c,
+    summaries +
+      ` INSERT INTO notifications(site,user,kind,stamp,total,acknowledged)
+    SELECT n.site,?,n.kind,n.stamp,n.total,? FROM notices n WHERE n.site=? AND n.kind=? AND n.stamp=? AND n.total=?
+    ON CONFLICT(site,user,kind) DO UPDATE SET stamp=excluded.stamp,total=excluded.total,acknowledged=excluded.acknowledged
+    WHERE notifications.stamp<>excluded.stamp OR notifications.total<>excluded.total
+    RETURNING acknowledged`,
+    user,
+    now - 86400000,
+    now - 7 * 86400000,
+    user,
+    now,
+    input.site,
+    input.kind,
+    input.stamp,
+    input.total,
+  ).first();
+  if (!saved)
+    fail(
+      409,
+      "This notification changed or was already read. Refresh notifications.",
+    );
+  return c.json(saved);
 }

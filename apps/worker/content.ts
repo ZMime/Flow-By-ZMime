@@ -190,7 +190,7 @@ export async function openDraftWrite(
   const prior = receipt ? await replayDraft(c, receipt) : undefined;
   return { current, receipt, prior };
 }
-async function replayDraft(c: C, key: DraftReceipt) {
+export async function replayDraft(c: C, key: DraftReceipt) {
   const prior = await query(
     c,
     "SELECT fingerprint,version,element,copy FROM mcp_draft_writes WHERE connection=? AND request=?",
@@ -210,6 +210,45 @@ async function replayDraft(c: C, key: DraftReceipt) {
     element: prior.element ?? undefined,
     copy: prior.copy ?? undefined,
   };
+}
+// Keep both inserts adjacent to the guarded page write. Each statement
+// depends on changes() from the immediately preceding statement.
+export function draftReceiptStatements(
+  c: C,
+  site: string,
+  id: string,
+  version: number,
+  receipt: DraftReceipt,
+) {
+  return [
+    query(
+      c,
+      "INSERT INTO mcp_draft_writes(connection,request,fingerprint,page,element,copy,version,created) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1",
+      receipt.connection,
+      receipt.request,
+      receipt.fingerprint,
+      id,
+      receipt.element ?? null,
+      receipt.copy ?? null,
+      version,
+      Date.now(),
+    ),
+    query(
+      c,
+      "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,?,workspace,id,? FROM sites WHERE id=? AND changes()=1",
+      c.get("user")!.id,
+      "mcp.saved." +
+        receipt.tool +
+        "." +
+        receipt.connection +
+        "." +
+        id +
+        ".v" +
+        version,
+      Date.now(),
+      site,
+    ),
+  ];
 }
 export async function savePage(
   c: C,
@@ -253,33 +292,7 @@ export async function savePage(
     ? (
         await c.env.DB.batch([
           mutation,
-          query(
-            c,
-            "INSERT INTO mcp_draft_writes(connection,request,fingerprint,page,element,copy,version,created) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1",
-            receipt.connection,
-            receipt.request,
-            receipt.fingerprint,
-            id,
-            receipt.element ?? null,
-            receipt.copy ?? null,
-            p.version + 1,
-            Date.now(),
-          ),
-          query(
-            c,
-            "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,?,workspace,id,? FROM sites WHERE id=? AND changes()=1",
-            c.get("user")!.id,
-            "mcp.saved." +
-              receipt.tool +
-              "." +
-              receipt.connection +
-              "." +
-              id +
-              ".v" +
-              (p.version + 1),
-            Date.now(),
-            site,
-          ),
+          ...draftReceiptStatements(c, site, id, p.version + 1, receipt),
         ])
       )[0]
     : await mutation.run();

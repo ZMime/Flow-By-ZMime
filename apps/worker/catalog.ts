@@ -6,7 +6,8 @@ import { fields, parseItem, checkReferences } from "./records";
 export const catalog = new Hono<App>();
 const tables = [
   "collection_fields",
-  "collection_item_versions",
+  "domains",
+  "oauth_authorizations",
   "components",
   "component_versions",
   "component_instances",
@@ -32,7 +33,15 @@ catalog.get("/catalog", async (c) => {
   const sql = tables
     .map((t) => "(SELECT count(*) FROM " + t + " WHERE site=?1) AS " + t)
     .join(",");
-  return c.json(await query(c, "SELECT " + sql, site.id).first());
+  return c.json(
+    await query(
+      c,
+      "SELECT pages AS retained_pages,records AS collection_items,revisions AS collection_item_versions," +
+        sql +
+        " FROM usage_counters WHERE site=?1",
+      site.id,
+    ).first(),
+  );
 });
 const historyPath = "/collections/:collection/items/:item/versions";
 const ids = z.object({ collection: z.uuid(), item: z.uuid() });

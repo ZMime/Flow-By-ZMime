@@ -96,6 +96,11 @@ export type Site = SiteInput & {
 };
 export type User = { name: string; email: string; id: string };
 export type State = {
+  account?: {
+    lastLogin: number | null;
+    method: string | null;
+    announcement: string;
+  } | null;
   installationOwner?: boolean;
   superAdmin?: boolean;
   accountEmail?: boolean;

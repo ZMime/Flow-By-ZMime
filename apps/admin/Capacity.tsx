@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { JobLog } from "./Operations";
 import { ChartNoAxesColumn } from "lucide-react";
 import {
   capacityRows,
@@ -40,6 +41,7 @@ export function SiteCapacity({ site }: { site: string }) {
           {error}
           {data && (
             <>
+              <JobLog key={site} site={site} />
               <h3>Recorded storage</h3>
               {catalog && (
                 <details>

@@ -20,6 +20,7 @@ export type Destination = {
   detail: string;
 };
 export type Notice = {
+  acknowledged?: number | null;
   site: string;
   name: string;
   kind: "forms" | "backup" | "schedule" | "delivery" | "release";

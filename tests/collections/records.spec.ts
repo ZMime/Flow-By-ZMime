@@ -1174,6 +1174,28 @@ test("CMS relationships, display fields and isolated recovery", async ({
       await button("Validate and build ZIP");
       await expect(dialog.getByRole("alert")).toContainText("javascript");
       await edit.fill('document.title = "Custom script ran";');
+      const saveSettings = page.waitForEvent("download");
+      await button("Save settings");
+      const settingsFile = await saveSettings;
+      expect(settingsFile.suggestedFilename()).toMatch(
+        new RegExp("^flow-code\\." + source.id + "\\.[a-f0-9-]{36}\\.json$"),
+      );
+      const projectBytes = await (
+        await import("node:fs/promises")
+      ).readFile(await settingsFile.path());
+      expect(projectBytes.toString()).toContain("aside { color: #123456; }");
+      await edit.fill("/* changed */");
+      page.once("dialog", (dialog) => dialog.accept());
+      await dialog.getByLabel("Load settings").setInputFiles({
+        name: settingsFile.suggestedFilename(),
+        mimeType: "application/json",
+        buffer: projectBytes,
+      });
+      await expect(dialog.getByLabel("Apply to")).toHaveValue("*");
+      await dialog
+        .getByLabel("Apply to")
+        .selectOption("duplicate-guide/index.html");
+      await expect(edit).toHaveValue('document.title = "Custom script ran";');
       await button("Validate and build ZIP");
       const download = dialog.getByRole("button", {
         name: "Download customized ZIP",

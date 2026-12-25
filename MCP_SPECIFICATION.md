@@ -74,7 +74,7 @@ With read permission list_domains returns site-specific operator mappings, get_d
 ## Editorial workflows
 Use flow:read and flow:editorial together with a separate editorial connection. Review dry runs first. To commit send dryRun=false and confirm=true with the current version. Re-read after conflicts. None of these calls publishes.
 
-- update_page and update_post edit titles and paths. manage_categories accepts up to one category and manage_tags replaces the list. duplicate_page requires a new UUID in copy. archive_page excludes the home page. restore_page_version takes a revision and reactivates a draft.
+- update_page and update_post edit titles and paths. manage_categories accepts up to one category and manage_tags replaces the list. duplicate_page requires a new UUID in copy. For retry protection also include a fresh UUID in request. Retry the exact same arguments from the same grant to receive the original page, title and slug even after later edits. An altered request is rejected. archive_page excludes the home page. restore_page_version takes a revision and reactivates a draft.
 - create_element appends a block. move_element inserts a subtree before another sibling. duplicate_element and remove_element operate on the selected subtree.
 - suggest_redirects reads unused former paths. create_redirect adds a 301 or 302 from a relative path. Publishing rechecks route conflicts across drafts. validate_structured_data checks the compiled BlogPosting fields locally.
 - list_assets and find_unused_assets return metadata in pages of 30 by offset. Usage counts cover active drafts and components only. Keep assets referenced in releases and history. upload_asset accepts validated PNGs as base64 within the 64,000-byte JSON request limit. update_asset_metadata sets folder and default alt text with version zero for the first edit.
@@ -105,7 +105,7 @@ Decode each base64 chunk and append it at the returned byte offset. Repeat with 
 
 ## Flow authorization server
 
-For the built-in option, apply migrations through 0039 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
+For the built-in option, apply migrations through 0040 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
 
 ```json
 [
@@ -175,3 +175,9 @@ The site SEO audit shares the dashboard's draft analysis. It expands linked comp
 The MCP dialog offers a raw endpoint, [Codex configuration](https://developers.openai.com/codex/mcp/) or a [Claude Code registration command](https://code.claude.com/docs/en/mcp). The Codex example references FLOW_MCP_TOKEN. Use a scoped access token for this exact resource and client. The discovery check sends no cookies or bearer tokens. It checks the challenge and protected resource metadata, plus Flow authorization endpoints and S256 when managed authorization is enabled. External sign-in is a separate step.
 
 With an installed Codex CLI, run `pnpm test:codex` on Node 24. A temporary client profile uses the generated configuration with an ephemeral read grant against a local Worker. The [Codex app server](https://developers.openai.com/codex/app-server/) lists the tool catalog over stdio. A fresh client must lose discovery after revocation. The test starts no chat and makes no model requests. It covers catalog discovery only. Hosted sign-in, tool calls from vendor clients and Claude or ChatGPT interoperability still need independent tests.
+
+### Pausing new authorizations
+
+Migration 0040 records the client ID and registration fingerprint of managed sessions. Consent links each grant to one site's connection and scope. The connection view shows managed access and expiry. Removing the OAuth session also removes its authorization. The operator's client configuration remains authoritative.
+
+The installation owner can pause new MCP connections under Installation settings. This blocks new manual connections and managed consent, including requests already open in another tab. Existing connections remain active subject to the normal membership, expiry and revocation checks. Revoke access separately when responding to an incident.

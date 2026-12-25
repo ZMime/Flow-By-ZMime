@@ -101,7 +101,42 @@ it("preserves multiple sites and drafts across an interrupted schema upgrade and
       .prepare("SELECT name FROM sqlite_schema WHERE name='translations'")
       .get(),
   ).toBeUndefined();
+  apply("0038_catalog.sql");
+  apply("0039_delegation.sql");
+  db.exec(`INSERT INTO audit_logs(actor,action,created) VALUES('u','login',10),('u','login.oidc',20);
+    INSERT INTO mcp_connections VALUES('g','a','u','https://admin.example.org','g','client','read');
+    INSERT INTO oauth_sessions(connection,client,registration,consent,resource,scope,epoch,challenge,code,expires)
+    VALUES('g','client','registration','consent','resource','flow:read',0,'challenge','code',100);
+    INSERT INTO releases VALUES('a','rel',1,'u',1,1,'base');
+    INSERT INTO scheduled_publications VALUES('a','rel','u',NULL,100,5,'pending')`);
+  expect(() => apply("0040_operations.sql", true)).toThrow("interrupted");
+  expect(
+    db
+      .prepare("SELECT name FROM sqlite_schema WHERE name='usage_counters'")
+      .get(),
+  ).toBeUndefined();
   for (let run = 0; run < 2; run++) for (const file of files) apply(file);
+  expect(db.prepare("SELECT * FROM accounts").get()).toEqual({
+    user: "u",
+    last_login: 20,
+    method: "login.oidc",
+  });
+  expect(
+    db.prepare("SELECT * FROM usage_counters ORDER BY site").all(),
+  ).toEqual([
+    { site: "a", pages: 1, records: 1, revisions: 1 },
+    { site: "b", pages: 1, records: 0, revisions: 0 },
+  ]);
+  expect(db.prepare("SELECT site,state FROM publishing_jobs").all()).toEqual([
+    { site: "a", state: "pending" },
+  ]);
+  expect(
+    db.prepare("SELECT site,client,scope FROM oauth_authorizations").all(),
+  ).toEqual([{ site: "a", client: "client", scope: "flow:read" }]);
+  expect(db.prepare("SELECT enabled FROM feature_flags").all()).toEqual([
+    { enabled: 1 },
+    { enabled: 1 },
+  ]);
   expect(before()).toEqual(snapshot);
   expect(
     db.prepare("SELECT site,description FROM seo_metadata ORDER BY site").all(),

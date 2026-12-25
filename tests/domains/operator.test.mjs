@@ -45,6 +45,10 @@ async function setup(t, options = {}) {
     const { origin, pathname, searchParams: q } = new URL(url);
     assert.equal(origin, "https://api.cloudflare.com");
     assert.equal(init.redirect, "error");
+    if (init.method === "POST" && options.operation) {
+      writes.push(init.method);
+      return options.operation(pathname, init);
+    }
     assert.equal(init.headers.Authorization, "Bearer " + config.token);
     calls.push(pathname);
     const page = Number(q.get("page") || 1);
@@ -388,3 +392,123 @@ test("owner monitoring limits build results to UUID, time, state and outcome", a
     assert.ok(!JSON.stringify(status).includes("private"));
   }
 });
+
+const zones = {
+  FLOW_DOMAIN_ZONE: zone,
+  FLOW_DOMAIN_TXT_TOKEN: "dedicated-txt",
+  FLOW_CACHE_PURGE_TOKEN: "dedicated-purge",
+};
+const id = "a".repeat(32);
+test("verification only creates the reviewed TXT and never replaces an existing record", async (t) => {
+  const records = [];
+  const { call, writes } = await setup(t, {
+    vars: zones,
+    records,
+    operation: (path, init) => {
+      assert.equal(path, "/client/v4/zones/" + zone + "/dns_records");
+      assert.equal(init.headers.Authorization, "Bearer dedicated-txt");
+      records.push({ ...JSON.parse(init.body), id, proxied: false });
+      return Response.json({ success: true, result: records[0] });
+    },
+  });
+  const args = ["txt", host, site];
+  const preview = await call(...args);
+  const { name, value } = await call("challenge", host, site);
+  assert.deepEqual(preview.target, {
+    name,
+    type: "TXT",
+    ttl: 300,
+    content: JSON.stringify(value),
+  });
+  assert.deepEqual(writes, []);
+  await assert.rejects(call(...args, "bad"), /confirmation/);
+  assert.equal((await call(...args, preview.confirmation)).id, id);
+  assert.equal((await call(...args, preview.confirmation)).unchanged, true);
+  records.push({ name, type: "CNAME", content: "other.org" });
+  await assert.rejects(call(...args, preview.confirmation), /manual review/);
+  assert.deepEqual(writes, ["POST"]);
+});
+test("single page purges require an active binding and a fresh matching preview", async (t) => {
+  const opts = { vars: zones, current: attached, address: true };
+  const { call, writes } = await setup(t, {
+    ...opts,
+    operation: (path, init) => {
+      assert.equal(path, "/client/v4/zones/" + zone + "/purge_cache");
+      assert.equal(init.headers.Authorization, "Bearer dedicated-purge");
+      assert.deepEqual(JSON.parse(init.body), {
+        files: ["https://" + host + "/news/"],
+      });
+      return Response.json({ success: true, result: { id } });
+    },
+  });
+  const args = ["purge", host, site];
+  for (const bad of ["//other.org", "/../", "/%2e/", "/?x", "/*/", ""])
+    await assert.rejects(call(...args, bad), /page path/);
+  const { confirmation } = await call(...args, "/news/");
+  await assert.rejects(call(...args, "/", confirmation), /confirmation/);
+  await assert.rejects(
+    call(...args, "/news/", "0." + confirmation.split(".")[1]),
+    /confirmation/,
+  );
+  const changed = await setup(t, { ...opts, current: { ...attached, id } });
+  await assert.rejects(
+    changed.call(...args, "/news/", confirmation),
+    /confirmation/,
+  );
+  await assert.rejects(
+    (await setup(t, { vars: zones })).call(...args, "/"),
+    /binding/,
+  );
+  assert.deepEqual(writes, []);
+  assert.equal((await call(...args, "/news/", confirmation)).id, id);
+  assert.deepEqual(writes, ["POST"]);
+});
+for (const args of [
+  ["txt", host, site],
+  ["purge", host, site, "/"],
+]) {
+  test(
+    args[0] +
+      " refuses stale mappings, wrong zone, insufficient credentials and conflicting writes",
+    async (t) => {
+      const common = { current: attached, address: true, vars: zones };
+      const { confirmation } = await (await setup(t, common)).call(...args);
+      const write = [...args, confirmation];
+      for (const delta of [
+        { vars: {} },
+        { vars: { FLOW_DOMAIN_ZONE: zone } },
+        { vars: { ...zones, FLOW_DOMAIN_ZONE: account } },
+        {
+          vars: {
+            ...zones,
+            FLOW_DOMAIN_TXT_TOKEN: config.token,
+            FLOW_CACHE_PURGE_TOKEN: config.token,
+          },
+        },
+        { ns: [] },
+        { routes: [{ pattern: host + "/*" }] },
+      ]) {
+        const { call, writes } = await setup(t, { ...common, ...delta });
+        await assert.rejects(call(...write));
+        assert.deepEqual(writes, []);
+      }
+      const { call, writes } = await setup(t, {
+        ...common,
+        operation: () => new Response("dedicated-txt", { status: 403 }),
+      });
+      await assert.rejects(
+        call(args[0], host, other, ...write.slice(3)),
+        /mapping/,
+      );
+      const results = await Promise.allSettled([
+        call(...write),
+        call(...write),
+      ]);
+      assert.ok(results.every((x) => x.status === "rejected"));
+      assert.ok(results.some((x) => /locked/.test(x.reason.message)));
+      assert.ok(results.some((x) => /permissions/.test(x.reason.message)));
+      assert.ok(results.every((x) => !x.reason.message.includes("dedicated-")));
+      assert.deepEqual(writes, ["POST"]);
+    },
+  );
+}

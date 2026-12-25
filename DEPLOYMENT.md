@@ -25,7 +25,7 @@ For flow.zmime.com, create a separate static project in Workers & Pages. Serve t
 An advanced optional FLOW_DOMAINS variable contains a JSON object mapping lowercase hostnames to exact site UUIDs from their temporary URLs. Use only verified domains you own. Verify there is no existing website or conflicting record. Never include the admin hostname. Configure the mapping before manually attaching the corresponding Worker Custom Domain in Cloudflare. Wait for TLS issuance, then explicitly publish to write canonical URLs using the first matching hostname. Verify the public page, missing URLs, and rejection of /api/v1/state. Remove the domain binding before removing the mapping. For optional provider checks and explicit binding changes see [operator commands](#domain-operator-commands).
 
 ## Scheduled publishing
-Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0039 before starting the updated Worker. No dashboard action grants deployment permissions.
+Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0040 before starting the updated Worker. No dashboard action grants deployment permissions.
 
 ## Optional analytics
 The default Worker does not bind analytics. To opt in, merge the INSIGHTS binding and the new, uniquely tagged SQLite class migration from [the fragment](config/analytics.json) into the existing Wrangler configuration. Preserve all earlier bindings and migrations. Review [class migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/), [SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) first. Do not delete a class on rollback. Local QA merges this fragment into a disposable local template.
@@ -118,7 +118,7 @@ Set FLOW_DATABASE_BUDGET and FLOW_STORAGE_BUDGET to positive integer byte counts
 
 ## Managed MCP connections
 
-Apply migrations through 0039 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
+Apply migrations through 0040 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
 
 ## Release build events
 
@@ -178,7 +178,7 @@ Migration 0037 adds mcp_draft_writes and requires no backfill or new binding. Th
 
 ## Domain operator commands
 
-Tested with simulated API and DNS responses only. Use Node 24 and a trusted operator checkout. These tools support full Cloudflare zones with assigned nameservers. They do not transfer domains, change nameservers, rewrite DNS records directly or provision billing. Attaching or detaching a Worker Custom Domain **can change DNS and live traffic**. Schedule changes with the account owner. Use a single writer across all checkouts, including dashboard sessions.
+Tested with simulated API and DNS responses only. Use Node 24 and a trusted operator checkout. These tools support full Cloudflare zones with assigned nameservers. They do not transfer domains, change nameservers, overwrite existing DNS records or provision billing. Attaching or detaching a Worker Custom Domain **can change DNS and live traffic**. Schedule changes with the account owner. Use a single writer across all checkouts, including dashboard sessions.
 
 ### Read access
 
@@ -224,9 +224,31 @@ For installations using Workers Builds, supply `FLOW_WORKER_TAG` as the 32-chara
 
 ## Upgrading to the relational catalog and delegated roles
 
-An existing installation needs **both 0038 and 0039 before the new Worker starts**. Use the operator migration path for this baseline. The signed single-expansion controller remains limited to its generated SQL grammar. Preserve the existing database, bucket, domain configuration, secrets and other bindings. No new binding or service is required.
+An existing installation needs **all pending migrations through 0040 before the new Worker starts**. Use the operator migration path for this baseline. The signed single-expansion controller remains limited to its generated SQL grammar. Preserve the existing database, bucket, domain configuration, secrets and other bindings. No new binding or service is required.
 
 1. Pause competing deployments. Save a verified checkpoint and test `pnpm recovery rehearse /external/checkpoint` on an isolated populated copy. Check database size, row counts, quotas and available time. Migration 0038 reads existing content, designs, media descriptors, templates, extension registries and release manifests and creates additional records. It runs as a normal [D1 migration](https://developers.cloudflare.com/d1/reference/migrations/). Large installations need a separate maintenance plan if a single migration cannot fit their limits.
-2. Apply pending migrations to the intended DB binding in order. Check the ledger through 0039 and foreign keys before switching the Worker. If an interruption occurs, inspect which migrations committed. Preserve all successful entries and retry the first pending file. Stop for a schema mismatch.
+2. Apply pending migrations to the intended DB binding in order. Check the ledger through 0040 and foreign keys before switching the Worker. If an interruption occurs, inspect which migrations committed. Preserve all successful entries and retry the first pending file. Stop for a schema mismatch.
 3. Validate the dashboard, permissions, site usage counts and a private draft on the target installation. Check a previously published URL and verify its active release stayed unchanged. The installation owner can optionally assign monitoring access. No new roles are assigned by default.
 4. A code rollback keeps these tables and triggers. An older Worker sees specialized site roles as viewers and cannot manage the additional grants. Ordinary workspace administrators keep their existing rights. Revoke delegated access before rollback if needed. Older bulk editors may report a conflict after a successful change because they count history writes. Inspect the latest record before retrying.
+
+Migration 0040 initializes settings, sign-in metadata, usage totals, managed authorizations and current publication job states. Review rehearsal write counts, database growth and trigger costs before switching. Historical job transitions before migration cannot be reconstructed. Both creation switches start enabled. If you pause new invitations or connections, the database continues to enforce the pause after a code rollback. Review the desired policy before rolling back because earlier dashboards lack these switches.
+
+### Optional zone changes from a trusted operator machine
+
+These two commands have simulated provider coverage only. Use the domain read configuration above with the exact current mapping. Pin `FLOW_DOMAIN_ZONE` to the intended zone ID. Keep write credentials off the Worker and outside source control. Each preview reads the provider and checks delegation. Review the account, zone, site, hostname and target with the owner. The confirmation covers that operation for up to ten minutes. It is a guard against mistakes, not a credential. Serialize operator actions across machines and check DNS or the cache after any timeout before retrying.
+
+- For a mapped host, preview `pnpm domains txt HOST SITE_ID`. To [create the verification TXT record](https://developers.cloudflare.com/api/dns/records/methods/create/), use a separate short-lived DNS Write token limited to that zone in `FLOW_DOMAIN_TXT_TOKEN`. Run `pnpm domains txt HOST SITE_ID CONFIRMATION` with the returned confirmation. Flow leaves an identical record alone and refuses to replace other records. After propagation, run `pnpm domains prove HOST SITE_ID`. Review expired records manually with the zone owner.
+- For an attached production hostname, preview `pnpm domains purge HOST SITE_ID /news/`. For [single-file invalidation](https://developers.cloudflare.com/api/cache/methods/purge/), provide a separate Cache Purge token for that zone in `FLOW_CACHE_PURGE_TOKEN`. Run `pnpm domains purge HOST SITE_ID /news/ CONFIRMATION`. This requests exactly one HTTPS URL with the default cache key. The command accepts slash-terminated paths with ASCII letters, digits, underscores and hyphens. Custom cache keys and site-wide invalidation are outside its scope.
+
+Remove temporary credentials after the operation. None of these commands changes the deployed map or publishes a draft.
+
+### Include static code in a private recovery copy
+
+Save each project's settings from Customize ZIP into a dedicated directory. Use the generated `flow-code.SITE_ID.RELEASE_ID.json` filenames. Include 1 to 100 files, up to 256,000 bytes each. Use a checkpoint containing the corresponding verified releases.
+
+```sh
+pnpm recovery export-projects CHECKPOINT CHECKOUT SETTINGS_DIRECTORY NEW_DIRECTORY
+pnpm recovery verify-export NEW_DIRECTORY
+```
+
+The optional version 2 inventory covers the exact settings bytes in `projects/`. The regular `export` command still creates a version 1 copy. Keep both private. To recover edits, verify the copy and load the corresponding file from Customize ZIP on the restored release. Review the code again before using it. Verification never executes or publishes it.

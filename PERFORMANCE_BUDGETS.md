@@ -169,3 +169,10 @@ All 13 deterministic starter files matched the prior run byte for byte. Across 3
 | Soon | 10.5 ms |
 
 The other six medians were zero. The preceding run of these same files missed this threshold on Blank, Portfolio and Services. The source of variation remains unresolved. No thresholds changed. The separate Turnstile widget page is outside the static starter measurements.
+
+## Preparing optional static assets locally
+
+With Node 24 and the locked development dependencies, use a new output filename for each command. These commands leave the release and live site unchanged.
+
+- `pnpm font:subset Original.woff2 Sample.txt New.woff2` uses [subset-font](https://github.com/papandreou/subset-font) locally. Only use trusted fonts licensed for modification and web distribution. Use one WOFF2 file up to 4 MB, with a declared expanded size up to 8 MB. Supply representative UTF-8 text up to 2 MB with up to 16,000 distinct characters, or substitute a public Flow ZIP for the text file. ZIP sampling reads HTML text and selected accessibility attributes. Include translations, user-entered characters and dynamic content in a text sample when needed. Check shaping, missing glyphs and fallback rendering before using the result. Output must fit 170 KB.
+- `pnpm compress:static Flow.zip New.zip` prepares smaller Brotli and gzip variants of text assets alongside the originals. Use an unmodified stored Flow static ZIP up to 32 MB and 2,048 entries. Configure a compatible static host to select the correct file, retain its original media type and send the corresponding `Content-Encoding` plus `Vary: Accept-Encoding`. Keep the original response available for identity encoding. Check transferred bytes on that host separately.

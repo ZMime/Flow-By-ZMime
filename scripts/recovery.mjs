@@ -1,5 +1,6 @@
 // Local operator tool. No Cloudflare credentials, SQL imports or writes to the source installation.
 import { execFileSync } from "node:child_process";
+import { parseProject } from "./static-settings.mjs";
 import { rehearsal } from "./rehearsal.mjs";
 import { DatabaseSync, backup } from "node:sqlite";
 import { createHash } from "node:crypto";
@@ -270,14 +271,61 @@ async function application(root) {
     entries.push({ key, sha256: await hash(join(root, key)) });
   return { version: pkg.version, entries };
 }
+// Optional projects stay outside both executable files and public objects.
+// Hash the exact original bytes. The source code is never evaluated.
+function projects(root, database) {
+  requireValue(
+    lstatSync(root).isDirectory(),
+    "Choose a separate settings directory without links.",
+  );
+  const files = readdirSync(root).sort();
+  requireValue(
+    files.length > 0 && files.length <= 100,
+    "Choose 1 to 100 saved static projects.",
+  );
+  const db = open(database);
+  try {
+    const release = db.prepare(
+      "SELECT 1 FROM release_contents WHERE site=? AND release=?",
+    );
+    return files.map((key) => {
+      const match =
+        /^flow-code\.([a-z0-9-]{1,64})\.([a-z0-9-]{1,64})\.json$/.exec(key);
+      requireValue(
+        match && release.get(match[1], match[2]),
+        "Settings must name a verified site and release in the checkpoint.",
+      );
+      const file = join(root, key);
+      const stat = regular(file);
+      requireValue(
+        stat.size <= 256000 && stat.nlink === 1,
+        "Choose settings up to 256 KB without links.",
+      );
+      const bytes = readFileSync(file);
+      try {
+        parseProject(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      } catch {
+        throw Error(
+          "Invalid static settings. Save the project again from Customize ZIP.",
+        );
+      }
+      return { key, sha256: createHash("sha256").update(bytes).digest("hex") };
+    });
+  } finally {
+    db.close();
+  }
+}
 export async function verifyInstallation(source) {
   const receipt = join(source, "installation.json");
   regular(receipt);
   const expected = JSON.parse(readFileSync(receipt, "utf8"));
+  const withProjects = expected?.format === 2;
   requireValue(
     lstatSync(source).isDirectory() &&
       readdirSync(source).sort().join(",") ===
-        "application,data,installation.json",
+        (withProjects
+          ? "application,data,installation.json,projects"
+          : "application,data,installation.json"),
     "Unexpected installation folder.",
   );
   const app = await application(join(source, "application"));
@@ -290,9 +338,17 @@ export async function verifyInstallation(source) {
   );
   const report = await verify(data);
   const actual = {
-    format: 1,
+    format: withProjects ? 2 : 1,
     application: app,
     manifest: await hash(join(data, "manifest.json")),
+    ...(withProjects
+      ? {
+          projects: projects(
+            join(source, "projects"),
+            join(data, "flow.sqlite"),
+          ),
+        }
+      : {}),
   };
   requireValue(
     JSON.stringify(actual) === JSON.stringify(expected),
@@ -300,7 +356,15 @@ export async function verifyInstallation(source) {
   );
   return report;
 }
-export async function exportInstallation(source, checkout, out) {
+export async function exportProjects(source, checkout, settings, out) {
+  return exportInstallation(source, checkout, out, settings);
+}
+export async function exportInstallation(
+  source,
+  checkout,
+  out,
+  settings = undefined,
+) {
   const report = await verify(source);
   const git = (...args) =>
     execFileSync("git", args, {
@@ -328,7 +392,16 @@ export async function exportInstallation(source, checkout, out) {
     required.every((k) => names.includes(k)),
     "Required tracked application files are missing.",
   );
-  const root = destination(out, [source, checkout]);
+  const inputs = settings
+    ? projects(settings, join(source, "flow.sqlite"))
+    : undefined;
+  const root = destination(
+    out,
+    settings ? [source, checkout, settings] : [source, checkout],
+  );
+  if (inputs)
+    for (const { key } of inputs)
+      copy(join(settings, key), join(root, "projects", key));
   const app = join(root, "application");
   for (const key of names) {
     const file = join(checkout, key);
@@ -351,13 +424,22 @@ export async function exportInstallation(source, checkout, out) {
       "Application changed during export.",
     );
   clean();
+  if (inputs) {
+    for (const folder of [settings, join(root, "projects")])
+      requireValue(
+        JSON.stringify(inputs) ===
+          JSON.stringify(projects(folder, join(data, "flow.sqlite"))),
+        "Static projects changed during export.",
+      );
+  }
   writeFileSync(
     join(root, "installation.json"),
     JSON.stringify(
       {
-        format: 1,
+        format: inputs ? 2 : 1,
         application: inventory,
         manifest: await hash(join(data, "manifest.json")),
+        ...(inputs ? { projects: inputs } : {}),
       },
       null,
       2,
@@ -377,12 +459,13 @@ if (
     restore,
     rehearse,
     export: exportInstallation,
+    "export-projects": exportProjects,
     "verify-export": verifyInstallation,
   };
   const fn = commands[command];
   if (!Object.hasOwn(commands, command) || args.length !== fn.length)
     throw Error(
-      "Use create DATABASE BUCKET NEW_DIRECTORY, verify DIRECTORY, rehearse DIRECTORY, restore DIRECTORY NEW_DIRECTORY, export DIRECTORY CHECKOUT NEW_DIRECTORY or verify-export DIRECTORY",
+      "Use create DATABASE BUCKET NEW_DIRECTORY, verify DIRECTORY, rehearse DIRECTORY, restore DIRECTORY NEW_DIRECTORY, export DIRECTORY CHECKOUT NEW_DIRECTORY export-projects CHECKPOINT CHECKOUT SETTINGS_DIRECTORY NEW_DIRECTORY or verify-export DIRECTORY",
     );
   const report = await fn(...args);
   if (report.migration) console.log(JSON.stringify(report.migration));

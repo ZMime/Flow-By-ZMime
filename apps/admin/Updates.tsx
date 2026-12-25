@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { UpdateLog } from "./Operations";
 import { PackageCheck } from "lucide-react";
 import { api, Modal, useTask, Submit } from "./ui";
 type Status = {
@@ -146,6 +147,9 @@ export function Updates() {
                   </form>
                 </>
               )}
+              <UpdateLog
+                key={String(data.checked) + "-" + String(data.failedAt)}
+              />
               <p>
                 Notices never install code. The separate Git installer checks
                 the patch, local source and compatibility before upgrading.

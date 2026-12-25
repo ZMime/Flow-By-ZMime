@@ -10,7 +10,14 @@ import { Modal, api, useTask, Submit } from "./ui";
 type Details = {
   issuer: string | null;
   managed: { name: string; id: string }[];
-  list: { id: string; client: string; subject: string; permission: string }[];
+  list: {
+    consentScope?: string | null;
+    consentExpires?: number | null;
+    id: string;
+    client: string;
+    subject: string;
+    permission: string;
+  }[];
 };
 function ClientGuide({ data }: { data: Details }) {
   const [client, select] = useState<ClientType>("Streamable HTTP"),
@@ -306,6 +313,12 @@ export function Connections({
           {data.list.map((g) => (
             <div className="listing" key={g.id}>
               {g.client} · {g.subject} · {g.permission}
+              {g.consentScope && g.consentExpires && (
+                <p>
+                  Approved scope · {g.consentScope} · Session expires{" "}
+                  {new Date(g.consentExpires).toLocaleString()}
+                </p>
+              )}
               <button
                 onClick={() =>
                   run(async () => {

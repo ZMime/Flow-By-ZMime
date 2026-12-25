@@ -7,7 +7,7 @@ import {
   type Notice,
   type Destination,
 } from "../../packages/core/navigation";
-import { api, Modal } from "./ui";
+import { api, Modal, useTask } from "./ui";
 type Section = { label: string; detail: string; open: () => void };
 type Props = {
   state: State;
@@ -28,6 +28,7 @@ export default function Navigate(props: Props) {
     [alerts, received] = useState<Results<Notice> & { asOf: number }>(),
     [error, fail] = useState(false),
     [retry, refresh] = useState(0);
+  const marking = useTask();
   const input = useRef<HTMLInputElement>(null);
   const term = text.trim();
   const guide = mode === "Task guide";
@@ -143,6 +144,10 @@ export default function Navigate(props: Props) {
     add("All websites", "Overview", () => workspace(""));
     add("Archived websites", "Overview", () => workspace("", true));
     add("Account", "Settings", () => action("Account"));
+    if (state.installationOwner)
+      add("Installation settings", "Announcements and new access", () =>
+        props.tool("installation-settings"),
+      );
     add("New workspace", "Create", () => action("New workspace"));
     if (!current && state.workspaces.length)
       add("New website", "Create", () => action("New website"));
@@ -280,6 +285,8 @@ export default function Navigate(props: Props) {
                 autoFocus
                 role="combobox"
                 aria-label="Search all websites"
+                aria-describedby="search-hint"
+                aria-autocomplete="list"
                 aria-expanded="true"
                 aria-controls="jump-items"
                 aria-activedescendant={
@@ -306,11 +313,12 @@ export default function Navigate(props: Props) {
                   }
                 }}
               />
-              <p className="jump-hint">
+              <p id="search-hint" className="jump-hint">
                 ↑ ↓ to browse · Enter to open · Esc to close
               </p>
               <div
                 id="jump-items"
+                aria-busy={loading}
                 role="listbox"
                 aria-label="Matches"
                 className="jump-items"
@@ -332,9 +340,19 @@ export default function Navigate(props: Props) {
                   </div>
                 ))}
               </div>
-              {!loading && !error && !commands.length && (
-                <p role="status">No matches. Try a title or path.</p>
-              )}
+              <p
+                role="status"
+                aria-atomic="true"
+                className={commands.length ? "sr-only" : undefined}
+              >
+                {!loading &&
+                  !error &&
+                  (commands.length
+                    ? commands.length +
+                      (commands.length === 1 ? " match" : " matches") +
+                      (results?.more ? ". More results available." : ".")
+                    : "No matches. Try a title or path.")}
+              </p>
             </>
           ) : (
             <>
@@ -348,24 +366,52 @@ export default function Navigate(props: Props) {
               {!alerts?.items.length && alerts && (
                 <p role="status">No current alerts or new forms.</p>
               )}
+              {marking.error}
               {alerts?.items.map((n) => (
-                <button
-                  key={n.kind + n.site}
-                  className="jump-item"
-                  onClick={() => {
-                    const site = sites.get(n.site);
-                    if (site) {
-                      open("");
-                      visit(site);
-                    }
-                  }}
-                >
-                  <span>
-                    {n.name} · {n.total}
-                    <small>{noticeText[n.kind]}</small>
-                  </span>
-                  <ArrowUpRight />
-                </button>
+                <div key={n.kind + n.site} className="listing">
+                  <button
+                    className="jump-item"
+                    onClick={() => {
+                      const site = sites.get(n.site);
+                      if (site) {
+                        open("");
+                        visit(site);
+                      }
+                    }}
+                  >
+                    <span>
+                      {n.name} · {n.total}
+                      <small>{noticeText[n.kind]}</small>
+                    </span>
+                    <ArrowUpRight />
+                  </button>
+                  {n.acknowledged ? (
+                    <small>
+                      Read · {new Date(n.acknowledged).toLocaleString()}
+                    </small>
+                  ) : (
+                    <button
+                      aria-label={
+                        "Mark as read · " + n.name + " · " + noticeText[n.kind]
+                      }
+                      disabled={marking.busy}
+                      onClick={() =>
+                        void marking.run(async () => {
+                          const { site, kind, stamp, total } = n;
+                          await api("notifications/read", {
+                            site,
+                            kind,
+                            stamp,
+                            total,
+                          });
+                          refresh((v) => v + 1);
+                        })
+                      }
+                    >
+                      Mark as read
+                    </button>
+                  )}
+                </div>
               ))}
             </>
           )}

@@ -1,9 +1,19 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0039 for record history, delegated roles, MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0040 for record history, delegated roles, MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, live verification of remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+
+## Installation controls, activity and offline recovery
+
+Local acceptance coverage now stands at 1,022 of 1,121 entries (91.2%). The 99 remaining entries include hosted setup and ownership checks, broader MCP retry and approval coverage, three additional clients, usability and assistive technology trials, field performance and independent security testing. This measure counts inventory entries equally. It does not certify production readiness. The owner handles Cloudflare testing and deployment.
+
+- After checkpoint and rehearsal, apply pending migrations through 0040 before the new Worker starts. Ten new tables support sign-in details, owner settings, site domain plans, notification read state, retained usage totals, publication transitions, managed client grants and update checks. No deployment binding changes.
+- The owner can pause new invitations and connections. Pauses survive source rollback. They leave existing grants active. Domain plans have no effect on routing. The operator CLI supports explicit creation of a verification TXT and purging one page with separate zone credentials. Tests use simulated responses.
+- MCP page duplication now supports optional retry UUIDs. The copy, audit record, receipt and inherited protection share one transaction.
+- Offline installation copies can include saved static CSS and JavaScript settings. Local tools prepare WOFF2 subsets and compressed static files. Migration rehearsal compares table layouts and retries and flags more than 10,000 row changes for separate maintenance review.
+- See [verification evidence](TESTING.md#installation-controls-operator-commands-and-recovery). No live release, account, DNS, cache or billing changes were made.
 
 ## Published page validation
 

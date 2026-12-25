@@ -384,7 +384,24 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       slug: "opening-hours",
       ...write,
     };
-    untrusted(await call(editor, "duplicate_page", copyDraft));
+    const keyedCopy = { ...copyDraft, request: crypto.randomUUID() };
+    const copy = async () =>
+      untrusted(await call(editor, "duplicate_page", keyedCopy));
+    expect((await call(reader, "duplicate_page", keyedCopy)).isError).toBe(
+      true,
+    );
+    const [originalCopy, retriedCopy] = await Promise.all([copy(), copy()]);
+    expect(originalCopy.page).toBe(pageCopy);
+    expect(retriedCopy).toEqual(originalCopy);
+    expect(
+      (
+        await call(editor, "duplicate_page", {
+          ...keyedCopy,
+          copy: crypto.randomUUID(),
+          slug: "other-copy",
+        })
+      ).isError,
+    ).toBe(true);
     const modify = async (name: string, version: number, args: object = {}) =>
       untrusted(
         await call(editor, name, {
@@ -396,6 +413,8 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         }),
       );
     await modify("update_page", 1, { title: "Hours" });
+    expect(await copy()).toEqual(originalCopy);
+    expect((await get(formSite + "pages/" + pageCopy)).title).toBe("Hours");
     const insertion = {
       tag: "h2",
       text: "Hours",
@@ -443,7 +462,12 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       actionsForPage.map(
         (item: { action: string }) => item.action.split(".")[2],
       ),
-    ).toEqual(["restore_page_version", "archive_page", "create_element"]);
+    ).toEqual([
+      "restore_page_version",
+      "archive_page",
+      "create_element",
+      "duplicate_page",
+    ]);
     const newest = await get(formSite + "history?category=saved&limit=1");
     expect(newest).toEqual([commits[0]]);
     expect(
@@ -1446,6 +1470,21 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       const consent = (site: string, request = raw) =>
         post("oauth/consent", { request, decision: "allow", site });
       expect((await consent(a)).status()).toBe(404);
+      const policy = await get("installation/settings");
+      expect(
+        (
+          await post("installation/settings", { ...policy, connections: false })
+        ).status(),
+      ).toBe(200);
+      expect((await consent(b)).status()).toBe(409);
+      expect(
+        (
+          await post("installation/settings", {
+            ...policy,
+            version: policy.version + 1,
+          })
+        ).status(),
+      ).toBe(200);
       const denied = await (
         await post("oauth/consent", { request: raw, decision: "deny" })
       ).json();
@@ -1515,6 +1554,16 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
         (await call(tokens.access_token, "get_site_usage", { site: b }))
           .isError,
       ).toBeFalsy();
+      const grants = (await get(pub + "connections")).list;
+      expect(grants).toContainEqual(
+        expect.objectContaining({
+          client: client_id,
+          consentScope: params.scope,
+          consentExpires: expect.any(Number),
+        }),
+      );
+      expect(JSON.stringify(grants)).not.toContain(tokens.access_token);
+      expect((await get(pub + "catalog")).oauth_authorizations).toBe(1);
       const refresh = {
         grant_type: "refresh_token",
         refresh_token: tokens.refresh_token,
@@ -1565,6 +1614,7 @@ test("only one deployment owner can claim, losing transaction leaves no user", a
       expect((await revoke()).status()).toBe(200);
       expect((await revoke()).status()).toBe(200);
       expect(await status(fresh.access_token)).toBe(401);
+      expect((await get(pub + "catalog")).oauth_authorizations).toBe(0);
       const actions = (await get(pub + "history")).map(
         (r: { action: string }) => r.action.split(".").slice(0, 2).join("."),
       );

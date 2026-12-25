@@ -1,3 +1,4 @@
+import { sign } from "node:crypto";
 import {
   test,
   expect,
@@ -68,6 +69,79 @@ test("delegation, private review notes, scoped editing and restoring record hist
     }),
   );
   const user = (await ok(get(member, "state"))).user;
+  await test.step("Owner pauses new grants without removing access or changing DNS", async () => {
+    const policy = "installation/settings";
+    const initial = await ok(get(owner, policy));
+    expect(initial).toEqual({
+      version: 1,
+      announcement: "",
+      invitations: true,
+      connections: true,
+    });
+    const pause = {
+      ...initial,
+      invitations: false,
+      connections: false,
+      announcement: "Maintenance this evening",
+    };
+    expect((await post(member, policy, pause)).status()).toBe(404);
+    await race(() => post(owner, policy, pause));
+    expect(await ok(get(owner, policy))).toEqual({ ...pause, version: 2 });
+    expect((await ok(get(member, "state"))).account.announcement).toEqual(
+      pause.announcement,
+    );
+    expect(
+      (await post(owner, base + "invite", { role: "viewer" })).status(),
+    ).toBe(409);
+    expect(
+      (
+        await post(owner, base + "connections", {
+          subject: "agent",
+          client: "test",
+          permission: "read",
+        })
+      ).status(),
+    ).toBe(409);
+    await page.goto("/");
+    await expect(page.getByText(pause.announcement)).toBeVisible();
+    await expect(
+      page.getByRole("main", { name: "Website dashboard" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("complementary", { name: "Dashboard navigation" }),
+    ).toBeVisible();
+    await page.keyboard.press("Control+k");
+    const lookup = page.getByRole("combobox", { name: "Search all websites" });
+    await expect(lookup).toHaveAccessibleDescription(/Enter to open/);
+    await lookup.fill("Installation settings");
+    await expect(
+      page.getByRole("status").filter({ hasText: "1 match." }),
+    ).toHaveCount(1);
+    await expect(page.getByRole("option", { selected: true })).toHaveCount(1);
+    await lookup.press("Enter");
+    await page.getByLabel("Dashboard announcement").fill("");
+    await page.getByLabel("Allow new invitations").check();
+    await page.getByLabel("Allow new MCP connections").check();
+    await page
+      .getByRole("button", { name: "Save installation settings" })
+      .click();
+    await expect(page.getByText(pause.announcement)).toHaveCount(0);
+    expect(await ok(get(owner, policy))).toEqual({ ...initial, version: 3 });
+    const plan = "domains/plans?host=studio.example.org",
+      body = { confirm: true };
+    expect((await post(member, base + plan, body)).status()).toBe(404);
+    await race(() => post(owner, base + plan, body));
+    const domains = await ok(get(owner, base + "domains"));
+    expect(domains.names).toEqual([]);
+    expect(domains.plans).toMatchObject([{ host: "studio.example.org" }]);
+    const remove = "domains/plans/remove",
+      removePlan = { id: domains.plans[0].id, confirm: true };
+    expect((await post(owner, other + remove, removePlan)).status()).toBe(409);
+    expect((await post(member, base + remove, removePlan)).status()).toBe(404);
+    await race(() => post(owner, base + remove, removePlan));
+    await ok(post(owner, base + plan, body));
+    expect((await post(owner, base + remove, removePlan)).status()).toBe(409);
+  });
   const asRole = async (role: string) => {
     expect(
       (await ok(get(member, "state"))).sites.find(
@@ -83,7 +157,13 @@ test("delegation, private review notes, scoped editing and restoring record hist
     await asRole(role);
   };
   await asRole("client");
-  for (const resource of ["catalog", "members", "invitations", "connections"])
+  for (const resource of [
+    "catalog",
+    "members",
+    "invitations",
+    "connections",
+    "jobs",
+  ])
     expect((await get(member, base + resource)).status()).toBe(404);
   expect(
     (
@@ -259,6 +339,8 @@ test("delegation, private review notes, scoped editing and restoring record hist
   const counts = await ok(get(owner, base + "catalog"));
   expect(counts).toMatchObject({
     collection_item_versions: 4,
+    domains: 1,
+    collection_items: 1,
     collection_fields: 1,
     design_tokens: 3,
     seo_metadata: 1,
@@ -281,6 +363,8 @@ test("delegation, private review notes, scoped editing and restoring record hist
     await race(() => post(owner, path, grant));
     expect((await ok(get(owner, path))).length).toBe(1);
     expect((await get(member, path)).status()).toBe(404);
+    expect((await get(member, "installation/settings")).status()).toBe(404);
+    expect((await get(member, "updates/history")).status()).toBe(404);
     if (scope === "installation") {
       await ok(get(member, "infrastructure"));
       expect((await get(member, "updates/status")).status()).toBe(404);
@@ -298,5 +382,128 @@ test("delegation, private review notes, scoped editing and restoring record hist
     expect((await get(member, "infrastructure")).status()).toBe(404);
     expect((await get(member, base + "members")).status()).toBe(404);
   }
+  await test.step("Verify signed update history and revoke concurrent sessions", async () => {
+    const path = "/api/v1/",
+      mail = "owner@example.org";
+    const get = async (route: string) => (await owner.get(path + route)).json();
+    const post = (route: string, data: unknown) =>
+      owner.post(path + route, { headers, data });
+    const g = (route: string, data: unknown) =>
+      member.post(path + route, { headers, data });
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await page.goto("/");
+    const notifications = await get("updates/status");
+    expect(notifications.configured).toBe(true);
+    expect(notifications.mode).toBe("offline");
+    expect((await post("updates/check", {})).status()).toBe(409);
+    expect((await member.get(path + "updates/status")).status()).toBe(404);
+    const metadata = {
+      format: 1,
+      project: "ZMime/Flow-By-ZMime",
+      from: notifications.version,
+      version: "123.0.1",
+      security: true,
+      channel: "stable",
+      target: "a".repeat(64),
+      sha256: "b".repeat(64),
+      base: "c".repeat(64),
+      bytes: 321,
+      issued: Date.now(),
+      expires: Date.now() + 86400000,
+    };
+    const data = Buffer.from(JSON.stringify(metadata));
+    const signature = sign(null, data, process.env.QA_RELEASE_KEY!);
+    const pair = {
+      data: data.toString("base64"),
+      signature: signature.toString("base64"),
+    };
+    expect((await g("updates/inspect", pair)).status()).toBe(404);
+    expect(
+      (
+        await post("updates/inspect", {
+          ...pair,
+          data: Buffer.from("tampered").toString("base64"),
+        })
+      ).status(),
+    ).toBe(400);
+    const wrong = Buffer.from(JSON.stringify({ ...metadata, from: "0.0.0" }));
+    expect(
+      (
+        await post("updates/inspect", {
+          data: wrong.toString("base64"),
+          signature: sign(null, wrong, process.env.QA_RELEASE_KEY!).toString(
+            "base64",
+          ),
+        })
+      ).status(),
+    ).toBe(400);
+    await button("Updates");
+    await page.getByLabel("Manifest · flow.json").setInputFiles({
+      name: "flow.json",
+      mimeType: "application/json",
+      buffer: data,
+    });
+    await page.getByLabel("Signature · flow.sig").setInputFiles({
+      name: "flow.sig",
+      mimeType: "application/octet-stream",
+      buffer: signature,
+    });
+    await button("Verify release notice");
+    await expect(page.getByText("Security update · 123.0.1")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Update 123.0.1" }),
+    ).toBeVisible();
+    expect((await get("updates/status")).release.sha256).toBe(metadata.sha256);
+    expect((await member.get(path + "updates/history")).status()).toBe(404);
+    const checks = await get("updates/history");
+    expect(checks.items[0]).toMatchObject({
+      source: "local",
+      outcome: "verified",
+      candidate: metadata.version,
+    });
+    expect(JSON.stringify(checks)).not.toContain(pair.signature);
+    const recordCheck = () => post("updates/inspect", pair);
+    for (const check of await Promise.all([recordCheck(), recordCheck()]))
+      expect(check.status()).toBe(200);
+    const laterChecks = await get("updates/history");
+    expect(laterChecks.items).toHaveLength(checks.items.length + 2);
+    expect(
+      (await get("updates/history?before=" + laterChecks.items[1].id)).items,
+    ).toEqual(checks.items);
+    const secondary = await browser.newContext({ baseURL });
+    const signin = () =>
+      secondary.request.post(path + "login", {
+        headers,
+        data: { email: mail, password },
+      });
+    expect((await signin()).ok()).toBe(true);
+    expect((await get("state")).account).toMatchObject({
+      lastLogin: expect.any(Number),
+      method: "login",
+    });
+    const sessions = await get("sessions");
+    expect(sessions).toHaveLength(2);
+    const otherSession = sessions.find((s: { current: boolean }) => !s.current);
+    expect(otherSession).not.toHaveProperty("digest");
+    const terminate = "sessions/" + otherSession.id + "/revoke";
+    expect((await g(terminate, {})).status()).toBe(404);
+    const end = () => post(terminate, {});
+    expect(
+      (await Promise.all([end(), end()])).map((x) => x.status()).sort(),
+    ).toEqual([200, 404]);
+    expect(
+      (await (await secondary.request.get(path + "state")).json()).user,
+    ).toBeNull();
+    expect((await signin()).ok()).toBe(true);
+    await page.locator("button.account").click();
+    await page.getByText("Active sessions (2)").click();
+    await button("End session");
+    await expect(page.getByText("Active sessions (1)")).toBeVisible();
+    await button("Close");
+    await secondary.close();
+  });
   await context.close();
 });

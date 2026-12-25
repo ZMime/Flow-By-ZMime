@@ -1,10 +1,15 @@
 # Changes
 ## Unreleased
 
-- Published HTML, feeds, sitemaps and robots files support conditional GET and HEAD by site, file and release. Review sites keep private, no-store responses.
-- MCP clients can retry collection creation, renaming, individual record edits and bulk edits with request UUIDs. Retries return the original acknowledgement without creating another revision.
+- Added owner controls for invitations and MCP connections, a dashboard announcement, read receipts, login details, saved domain plans and histories for scheduled jobs and update checks.
+- The offline installation export optionally includes saved static code. New local utilities subset WOFF2 fonts and prepare compressed static files.
+- Added operator previews for a single verification TXT record and single-page cache purge. Both writes require dedicated credentials and explicit confirmation.
+- Migration rehearsal checks table structure and reports write counts and growth. Review [the migration policy](DATA_MIGRATION_POLICY.md) before upgrading.
 
-- Apply migrations 0038 and 0039 before updating the Worker. The relational catalog includes collection record history. Restoring a prior version creates a new draft revision.
+- Published HTML, feeds, sitemaps and robots files support conditional GET and HEAD by site, file and release. Review sites keep private, no-store responses.
+- MCP clients can retry page duplication, collection creation, renaming, individual record edits and bulk edits with request UUIDs. Retries return the original acknowledgement without creating another revision.
+
+- Apply outstanding migrations through 0040 before updating the Worker. The relational catalog includes collection record history. Restoring a prior version creates a new draft revision.
 - Added site-level administrative, design, content, SEO and review roles. Owners can delegate workspace administration and installation monitoring separately.
 - Added light and dark color palettes under Themes, revision-specific client feedback and counts in Site usage.
 - Corrected bulk edit accounting when D1 also writes history rows. Added local production-origin tests and a production dependency scan command.

@@ -10,6 +10,7 @@ import { Extensions } from "./Extensions";
 import { Keys } from "./Keys";
 import { Portfolio } from "./Portfolio";
 import { Analytics } from "./Analytics";
+import { InstallationSettings } from "./Operations";
 import { Infrastructure } from "./Infrastructure";
 import { Updates } from "./Updates";
 import Transfer from "./Transfer";
@@ -109,6 +110,7 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
       </a>
       <aside
         id="dashboard-navigation"
+        aria-label="Dashboard navigation"
         className="side"
         onKeyDown={(e) => {
           if (e.key === "Escape" && menu) {
@@ -157,6 +159,7 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
         {(state.installationOwner || state.superAdmin) && <Infrastructure />}
         {state.installationOwner && (
           <>
+            <InstallationSettings reload={load} />
             <Administrators scope="installation" />
             <Updates />
           </>
@@ -177,7 +180,12 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
           Sign out
         </button>
       </aside>
-      <main className="desk" id="dashboard-content" tabIndex={-1}>
+      <main
+        className="desk"
+        id="dashboard-content"
+        aria-label="Website dashboard"
+        tabIndex={-1}
+      >
         <header>
           <button
             className="mobile"
@@ -204,6 +212,15 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
           />
           <Tools />
         </header>
+        {state.account?.announcement && (
+          <section
+            className="listing"
+            aria-label="Installation announcement"
+            style={{ overflowWrap: "anywhere" }}
+          >
+            {state.account.announcement}
+          </section>
+        )}
         {error}
         {current ? (
           <>
@@ -572,6 +589,17 @@ function Manage({
           <>
             <p>{state.user?.email}</p>
             <p>Account ID · {state.user?.id}</p>
+            {state.account?.lastLogin && (
+              <p>
+                Last successful sign-in ·{" "}
+                {new Date(state.account.lastLogin).toLocaleString()} ·{" "}
+                {state.account.method === "login.passkey"
+                  ? "Passkey"
+                  : state.account.method === "login.oidc"
+                    ? "Single sign-on"
+                    : "Password"}
+              </p>
+            )}
             <details>
               <summary>Active sessions ({sessions.length})</summary>
               {sessions.map((item) => (

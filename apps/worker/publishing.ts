@@ -1037,6 +1037,71 @@ publishing.get("/domains/provider", async (c) => {
     await monitor(c.env.FLOW_CLOUDFLARE_READ, (api) => api.inspect(host)),
   );
 });
+publishing.post("/domains/plans", async (c) => {
+  const { s, name } = await domainRequest(c);
+  z.strictObject({ confirm: z.literal(true) }).parse(await c.req.json());
+  const id = crypto.randomUUID();
+  const actor = login(c).id,
+    now = Date.now();
+  const [result] = await c.env.DB.batch([
+    query(
+      c,
+      `INSERT INTO domains(site,host,id,created) SELECT ?,?,?,?
+      WHERE (SELECT count(*) FROM domains WHERE site=?)<50
+      AND EXISTS(SELECT 1 FROM sites s JOIN workspace_members w ON w.workspace=s.workspace
+        WHERE s.id=? AND s.workspace=? AND w.user=? AND s.archived=0) RETURNING id`,
+      s.id,
+      name,
+      id,
+      now,
+      s.id,
+      s.id,
+      s.workspace,
+      actor,
+    ),
+    query(
+      c,
+      "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,'domain.planned',?,?,? WHERE changes()=1",
+      actor,
+      s.workspace,
+      s.id,
+      now,
+    ),
+  ]);
+  if (!result.results.length)
+    fail(409, "Check access and the limit of 50 plans per website.");
+  return c.json({ id });
+});
+publishing.post("/domains/plans/remove", async (c) => {
+  const s = await access(c, "manage");
+  const { id } = z
+    .strictObject({ id: z.uuid(), confirm: z.literal(true) })
+    .parse(await c.req.json());
+  const actor = login(c).id;
+  const [result] = await c.env.DB.batch([
+    query(
+      c,
+      `DELETE FROM domains WHERE site=? AND id=? AND EXISTS(
+      SELECT 1 FROM sites s JOIN workspace_members w ON w.workspace=s.workspace
+      WHERE s.id=? AND s.workspace=? AND w.user=?) RETURNING id`,
+      s.id,
+      id,
+      s.id,
+      s.workspace,
+      actor,
+    ),
+    query(
+      c,
+      "INSERT INTO audit_logs(actor,action,workspace,site,created) SELECT ?,'domain.plan.removed',?,?,? WHERE changes()=1",
+      actor,
+      s.workspace,
+      s.id,
+      Date.now(),
+    ),
+  ]);
+  if (!result.results.length) fail(409, "Plan unavailable. Refresh domains.");
+  return c.json({ ok: true });
+});
 publishing.get("/domains", async (c) => {
   const s = await access(c, "manage");
   const provider =
@@ -1046,7 +1111,14 @@ publishing.get("/domains", async (c) => {
       "SELECT 1 FROM installations WHERE owner=?",
       login(c).id,
     ).first());
-  return c.json({ ...(await domainStatus(c, s.id)), provider });
+  const plans = (
+    await query(
+      c,
+      "SELECT host,id,created FROM domains WHERE site=? ORDER BY host LIMIT 50",
+      s.id,
+    ).all()
+  ).results;
+  return c.json({ ...(await domainStatus(c, s.id)), provider, plans });
 });
 publishing.get("/releases", async (c) => {
   const s = await access(c);

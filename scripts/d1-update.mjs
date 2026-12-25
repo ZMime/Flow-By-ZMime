@@ -20,6 +20,10 @@ function snapshot(db, entries) {
   };
 }
 export function migrationPlan(root, additions, report) {
+  requireState(
+    !report.requiresMaintenance,
+    "The rehearsal exceeded 10,000 row writes. Use a separately reviewed maintenance plan.",
+  );
   if (!additions.length) {
     requireState(
       !report.applied.length,
