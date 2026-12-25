@@ -27,7 +27,7 @@ layouts.get("/layouts", async (c) => {
     (
       await query(
         c,
-        "SELECT id,title,revision,created FROM workspace_layouts WHERE workspace=? ORDER BY title,revision DESC",
+        "SELECT t.id,t.title,t.revision,l.created FROM page_templates t JOIN workspace_layouts l USING(workspace,id) WHERE t.workspace=? ORDER BY t.title,t.revision DESC",
         s.workspace,
       ).all()
     ).results,

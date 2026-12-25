@@ -1,9 +1,19 @@
 # Development record
 
 ## Current preview
-Apply migrations through 0037 for MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
+Apply migrations through 0039 for record history, delegated roles, MCP authorization, workspace site proposals, shared design libraries, ownership transfers, page protection and workspace performance policy. The preview includes linked components, CSS keyframe sequences, private page reports and CSV exports, signed Git source upgrades, owner release notices and 76 MCP tools. The owner retains Cloudflare deployment and testing.
 
 [The inventory](docs/INVENTORY.md) tracks the broader requirements. Open work includes live report validation, additional MCP client compatibility testing, expanded publisher tools, official release operations, live verification of remote deployment and rollback, field tests and independent security review. Earlier entries below are historical.
+
+## Role delegation, draft review, themes and collection history
+
+The inventory has 998 of 1,121 entries checked locally (89.0%). The 45 new checks include coverage of existing controls. The 123 open entries include ten additional data models, broader MCP retry and approval coverage, hosted MCP clients, accessibility, performance and security checks, provider trials and field testing. These counts measure checklist coverage, not production readiness.
+
+- Installation owners can delegate monitoring through Super Admin. This grant alone provides no website access or update rights. Workspace owners can delegate workspace administration separately. Site Admin, Designer, Content Editor, SEO Manager and Client have distinct site permissions. Clients can leave revision-specific feedback for staff.
+- Themes saves named color pairs for linked styles after contrast checks. Saving a theme or restoring a collection record changes the draft only.
+- Migration 0038 adds 21 relational tables, including collection record versions. It backfills existing data and maintains derived rows as sources change. History can be browsed and restored. Website exports include bounded record history.
+- Migration 0039 adds delegation and review data. Existing installations need a verified checkpoint and operator application of both migrations before the new Worker starts. The signed source-only updater cannot install these migrations. Bindings are unchanged.
+- Local checks and upgrade rehearsal passed. See [test evidence](TESTING.md). Cloudflare deployment and live verification remain with the owner.
 
 ## Website archives, administration and recovery
 

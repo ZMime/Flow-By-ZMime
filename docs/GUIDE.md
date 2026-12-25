@@ -480,3 +480,37 @@ Choose **Check release status** after a failed publication. Compare the active r
 ## Review hosting options
 
 Choose a workspace → Review websites. Select up to ten active websites and open **Plan dedicated hosting**. Workspace managers can preview and download a separate Worker, D1 and R2 naming proposal for each site. The plan contains site and workspace identifiers. Keep it private. This planning tool leaves current resources, traffic, deployment bindings and billing unchanged. Domain control can be verified separately using the [TXT challenge](../DEPLOYMENT.md#verify-control-of-a-custom-domain).
+
+## Work with collaborators
+
+Choose a website → People. Invite one person with the role they need. Check active links, revoke unused invitations and review membership after each handoff. A person can have different roles on different websites.
+
+| Site role | What the person can do |
+|---|---|
+| Viewer | Read drafts and previews |
+| Client | Read drafts, leave review notes and see their own notes |
+| SEO Manager | Use Edit SEO to change search title, description and indexing preference |
+| Content Editor | Use Edit text to change the draft title and plain text. Manage collection records and revisions |
+| Designer | Edit layouts, page documents, media, components and styles. Review notes |
+| Editor | Edit full drafts, media, designs and collections. Review notes |
+| Publisher | Review, stage, schedule and activate releases |
+| Site Admin | Edit the website, publish and manage site collaborators |
+
+All site roles can see drafts. A review invitation is appropriate only when the recipient may read the website's unpublished content. Site Admins can delegate the same site role. Workspace settings, website exports, account-level integrations and transfer controls have separate restrictions.
+
+Under **Pages** or **Blog**, choose **Review notes** to leave feedback on the current draft revision. Editors can resolve feedback. A client sees only their own notes. If a draft changed, reopen it and check the new revision before commenting.
+
+### Delegate administration
+
+Ask the person to open Account and give you their ID and email through a trusted channel. Verify both directly. An invitation alone does not establish identity.
+
+- A workspace owner can choose the workspace → Workspace Admins to grant or revoke management across all its websites. This includes the ability to publish, invite people and manage integrations. Any separate site role still applies after revocation.
+- The installation owner can open Super Admins to delegate infrastructure monitoring. This role can read the Infrastructure report across the installation. It grants no website membership, update authority or Cloudflare credentials. The installation owner retains control of these grants.
+
+### Restore a collection record
+
+Open **Collections**, choose a collection, then **Record history** beside a record. Select a revision to compare its values with today's draft. Confirm Restore revision to create a new draft version. Changed references or concurrent edits may require a fresh review. Values marked At upgrade are the first available snapshot of a record that existed before revision tracking. Website ZIP exports support up to 500 record revisions within 1 MB of record values.
+
+### Set a website color palette
+
+Open **Themes**, preview Forest, Iris or Clay and adjust the light and dark text and background colors. Save a new shared style with a unique name, then use the style on elements in the designer. Flow checks a minimum preview contrast of 4.5 to 1. Review actual pages too, especially elements with local styling. Changing an existing pair updates all draft styles that use its tokens on this website. Publication remains a separate step.

@@ -171,10 +171,12 @@ function RecordPicker({
 export default function Collections({
   base,
   initial,
+  pages,
   edit,
 }: {
   base: string;
   initial?: string;
+  pages: boolean;
   edit: boolean;
 }) {
   const [images, setImages] = useState<LibraryItem[]>([]);
@@ -451,12 +453,14 @@ export default function Collections({
               >
                 Edit selected ({marked.length})
               </button>
-              <button
-                disabled={busy || !marked.length}
-                onClick={() => M("Create draft pages")}
-              >
-                Create draft pages
-              </button>
+              {pages && (
+                <button
+                  disabled={busy || !marked.length}
+                  onClick={() => M("Create draft pages")}
+                >
+                  Create draft pages
+                </button>
+              )}
             </div>
           )}
           {items.map((i, index) => (
@@ -476,6 +480,15 @@ export default function Collections({
                   />{" "}
                   Select record {offset + index + 1}
                 </label>
+              )}
+              {edit && (
+                <RecordHistory
+                  key={i.id + i.version}
+                  url={url + "/" + current.id + "/items/" + i.id + "/versions"}
+                  item={i}
+                  fields={current.fields}
+                  saved={() => read(current, offset)}
+                />
               )}
               {current.fields.map((f, k) => (
                 <span key={k}>
@@ -1279,5 +1292,124 @@ function RecordPages({
       )}
       {error}
     </Modal>
+  );
+}
+
+function RecordHistory({
+  url,
+  item,
+  fields,
+  saved,
+}: {
+  url: string;
+  item: Item;
+  fields: Field[];
+  saved: () => Promise<void>;
+}) {
+  const [open, show] = useState(false),
+    [selected, pick] = useState<Pick<Item, "version" | "data">>(),
+    [history, set] = useState<{
+      versions: { version: number; recorded: number | null }[];
+      more: boolean;
+    }>();
+  const { busy, run, error } = useTask();
+  function load(before?: number) {
+    void run(async () => {
+      const page = await api<NonNullable<typeof history>>(
+        url + (before ? "?before=" + before : ""),
+      );
+      set({
+        versions: [
+          ...(before && history ? history.versions : []),
+          ...page.versions,
+        ],
+        more: page.more,
+      });
+    });
+  }
+  return (
+    <>
+      <button
+        onClick={() => {
+          show(true);
+          pick(undefined);
+          load();
+        }}
+      >
+        Record history
+      </button>
+      {open && (
+        <Modal
+          title="Record history"
+          close={() => {
+            if (!busy) show(false);
+          }}
+        >
+          <p>
+            Current revision {item.version}. Restoring creates a new draft
+            revision. Published pages stay unchanged.
+          </p>
+          {error}
+          {history?.versions.map(({ version, recorded }) => (
+            <button
+              key={version}
+              disabled={busy}
+              aria-pressed={version === selected?.version}
+              onClick={() =>
+                run(async () => pick(await api(url + "/" + version)))
+              }
+            >
+              Revision {version} ·{" "}
+              {recorded ? new Date(recorded).toLocaleString() : "At upgrade"}
+            </button>
+          ))}
+          {history?.more && (
+            <button
+              disabled={busy}
+              onClick={() => load(history.versions.at(-1)?.version)}
+            >
+              Older revisions
+            </button>
+          )}
+          {selected && (
+            <>
+              <h3>Revision {selected.version}</h3>
+              <dl>
+                {fields.map((field, i) => (
+                  <div key={i}>
+                    <dt>{field.label}</dt>
+                    <dd>{String(selected.data[i] ?? "—")}</dd>
+                    {selected.data[i] !== item.data[i] && (
+                      <dd>Current value · {String(item.data[i] ?? "—")}</dd>
+                    )}
+                  </div>
+                ))}
+              </dl>
+              {selected.version < item.version && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm("Restore these values as a new record revision?")
+                    )
+                      void run(async () => {
+                        await api(url + "/restore", {
+                          version: item.version,
+                          from: selected.version,
+                          confirm: true,
+                        });
+                        await saved();
+                        show(false);
+                      });
+                  }}
+                >
+                  Restore revision {selected.version}
+                </button>
+              )}
+            </>
+          )}
+        </Modal>
+      )}
+    </>
   );
 }

@@ -10,6 +10,7 @@ export type Destination = {
     | "blog"
     | "pages"
     | "media"
+    | "themes"
     | "templates"
     | "components"
     | "localization"

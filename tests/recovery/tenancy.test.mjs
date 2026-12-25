@@ -124,3 +124,160 @@ test("two tenants can reuse local identifiers without sharing history, assets, b
     assert.throws(() => db.exec(sql), /foreign key constraint/i, sql);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 });
+
+test("relational indexes follow source revisions without crossing tenant or workspace boundaries", (t) => {
+  const db = installation(t);
+  const one = (sql, ...params) => db.prepare(sql).get(...params);
+  for (const id of ["one", "two"]) {
+    const doc = {
+      language: "fr",
+      translationKey: "group",
+      description: id,
+      search: { title: id, canonical: "home" },
+      redirects: [{ from: "old", status: 301 }],
+      blocks: [
+        { id: "nav", tag: "nav", label: id },
+        { id: "card", instance: { component: "component" } },
+        {
+          id: "form",
+          form: {
+            fields: [{ label: "Message", type: "text", required: true }],
+          },
+        },
+      ],
+    };
+    const lib = {
+      components: [{ id: "component", name: id, blocks: [{ tag: "p" }] }],
+      tokens: [{ id: "green", name: "Green", color: "#003322" }],
+      classes: [{ id: "style", name: id }],
+    };
+    db.prepare(
+      "INSERT INTO pages(site,id,kind,slug,title,document,author,updated) VALUES(?,'home','page','',?,?,?,1)",
+    ).run(id, id, JSON.stringify(doc), id);
+    db.prepare("INSERT INTO site_design VALUES(?,1,?,?,1)").run(
+      id,
+      JSON.stringify(lib),
+      id,
+    );
+    db.prepare("INSERT INTO collections VALUES(?,'list','List',?)").run(
+      id,
+      JSON.stringify([{ type: "text", label: id }]),
+    );
+    db.prepare(
+      "INSERT INTO collection_items VALUES(?,'list','row','[1]',1)",
+    ).run(id);
+    db.prepare(
+      "INSERT INTO workspace_layouts VALUES(?,'template',?,1,?,1)",
+    ).run(id, id, JSON.stringify(doc));
+    db.prepare(
+      "INSERT INTO site_resources VALUES(?,'demo.woff2',?,X'01',1,1)",
+    ).run(id, id);
+    db.prepare("INSERT INTO assets VALUES(?,'image','Cover',1,1,1,1)").run(id);
+    db.prepare("INSERT INTO media_details VALUES(?,'image',?,'Cover',1)").run(
+      id,
+      id,
+    );
+    db.prepare("INSERT INTO releases VALUES(?,'release',1,?,1,1,'base')").run(
+      id,
+      id,
+    );
+    db.prepare("INSERT INTO release_contents VALUES(?,'release',?)").run(
+      id,
+      JSON.stringify({ files: [{ key: "index.html", hash: id }] }),
+    );
+    db.prepare("INSERT INTO site_extensions VALUES(?,1,?)").run(
+      id,
+      JSON.stringify([
+        {
+          enabled: true,
+          manifest: {
+            id: "extension",
+            name: id,
+            version: 1,
+            webhook: "release.built",
+          },
+        },
+      ]),
+    );
+  }
+  db.exec(`UPDATE pages SET document='{"description":"Changed","blocks":[]}',version=2 WHERE site='one';
+ UPDATE site_design SET version=2,data='{"components":[],"tokens":[],"classes":[]}' WHERE site='one';
+ UPDATE collections SET fields='[]' WHERE site='one';
+ UPDATE collection_items SET version=2,data='[2]' WHERE site='one';
+ UPDATE site_extensions SET registry='[]',version=2 WHERE site='one';
+ UPDATE site_resources SET name='changed' WHERE site='one';
+ UPDATE media_details SET folder='new' WHERE site='one';`);
+  for (const table of [
+    "components",
+    "styles",
+    "design_tokens",
+    "forms",
+    "form_fields",
+    "navigation_menus",
+    "redirects",
+    "component_instances",
+    "plugins",
+    "plugin_settings",
+    "webhooks",
+    "collection_fields",
+  ]) {
+    assert.equal(one("SELECT count(*) total FROM " + table).total, 1, table);
+    assert.equal(one("SELECT site FROM " + table).site, "two", table);
+  }
+  assert.equal(
+    one("SELECT description FROM seo_metadata WHERE site='one'").description,
+    "Changed",
+  );
+  assert.equal(
+    one("SELECT group_key FROM translations WHERE site='two'").group_key,
+    "group",
+  );
+  assert.equal(one("SELECT count(*) n FROM locales WHERE site='two'").n, 2);
+  assert.equal(
+    one("SELECT count(*) n FROM asset_folders WHERE site='one'").n,
+    2,
+  );
+  assert.equal(
+    one("SELECT digest FROM release_files WHERE site='one'").digest,
+    "one",
+  );
+  assert.equal(one("SELECT name FROM fonts WHERE site='one'").name, "changed");
+  assert.equal(
+    one("SELECT elements FROM page_templates WHERE workspace='two'").elements,
+    3,
+  );
+  assert.equal(
+    one("SELECT name FROM component_versions WHERE site='one' AND version=1")
+      .name,
+    "one",
+  );
+  assert.equal(
+    one(
+      "SELECT data FROM collection_item_versions WHERE site='one' AND version=1",
+    ).data,
+    "[1]",
+  );
+  assert.equal(
+    one("SELECT count(*) n FROM collection_item_versions WHERE site='two'").n,
+    1,
+  );
+  assert.throws(
+    () =>
+      db.exec(
+        "INSERT INTO form_fields VALUES('one','home','form',1,'test','text',1)",
+      ),
+    /foreign key/i,
+  );
+  assert.throws(
+    () =>
+      db.exec(
+        "INSERT INTO component_versions VALUES('two',2,'component','Other',1)",
+      ),
+    /foreign key/i,
+  );
+  assert.throws(
+    () => db.exec("INSERT INTO plugin_settings VALUES('one','extension',1)"),
+    /foreign key/i,
+  );
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});

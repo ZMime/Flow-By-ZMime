@@ -422,7 +422,7 @@ export const editBatch = z.strictObject({
   preview: z.boolean().default(true),
 });
 export async function bulkEdit(c: C) {
-  const site = await access(c, "edit");
+  const site = await access(c, "records");
   const id = z.uuid().parse(c.req.param("collection"));
   return c.json(
     await changeRecords(c, site, id, editBatch.parse(await c.req.json())),
@@ -483,7 +483,7 @@ export async function changeRecords(
       `WITH current AS MATERIALIZED (${matches})
  UPDATE collection_items SET data=json_extract(p.value,'$.data'), version=collection_items.version+1
  FROM json_each(?) p WHERE site=? AND collection=? AND collection_items.id=json_extract(p.value,'$.id')
- AND (SELECT count(*) FROM current)=?`,
+ AND (SELECT count(*) FROM current)=? RETURNING id`,
       ...args,
       encoded,
       site.id,
@@ -501,6 +501,7 @@ export async function changeRecords(
       items.length,
     ),
   ]);
-  if (saved.meta.changes !== items.length) fail(409, conflict);
+  // Triggered revision inserts can contribute to D1 metadata. Count only the rows returned by this UPDATE.
+  if (saved.results.length !== items.length) fail(409, conflict);
   return { saved: items.length };
 }

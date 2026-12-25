@@ -14,7 +14,53 @@ it("preserves multiple sites and drafts across an interrupted schema upgrade and
     db.exec("BEGIN");
     try {
       const migration = readFileSync("migrations/" + file, "utf8");
-      expect(migration).not.toMatch(/\b(DROP|TRUNCATE|DELETE FROM)\b/i);
+      // Updates to source rows replace only their own derived index entries.
+      // Reject deletion during migration and any unreviewed trigger cleanup.
+      const statements = migration.replace(
+        /^CREATE TRIGGER (catalog_\w+_update|clear_collaborator_role) AFTER UPDATE(?: OF role)? ON (\w+) BEGIN\n([^]*?)^END;/gm,
+        (trigger: string, _name: string, source: string) => {
+          const reviewed: Record<string, [string[], string]> = {
+            pages: [
+              [
+                "form_fields",
+                "forms",
+                "navigation_menus",
+                "component_instances",
+                "translations",
+                "redirects",
+                "seo_metadata",
+              ],
+              "site=OLD.site AND page=OLD.id",
+            ],
+            collections: [
+              ["collection_fields"],
+              "site=OLD.site AND collection=OLD.id",
+            ],
+            site_design: [
+              ["components", "design_tokens", "styles"],
+              "site=OLD.site",
+            ],
+            site_resources: [["fonts"], "site=OLD.site AND id=OLD.id"],
+            site_extensions: [
+              ["plugins", "plugin_settings", "webhooks"],
+              "site=OLD.site",
+            ],
+            site_members: [
+              ["collaborator_roles"],
+              "site=NEW.site AND user=NEW.user",
+            ],
+          };
+          if (!reviewed[source]) return trigger;
+          const [tables, predicate] = reviewed[source];
+          for (const table of tables)
+            trigger = trigger.replace(
+              "DELETE FROM " + table + " WHERE " + predicate + ";",
+              "",
+            );
+          return trigger;
+        },
+      );
+      expect(statements).not.toMatch(/\b(DROP|TRUNCATE|DELETE\s+FROM)\b/i);
       db.exec(migration);
       if (interrupt) throw Error("interrupted");
       db.prepare("INSERT INTO applied VALUES(?)").run(file);
@@ -45,8 +91,27 @@ it("preserves multiple sites and drafts across an interrupted schema upgrade and
   expect(
     db.prepare("SELECT name FROM sqlite_master WHERE name='releases'").get(),
   ).toBeUndefined();
+  for (const file of files.slice(0, 37)) apply(file);
+  db.exec(
+    "INSERT INTO collections VALUES('a','c','Data','[]'); INSERT INTO collection_items VALUES('a','c','i','[]',7)",
+  );
+  expect(() => apply("0038_catalog.sql", true)).toThrow("interrupted");
+  expect(
+    db
+      .prepare("SELECT name FROM sqlite_schema WHERE name='translations'")
+      .get(),
+  ).toBeUndefined();
   for (let run = 0; run < 2; run++) for (const file of files) apply(file);
   expect(before()).toEqual(snapshot);
+  expect(
+    db.prepare("SELECT site,description FROM seo_metadata ORDER BY site").all(),
+  ).toEqual([
+    { site: "a", description: "original" },
+    { site: "b", description: "other" },
+  ]);
+  expect(
+    db.prepare("SELECT version,recorded FROM collection_item_versions").all(),
+  ).toEqual([{ version: 7, recorded: null }]);
   expect(db.prepare("SELECT * FROM page_versions").all()).toHaveLength(2);
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(() =>

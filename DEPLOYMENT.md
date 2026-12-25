@@ -25,7 +25,7 @@ For flow.zmime.com, create a separate static project in Workers & Pages. Serve t
 An advanced optional FLOW_DOMAINS variable contains a JSON object mapping lowercase hostnames to exact site UUIDs from their temporary URLs. Use only verified domains you own. Verify there is no existing website or conflicting record. Never include the admin hostname. Configure the mapping before manually attaching the corresponding Worker Custom Domain in Cloudflare. Wait for TLS issuance, then explicitly publish to write canonical URLs using the first matching hostname. Verify the public page, missing URLs, and rejection of /api/v1/state. Remove the domain binding before removing the mapping. For optional provider checks and explicit binding changes see [operator commands](#domain-operator-commands).
 
 ## Scheduled publishing
-Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0037 before starting the updated Worker. No dashboard action grants deployment permissions.
+Deployment includes a five-minute [Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/). Each tick invokes the Worker and checks D1 even without pending jobs. Review plan limits and usage before deployment. Verify the trigger after provisioning. Live activation timing and CPU limits are untested. When migrating an existing installation retain its account, DB, BUCKET and domain configuration. Apply migrations through 0039 before starting the updated Worker. No dashboard action grants deployment permissions.
 
 ## Optional analytics
 The default Worker does not bind analytics. To opt in, merge the INSIGHTS binding and the new, uniquely tagged SQLite class migration from [the fragment](config/analytics.json) into the existing Wrangler configuration. Preserve all earlier bindings and migrations. Review [class migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/), [SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) first. Do not delete a class on rollback. Local QA merges this fragment into a disposable local template.
@@ -118,7 +118,7 @@ Set FLOW_DATABASE_BUDGET and FLOW_STORAGE_BUDGET to positive integer byte counts
 
 ## Managed MCP connections
 
-Apply migrations through 0037 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
+Apply migrations through 0039 before using this build. Migration 0030 stores workspace library revisions in the existing D1 database. Set FLOW_MCP_CLIENTS only if you want Flow to authorize pre-registered public clients. Start with read access and follow the [registration and authorization guide](MCP_SPECIFICATION.md#flow-authorization-server). No cloud credentials or signing key are required for this option. Keep the existing scheduled trigger for expired grant cleanup. Review active grants before changing client registrations.
 
 ## Release build events
 
@@ -174,7 +174,7 @@ The [Workers Free reference](https://developers.cloudflare.com/workers/platform/
 
 ## MCP draft receipts
 
-Apply migration 0037 to the existing D1 database before deploying this Worker. It adds mcp_draft_writes and requires no backfill or new binding. The signed source-only updater excludes schema changes. Use the operator migration path for this release. Preserve the new table on a code rollback. Avoid retrying pending edits against an older Worker that does not implement receipts.
+Migration 0037 adds mcp_draft_writes and requires no backfill or new binding. The signed source-only updater excludes schema changes. Use the operator migration path for this release. Preserve the new table on a code rollback. Avoid retrying pending edits against an older Worker that does not implement receipts.
 
 ## Domain operator commands
 
@@ -221,3 +221,12 @@ The challenge binds the hostname, site ID, administration hostname and UTC day. 
 ### Optional Workers Builds monitoring
 
 For installations using Workers Builds, supply `FLOW_WORKER_TAG` as the 32-character lowercase hexadecimal external script ID alongside the existing `FLOW_CLOUDFLARE_READ` configuration. Use a scoped read permission supported by [List builds](https://developers.cloudflare.com/api/builds/methods/list/), such as Workers CI Read. Omit the tag to disable this query. Infrastructure shows up to ten results for the owner, separately from deployment allocations. Check the relevant build logs for details. Failed deployments from third-party pipelines may only appear in the pipeline itself. No live provider call was made during local verification.
+
+## Upgrading to the relational catalog and delegated roles
+
+An existing installation needs **both 0038 and 0039 before the new Worker starts**. Use the operator migration path for this baseline. The signed single-expansion controller remains limited to its generated SQL grammar. Preserve the existing database, bucket, domain configuration, secrets and other bindings. No new binding or service is required.
+
+1. Pause competing deployments. Save a verified checkpoint and test `pnpm recovery rehearse /external/checkpoint` on an isolated populated copy. Check database size, row counts, quotas and available time. Migration 0038 reads existing content, designs, media descriptors, templates, extension registries and release manifests and creates additional records. It runs as a normal [D1 migration](https://developers.cloudflare.com/d1/reference/migrations/). Large installations need a separate maintenance plan if a single migration cannot fit their limits.
+2. Apply pending migrations to the intended DB binding in order. Check the ledger through 0039 and foreign keys before switching the Worker. If an interruption occurs, inspect which migrations committed. Preserve all successful entries and retry the first pending file. Stop for a schema mismatch.
+3. Validate the dashboard, permissions, site usage counts and a private draft on the target installation. Check a previously published URL and verify its active release stayed unchanged. The installation owner can optionally assign monitoring access. No new roles are assigned by default.
+4. A code rollback keeps these tables and triggers. An older Worker sees specialized site roles as viewers and cannot manage the additional grants. Ordinary workspace administrators keep their existing rights. Revoke delegated access before rollback if needed. Older bulk editors may report a conflict after a successful change because they count history writes. Inspect the latest record before retrying.

@@ -116,7 +116,7 @@ The local website suite checks scoped reads on a shared installation, including 
 - [x] Media library.
 - [x] Design tokens.
 - [x] Components.
-- [ ] Themes.
+- [x] Themes. Site-specific paired light and dark tokens and shared styles. A palette affects linked elements.
 - [x] Forms.
 - [x] Domains.
 - [x] SEO configuration.
@@ -164,8 +164,8 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 
 ### Centralized administration
 
-- [ ] flow.example.com
-- [ ] flow.username.workers.dev
+- [x] flow.example.com Local Worker request and origin checks. Live provisioning pending.
+- [x] flow.username.workers.dev Local Worker request and origin checks. Live provisioning pending.
 
 ### Automatic domain provisioning
 
@@ -214,7 +214,7 @@ Local coverage includes an operator CLI, installation-owner dashboard and simula
 
 ## 12. Database architecture
 
-The local schema checks in tests/recovery/tenancy.test.mjs exercise ownership, uniqueness, typed membership roles and tenant foreign keys across two populated workspaces. Entries below refer to distinct normalized tables. Some open capabilities currently use structured documents, manifests or configuration instead.
+The local schema checks in tests/recovery/tenancy.test.mjs exercise ownership, uniqueness, typed membership roles and tenant foreign keys across two populated workspaces. Migration 0038 adds 21 relational tables including draft indexes, record revisions and webhook event subscriptions. Entries below refer to distinct tables. Some open capabilities currently use structured documents, manifests or configuration instead.
 
 - [x] installations
 - [x] users
@@ -227,39 +227,39 @@ The local schema checks in tests/recovery/tenancy.test.mjs exercise ownership, u
 - [ ] domains
 - [x] pages
 - [x] page_versions
-- [ ] page_templates
-- [ ] navigation_menus
+- [x] page_templates
+- [x] navigation_menus
 - [x] collections
-- [ ] collection_fields
+- [x] collection_fields
 - [x] collection_items
-- [ ] collection_item_versions
-- [ ] components
-- [ ] component_versions
-- [ ] component_instances
-- [ ] styles
-- [ ] design_tokens
+- [x] collection_item_versions
+- [x] components
+- [x] component_versions
+- [x] component_instances
+- [x] styles
+- [x] design_tokens
 - [x] assets
-- [ ] asset_folders
-- [ ] fonts
-- [ ] seo_metadata
-- [ ] redirects
-- [ ] forms
-- [ ] form_fields
+- [x] asset_folders
+- [x] fonts
+- [x] seo_metadata
+- [x] redirects
+- [x] forms
+- [x] form_fields
 - [x] form_submissions
-- [ ] locales
-- [ ] translations
+- [x] locales
+- [x] translations
 - [ ] publishing_jobs
 - [x] releases
-- [ ] release_files
+- [x] release_files
 - [x] scheduled_publications
 - [x] mcp_connections
 - [ ] oauth_clients
 - [ ] oauth_authorizations
 - [x] audit_logs
 - [ ] notifications
-- [ ] plugins
-- [ ] plugin_settings
-- [ ] webhooks
+- [x] plugins
+- [x] plugin_settings
+- [x] webhooks
 - [x] backups
 - [ ] update_history
 - [ ] installation_settings
@@ -954,17 +954,17 @@ Example paths cover authored slugs, canonical metadata and internal links.
 
 ### Roles
 
-- [ ] Installation Owner.
-- [ ] Super Admin.
-- [ ] Workspace Owner.
-- [ ] Workspace Admin.
-- [ ] Site Admin.
-- [ ] Designer.
-- [ ] Content Editor.
-- [ ] SEO Manager.
-- [ ] Publisher.
-- [ ] Client.
-- [ ] Viewer.
+- [x] Installation Owner.
+- [x] Super Admin. Delegated installation monitoring. Administration of deployments, updates and website access stays separate.
+- [x] Workspace Owner.
+- [x] Workspace Admin.
+- [x] Site Admin.
+- [x] Designer.
+- [x] Content Editor.
+- [x] SEO Manager.
+- [x] Publisher.
+- [x] Client.
+- [x] Viewer.
 
 ## 23. Forms
 
@@ -1227,14 +1227,16 @@ Local checks compare database and file inventories of populated offline fixtures
 
 ## 36. Security requirements
 
+Checks in this section record the specific safeguards exercised locally. Independent security review and a production deployment assessment remain open.
+
 - [ ] XSS.
-- [ ] CSRF.
+- [x] CSRF. Cross-origin logout rejection retains the authenticated session.
 - [ ] SQL injection.
 - [ ] SSRF.
 - [ ] Authentication bypass.
 - [ ] Broken access control.
 - [ ] Cross-tenant data leakage.
-- [ ] Session fixation.
+- [x] Session fixation. Login issues a new session independent of a prior cookie.
 - [ ] Credential exposure.
 - [ ] Malicious file uploads.
 - [ ] Unsafe SVG.
@@ -1247,17 +1249,17 @@ Local checks compare database and file inventories of populated offline fixtures
 - [ ] MCP prompt injection.
 - [ ] Replay attacks.
 - [ ] Rate-limit abuse.
-- [ ] Secure cookies.
-- [ ] Appropriate SameSite policies.
-- [ ] Content Security Policy.
-- [ ] Security headers.
+- [x] Secure cookies. Local production-origin host cookie and logout checks.
+- [x] Appropriate SameSite policies. Lax administration session with same-origin write checks.
+- [x] Content Security Policy. Local dashboard, review and public response checks.
+- [x] Security headers. Private caching, MIME type protection and referrer policy.
 - [ ] Strict input validation.
 - [ ] Parameterized database queries.
 - [ ] Secret management.
-- [ ] Dependency scanning.
-- [ ] Audit logs.
-- [ ] Permission enforcement.
-- [ ] Safe error responses.
+- [x] Dependency scanning. On-demand production registry advisory check.
+- [x] Audit logs. Site-scoped changes, administrator grants and sign-in events.
+- [x] Permission enforcement. Local role matrix, invitation, workspace and MCP boundaries.
+- [x] Safe error responses. Local transport errors and publication fault tests.
 
 ## 37. Infrastructure monitoring
 

@@ -103,7 +103,7 @@ Decode each base64 chunk and append it at the returned byte offset. Repeat with 
 
 ## Flow authorization server
 
-For the built-in option, apply migrations through 0037 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
+For the built-in option, apply migrations through 0039 and set the Worker variable FLOW_MCP_CLIENTS to a JSON array. The following example is for a public desktop client with a fixed loopback address.
 
 ```json
 [

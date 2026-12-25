@@ -106,7 +106,7 @@ async function insert(
 }
 export const imports = new Hono<App>();
 imports.post("/collections/:collection/import", async (c) => {
-  const s = await access(c, "edit");
+  const s = await access(c, "records");
   return c.json(
     await insert(
       c,

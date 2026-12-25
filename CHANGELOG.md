@@ -1,6 +1,11 @@
 # Changes
 ## Unreleased
 
+- Apply migrations 0038 and 0039 before updating the Worker. The relational catalog includes collection record history. Restoring a prior version creates a new draft revision.
+- Added site-level administrative, design, content, SEO and review roles. Owners can delegate workspace administration and installation monitoring separately.
+- Added light and dark color palettes under Themes, revision-specific client feedback and counts in Site usage.
+- Corrected bulk edit accounting when D1 also writes history rows. Added local production-origin tests and a production dependency scan command.
+
 - Added website ZIP export and private content import, plus dashboard tabs for components, language settings and templates.
 - Added a per-site hosting proposal, DNS TXT checks and optional Workers Builds monitoring.
 - Improved publication recovery, retained update service failure notices and added resumable signed migration fills.

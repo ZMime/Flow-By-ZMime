@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const directory = fileURLToPath(new URL("../migrations/", import.meta.url));
 // Pin names, order and bytes of the reviewed migration sequence.
 const reviewed =
-  "857d8ff24a5f4522dd290aefc85cd291c2303fbe67a4ee3de1ea2782965a8079";
+  "3843dc3df1ba7738fa6ecb22f3694bc6787c7ce384661dc48a7ccdf94574f657";
 function check(ok, message) {
   if (!ok) throw Error(message);
 }
@@ -32,11 +32,11 @@ export function history(root = directory) {
   ]);
   check(
     createHash("sha256")
-      .update(JSON.stringify(entries.slice(0, 37)))
+      .update(JSON.stringify(entries.slice(0, 39)))
       .digest("hex") === reviewed,
     "Migration history changed. Review the ordered SQL files before rehearsal.",
   );
-  for (let i = 37; i < entries.length; i++)
+  for (let i = 39; i < entries.length; i++)
     parseExpansion(...entries[i], i + 1);
   return entries;
 }

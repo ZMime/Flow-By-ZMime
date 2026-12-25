@@ -7,6 +7,9 @@ import { mediaOrigin } from "../../packages/core/importMedia";
 import { ownership } from "./ownership";
 export { SiteInsights } from "./insights";
 import { hostingPlan, selectedSites } from "../../packages/core/hosting";
+import { collaborator, legacyRole } from "../../packages/core";
+import { delegation } from "./delegation";
+import { catalog } from "./catalog";
 import { version } from "../../package.json";
 import { budget } from "./usage";
 import { imports } from "./collectionTools";
@@ -267,6 +270,13 @@ api.get("/state", async (c) => {
         user.id,
         user.email,
       ).first()),
+    superAdmin:
+      !!user &&
+      !!(await query(
+        c,
+        "SELECT 1 FROM super_admins WHERE user=?",
+        user.id,
+      ).first()),
     installationOwner:
       !!user &&
       !!(await query(
@@ -278,8 +288,8 @@ api.get("/state", async (c) => {
     database:
       (await query(
         c,
-        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups','site_design','release_contents','scheduled_publications','release_forms','form_submissions','mcp_design_grants','mcp_workflow_grants','mcp_draft_requests','mcp_library_grants')",
-      ).first<number>("n")) === 14,
+        "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name IN ('installations','pages','releases','mcp_connections','backups','site_design','release_contents','scheduled_publications','release_forms','form_submissions','mcp_design_grants','mcp_workflow_grants','mcp_draft_requests','mcp_library_grants','collection_item_versions','collaborator_roles')",
+      ).first<number>("n")) === 16,
     ready: z.string().min(32).max(256).safeParse(c.env.FLOW_SETUP_KEY).success,
     storage: await storage(c),
     user,
@@ -299,7 +309,8 @@ api.get("/infrastructure", async (c) => {
   if (
     !(await query(
       c,
-      "SELECT 1 FROM installations WHERE owner=?",
+      "SELECT 1 FROM installations WHERE owner=? OR EXISTS(SELECT 1 FROM super_admins WHERE user=?)",
+      login(c).id,
       login(c).id,
     ).first())
   )
@@ -322,6 +333,7 @@ api.get("/infrastructure", async (c) => {
     c,
     `SELECT
     (SELECT count(*) FROM sites WHERE archived=0) sites,
+    (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('collection_item_versions','collaborator_roles')) catalogTables,
     (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('backup_schedules','integration_writes','page_access','performance_policy','mcp_draft_writes')) recentTables,
     (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('release_events','site_transfers','workspace_libraries')) versionTables,
     (SELECT count(*) FROM sites s WHERE s.archived=0 AND NOT EXISTS(SELECT 1 FROM backups b WHERE b.site=s.id)) unprotected,
@@ -699,10 +711,10 @@ api.post("/sites/:id/archive", async (c) => {
   return c.json({ ok: true });
 });
 api.post("/sites/:id/invite", async (c) => {
-  const s = await access(c, "manage"),
+  const s = await access(c, "team"),
     code = token();
   const input = z
-    .strictObject({ role: z.enum(["editor", "viewer", "publisher"]) })
+    .strictObject({ role: collaborator })
     .parse(await c.req.json());
   await c.env.DB.batch([
     query(
@@ -710,9 +722,19 @@ api.post("/sites/:id/invite", async (c) => {
       "INSERT INTO invitations VALUES(?,?,?,?,NULL)",
       digest(code),
       s.id,
-      input.role,
+      legacyRole(input.role),
       Date.now() + 86400000,
     ),
+    ...(legacyRole(input.role) === input.role
+      ? []
+      : [
+          query(
+            c,
+            "INSERT INTO invitation_roles VALUES(?,?)",
+            digest(code),
+            input.role,
+          ),
+        ]),
     audit(c, "invited." + input.role, s.workspace, s.id),
   ]);
   return c.json({ code });
@@ -752,6 +774,12 @@ api.post("/join", async (c) => {
       user,
       invite,
     ),
+    query(
+      c,
+      "INSERT INTO collaborator_roles SELECT i.site,i.claimed,r.role FROM invitations i JOIN invitation_roles r USING(digest) WHERE i.digest=? AND i.claimed=?",
+      invite,
+      user,
+    ),
     session(c, secret, user),
     audit(c, "joined", null, null, user),
   ]);
@@ -759,19 +787,19 @@ api.post("/join", async (c) => {
   return c.json({ ok: true });
 });
 api.get("/sites/:id/members", async (c) => {
-  const s = await access(c, "manage");
+  const s = await access(c, "team");
   return c.json(
     (
       await query(
         c,
-        "SELECT u.name,u.email,u.id,m.role FROM users u JOIN site_members m ON m.user=u.id WHERE m.site=?",
+        "SELECT u.name,u.email,u.id,coalesce(r.role,m.role) AS role FROM users u JOIN site_members m ON m.user=u.id LEFT JOIN collaborator_roles r ON r.site=m.site AND r.user=m.user WHERE m.site=?",
         s.id,
       ).all()
     ).results,
   );
 });
 api.post("/sites/:id/remove", async (c) => {
-  const s = await access(c, "manage");
+  const s = await access(c, "team");
   const { user } = z.strictObject({ user: z.uuid() }).parse(await c.req.json());
   await c.env.DB.batch([
     query(c, "DELETE FROM site_members WHERE site=? AND user=?", s.id, user),
@@ -811,6 +839,7 @@ api.get("/sites/:id/history", async (c) => {
 app.route("/", oauth);
 api.route("/", consent);
 api.route("/", team);
+api.route("/", delegation);
 api.route("/sites/:id", ownership);
 app.get("/.well-known/oauth-protected-resource/mcp", discovery);
 app.all("/mcp", bodyLimit({ maxSize: 64000 }), async (c) => {
@@ -834,6 +863,7 @@ api.route("/sites/:id", proposals);
 api.route("/sites/:id", resources);
 api.route("/sites/:id", layouts);
 api.route("/sites/:id", pageAccess);
+api.route("/sites/:id", catalog);
 api.route("/sites/:id", content);
 api.route("/sites/:id", publishing);
 app.post(

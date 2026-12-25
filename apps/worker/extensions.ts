@@ -19,7 +19,8 @@ export async function extensionsFor(c: C, site: string): Promise<Registry> {
 }
 export const extensions = new Hono<App>();
 extensions.get("/extensions", async (c) => {
-  const site = await access(c, "edit");
+  const site = await access(c);
+  if (site.role !== "content") await access(c, "edit");
   return c.json(await extensionsFor(c, site.id));
 });
 extensions.post("/extensions", async (c) => {

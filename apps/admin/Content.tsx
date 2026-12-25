@@ -1,3 +1,5 @@
+import Themes from "./Themes";
+import { PageTools } from "./Delegation";
 import type { Destination } from "../../packages/core/navigation";
 import { pathPattern, suggestPath } from "../../packages/engine/paths";
 import { copyLayout } from "../../packages/engine/template";
@@ -7,6 +9,7 @@ import { uploadImage, convertImage } from "./imageTools";
 import { Files, saveResource } from "./Files";
 import { useEffect, useState, lazy, Suspense } from "react";
 import {
+  Palette,
   LayoutTemplate,
   Languages,
   Component,
@@ -74,21 +77,23 @@ export default function Content({
   const [imported, source] = useState<Imported | null>();
   const [duplicate, setDuplicate] = useState<Summary>();
   const [tab, T] = useState(
-      jump?.kind === "components"
-        ? "Components"
-        : jump?.kind === "localization"
-          ? "Localization"
-          : jump?.kind === "templates"
-            ? "Templates"
-            : jump?.kind === "post" || jump?.kind === "blog"
-              ? "Blog"
-              : jump?.kind === "collection" || jump?.kind === "collections"
-                ? "Collections"
-                : jump?.kind === "file" ||
-                    jump?.kind === "image" ||
-                    jump?.kind === "media"
-                  ? "Media"
-                  : "Pages",
+      jump?.kind === "themes"
+        ? "Themes"
+        : jump?.kind === "components"
+          ? "Components"
+          : jump?.kind === "localization"
+            ? "Localization"
+            : jump?.kind === "templates"
+              ? "Templates"
+              : jump?.kind === "post" || jump?.kind === "blog"
+                ? "Blog"
+                : jump?.kind === "collection" || jump?.kind === "collections"
+                  ? "Collections"
+                  : jump?.kind === "file" ||
+                      jump?.kind === "image" ||
+                      jump?.kind === "media"
+                    ? "Media"
+                    : "Pages",
     ),
     [pages, P] = useState<
       (Summary & {
@@ -124,6 +129,7 @@ export default function Content({
     "Components",
     "Localization",
     "Templates",
+    "Themes",
   ];
   if (editing)
     return (
@@ -154,6 +160,7 @@ export default function Content({
           Component,
           Languages,
           LayoutTemplate,
+          Palette,
         ].map((Icon, i) => {
           const name = sections[i];
           return (
@@ -214,7 +221,9 @@ export default function Content({
         aria-labelledby={"content-tab-" + tab}
         tabIndex={0}
       >
-        {tab === "Components" ? (
+        {tab === "Themes" ? (
+          <Themes base={base} site={site} />
+        ) : tab === "Components" ? (
           <Components base={base} site={site} />
         ) : tab === "Localization" ? (
           <Localization
@@ -256,7 +265,8 @@ export default function Content({
           <Suspense fallback={<p role="status">Loading collections…</p>}>
             <Collections
               base={base}
-              edit={edit}
+              pages={edit}
+              edit={can(site.role, "records")}
               initial={jump?.kind === "collection" ? jump.id : undefined}
             />
           </Suspense>
@@ -308,6 +318,13 @@ export default function Content({
                     >
                       Preview
                     </a>
+                  )}
+                  {!p.archived && (
+                    <PageTools
+                      role={site.role}
+                      path={base + "pages/" + p.id}
+                      refresh={refresh}
+                    />
                   )}
                   {!p.archived && can(site.role, "manage") && (
                     <button

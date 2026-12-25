@@ -71,9 +71,10 @@ export const audit = (
 export async function sitesFor(c: C, id?: string) {
   const user = login(c).id;
   return drizzle(c.env.DB)
-    .all<Site>(sql`SELECT s.*,coalesce(w.role,m.role) AS role FROM sites s
+    .all<Site>(sql`SELECT s.*,coalesce(w.role,r.role,m.role) AS role FROM sites s
  LEFT JOIN workspace_members w ON w.workspace=s.workspace AND w.user=${user}
  LEFT JOIN site_members m ON m.site=s.id AND m.user=${user}
+ LEFT JOIN collaborator_roles r ON r.site=m.site AND r.user=m.user AND m.role='viewer'
  WHERE (s.workspace IN (SELECT workspace FROM workspace_members WHERE user=${user}) OR s.id IN (SELECT site FROM site_members WHERE user=${user}))
  ${id ? sql`AND s.id=${id}` : sql``} ORDER BY s.created DESC`);
 }

@@ -89,6 +89,12 @@ function history(c: C, site: Site, inbox: boolean) {
     40,
   );
   add(
+    "recordVersions",
+    "SELECT collection,item,version,data,recorded FROM collection_item_versions WHERE site=? ORDER BY collection,item,version",
+    500,
+    "data",
+  );
+  add(
     "releases",
     "SELECT r.id,r.created,r.files,r.bytes,r.base,m.manifest FROM releases r LEFT JOIN release_contents m ON m.site=r.site AND m.release=r.id WHERE r.site=? ORDER BY r.created,r.id",
     50,

@@ -94,7 +94,7 @@ content.get("/pages", async (c) => {
     (
       await query(
         c,
-        "SELECT id,title,slug,kind,version,archived,updated,coalesce((SELECT version FROM page_access WHERE page=pages.id AND site=pages.site),0) accessVersion,coalesce((SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site),0) locked,json_extract(document,'$.language') AS language,json_extract(document,'$.translationKey') AS translationKey FROM pages WHERE site=? ORDER BY slug",
+        "SELECT id,title,slug,kind,version,archived,updated,coalesce((SELECT version FROM page_access WHERE page=pages.id AND site=pages.site),0) accessVersion,coalesce((SELECT enabled FROM page_access WHERE page=pages.id AND site=pages.site),0) locked,t.language AS language,t.group_key AS translationKey FROM pages JOIN translations t ON t.site=pages.site AND t.page=pages.id WHERE pages.site=? ORDER BY slug",
         s.id,
       ).all()
     ).results,
@@ -456,7 +456,7 @@ content.get("/collections", async (c) => {
   );
 });
 content.post("/collections", async (c) => {
-  const s = await access(c, "edit");
+  const s = await access(c, "records");
   const data = z.strictObject({ name, fields }).parse(await c.req.json());
   await checkReferences(c, s.id, data.fields, []);
   const id = crypto.randomUUID();
@@ -477,7 +477,7 @@ content.get("/collections/:collection", async (c) => {
   const s = await access(c);
   const format = c.req.query("format");
   if (format === "csv" || format === "json") {
-    await access(c, "edit");
+    await access(c, "records");
     const id = z.uuid().parse(c.req.param("collection"));
     const fieldRow = await query(
       c,
@@ -561,7 +561,7 @@ content.get("/collections/:collection", async (c) => {
 });
 content.post("/collections/:collection/bulk", bulkEdit);
 content.post("/collections/:collection", async (c) => {
-  const s = await access(c, "edit"),
+  const s = await access(c, "records"),
     id = c.req.param("collection");
   const raw = await query(
     c,

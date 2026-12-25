@@ -3,12 +3,12 @@ import { z } from "zod";
 import { digest } from "../../packages/auth";
 import { access, fail, login, query, throttle, type App } from "./service";
 export const team = new Hono<App>();
-const role = z.enum(["viewer", "editor", "publisher"]);
+import { collaborator as role, legacyRole } from "../../packages/core";
 team.get("/sites/:id/invitations", async (c) => {
-  const s = await access(c, "manage");
+  const s = await access(c, "team");
   const rows = await query(
     c,
-    "SELECT digest,role,expires FROM invitations WHERE site=? AND claimed IS NULL AND expires>? ORDER BY expires DESC LIMIT 100",
+    "SELECT digest,coalesce(r.role,i.role) role,expires FROM invitations i LEFT JOIN invitation_roles r USING(digest) WHERE site=? AND claimed IS NULL AND expires>? ORDER BY expires DESC LIMIT 100",
     s.id,
     Date.now(),
   ).all<{ digest: string; role: string; expires: number }>();
@@ -20,7 +20,7 @@ team.get("/sites/:id/invitations", async (c) => {
   );
 });
 team.post("/sites/:id/invitations/revoke", async (c) => {
-  const s = await access(c, "manage");
+  const s = await access(c, "team");
   const { id } = z
     .strictObject({ id: z.string().regex(/^[0-9a-f]{64}$/) })
     .parse(await c.req.json());
@@ -56,7 +56,7 @@ team.post("/sites/:id/invitations/revoke", async (c) => {
   return c.json({ ok: true });
 });
 team.post("/sites/:id/members/role", async (c) => {
-  const s = await access(c, "manage");
+  const s = await access(c, "team");
   const input = z
     .strictObject({ user: z.uuid(), previous: role, role })
     .parse(await c.req.json());
@@ -64,8 +64,8 @@ team.post("/sites/:id/members/role", async (c) => {
   const [changed] = await c.env.DB.batch([
     query(
       c,
-      "UPDATE site_members SET role=? WHERE site=? AND user=? AND role=? AND NOT EXISTS(SELECT 1 FROM workspace_members w WHERE w.workspace=? AND w.user=site_members.user)",
-      input.role,
+      "UPDATE site_members SET role=? WHERE site=? AND user=? AND coalesce((SELECT r.role FROM collaborator_roles r WHERE r.site=site_members.site AND r.user=site_members.user),role)=? AND NOT EXISTS(SELECT 1 FROM workspace_members w WHERE w.workspace=? AND w.user=site_members.user)",
+      legacyRole(input.role),
       s.id,
       input.user,
       input.previous,
@@ -80,6 +80,17 @@ team.post("/sites/:id/members/role", async (c) => {
       s.id,
       Date.now(),
     ),
+    ...(legacyRole(input.role) === input.role
+      ? []
+      : [
+          query(
+            c,
+            "INSERT INTO collaborator_roles SELECT ?,?,? WHERE changes()=1",
+            s.id,
+            input.user,
+            input.role,
+          ),
+        ]),
   ]);
   if (!changed.meta.changes)
     fail(409, "Membership changed. Refresh the list before trying again.");
@@ -97,7 +108,7 @@ team.post("/invitation", async (c) => {
   const key = digest(input.code);
   const invitation = await query(
     c,
-    `SELECT s.id,s.name,s.workspace,i.role,i.expires FROM invitations i JOIN sites s ON i.site=s.id
+    `SELECT s.id,s.name,s.workspace,coalesce(r.role,i.role) role,i.expires FROM invitations i LEFT JOIN invitation_roles r USING(digest) JOIN sites s ON i.site=s.id
  WHERE i.digest=? AND i.claimed IS NULL AND i.expires>? AND s.archived=0
  AND NOT EXISTS(SELECT 1 FROM site_members sm WHERE sm.site=s.id AND sm.user=?)
  AND NOT EXISTS(SELECT 1 FROM workspace_members w WHERE w.workspace=s.workspace AND w.user=?)`,
@@ -148,6 +159,12 @@ team.post("/invitation", async (c) => {
       invitation.workspace,
       invitation.id,
       now,
+    ),
+    query(
+      c,
+      "INSERT INTO collaborator_roles SELECT i.site,i.claimed,r.role FROM invitations i JOIN invitation_roles r USING(digest) WHERE i.digest=? AND i.claimed=? AND changes()=1",
+      key,
+      user.id,
     ),
   ]);
   if (!claim.meta.changes) fail(409, "This invitation is no longer available.");

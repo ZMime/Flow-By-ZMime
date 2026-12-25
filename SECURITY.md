@@ -77,3 +77,13 @@ Website archives include private drafts, revisions and potentially sensitive con
 DNS control checks reveal the proposed TXT lookup name to the resolver. A matching public record is evidence of DNS control at verification time. Never use it for user authentication, authorization, or unattended transfers. Shared deployments still require exact tenant and route checks. Build results omit commands, variables and author metadata. Store optional provider read access in Worker secrets. Never supply that token to the hosting planner.
 
 Only the loopback test harness in tests/website/worker.ts interprets the fault injection header. The shipped Worker entry point does not load this harness.
+
+## Delegated access
+
+The installation owner controls monitoring delegates under Super Admins. Infrastructure reports include operational counts, build outcomes and deployment allocations. This grant cannot install software, read provider tokens or manage content. Only a workspace owner can add or remove Workspace Admins. Check the account ID and email directly with the intended recipient. A workspace admin can access all current and future websites in the workspace. Review separate site grants, invitations and issued integrations when revoking privileges.
+
+Site roles use a viewer membership plus a scoped role for the additional capabilities introduced in 0039. Changes compare the previous effective role and reject conflicting updates. Removing membership deletes the attached role. More privileged workspace membership takes precedence. Site Admins can delegate website permissions. A client can read drafts and submit feedback. Do not invite people who should only see the public site.
+
+Scoped copy and metadata changes use strict input schemas, the existing server-side draft and reference checks and an expected revision. Clients cannot resolve notes or retrieve other reviewers' notes. Notes and older values can contain sensitive material. Installation backups include both.
+
+Run `pnpm check:dependencies` on a trusted checkout with registry access to scan production dependencies for published advisories. The command sends dependency metadata to the configured registry and fails on high or critical findings. Review lower severities and development dependencies separately. No automated dependency upgrades are enabled.

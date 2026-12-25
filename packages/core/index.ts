@@ -48,7 +48,45 @@ export const setup = identity.extend({
   site: siteInput,
 });
 export type SiteInput = z.infer<typeof siteInput>;
-export type Role = "owner" | "admin" | "viewer" | "editor" | "publisher";
+export const textTags: string[] = [
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "p",
+  "a",
+  "button",
+  "blockquote",
+  "li",
+  "span",
+];
+export const collaborator = z.enum([
+  "viewer",
+  "editor",
+  "publisher",
+  "site_admin",
+  "designer",
+  "content",
+  "seo",
+  "client",
+]);
+export type Collaborator = z.infer<typeof collaborator>;
+export const roleNames: Record<Collaborator, string> = {
+  viewer: "Viewer",
+  editor: "Editor",
+  publisher: "Publisher",
+  site_admin: "Site Admin",
+  designer: "Designer",
+  content: "Content Editor",
+  seo: "SEO Manager",
+  client: "Client",
+};
+export type Role = "owner" | "admin" | Collaborator;
+export function legacyRole(role: Collaborator) {
+  return role === "editor" || role === "publisher" ? role : "viewer";
+}
 export type Site = SiteInput & {
   id: string;
   workspace: string;
@@ -59,6 +97,7 @@ export type Site = SiteInput & {
 export type User = { name: string; email: string; id: string };
 export type State = {
   installationOwner?: boolean;
+  superAdmin?: boolean;
   accountEmail?: boolean;
   federated?: boolean;
   brand?: string;
@@ -73,12 +112,30 @@ export type State = {
   workspaces: { id: string; name: string; role?: Role }[];
   sites: Site[];
 };
-export function can(role: Role, op: "manage" | "edit" | "publish" | "read") {
+export function can(
+  role: Role,
+  op:
+    | "manage"
+    | "edit"
+    | "publish"
+    | "read"
+    | "records"
+    | "team"
+    | "review"
+    | "metadata"
+    | "copy",
+) {
   return (
     role === "owner" ||
     role === "admin" ||
     op === "read" ||
-    (op === "edit" && role === "editor") ||
+    (role === "site_admin" && op !== "manage") ||
+    (role === "editor" &&
+      ["edit", "records", "review", "metadata", "copy"].includes(op)) ||
+    (role === "designer" && (op === "edit" || op === "review")) ||
+    (role === "content" && (op === "records" || op === "copy")) ||
+    (role === "seo" && op === "metadata") ||
+    (role === "client" && op === "review") ||
     (op === "publish" && role === "publisher")
   );
 }

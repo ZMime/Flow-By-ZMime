@@ -2,7 +2,8 @@ import type { Destination } from "../../packages/core/navigation";
 import Navigate from "./Navigate";
 import { Ownership } from "./Ownership";
 import { VerifyEmail } from "./AccountEmail";
-import { templates } from "../../packages/core";
+import { Administrators } from "./Delegation";
+import { templates, roleNames } from "../../packages/core";
 import { supported, Passkeys } from "./Passkeys";
 import { Domains } from "./Domains";
 import { Extensions } from "./Extensions";
@@ -153,9 +154,10 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
             New workspace
           </button>
         </nav>
+        {(state.installationOwner || state.superAdmin) && <Infrastructure />}
         {state.installationOwner && (
           <>
-            <Infrastructure />
+            <Administrators scope="installation" />
             <Updates />
           </>
         )}
@@ -226,6 +228,12 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
                   site={current}
                   load={load}
                 />
+                {current.role === "site_admin" && (
+                  <button onClick={() => M("Collaborators")}>
+                    <Users />
+                    People
+                  </button>
+                )}
                 {can(current.role, "manage") && (
                   <>
                     <Transfer
@@ -312,6 +320,9 @@ export default function Dashboard({ state, load, nextSteps, dismiss }: Props) {
               </h1>
               {!archive && (
                 <div className="row">
+                  {state.workspaces.some(
+                    (s) => s.id === w && s.role === "owner",
+                  ) && <Administrators key={w} scope={w} />}
                   {w && list.length > 0 && (
                     <Portfolio
                       sites={list}
@@ -560,6 +571,7 @@ function Manage({
         ) : title === "Account" ? (
           <>
             <p>{state.user?.email}</p>
+            <p>Account ID · {state.user?.id}</p>
             <details>
               <summary>Active sessions ({sessions.length})</summary>
               {sessions.map((item) => (
@@ -730,9 +742,11 @@ function Manage({
                       });
                     }}
                   >
-                    <option value="viewer">Viewer</option>
-                    <option value="editor">Editor</option>
-                    <option value="publisher">Publisher</option>
+                    {Object.entries(roleNames).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <button
@@ -782,12 +796,20 @@ function Manage({
               Send the link privately. It grants one account access to {s?.name}{" "}
               and expires in 24 hours.
             </p>
+            <p>
+              Site Admins can edit, publish and manage people. Designers edit
+              layouts and media. Content Editors change text and collections.
+              SEO Managers change search metadata. Clients can leave review
+              notes. All roles can view drafts.
+            </p>
             <label>
               Invitation role
               <select name="role">
-                <option value="viewer">Viewer</option>
-                <option value="editor">Editor</option>
-                <option value="publisher">Publisher</option>
+                {Object.entries(roleNames).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
           </>

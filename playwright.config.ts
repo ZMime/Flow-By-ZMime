@@ -27,13 +27,15 @@ if (!process.env.QA_PUBLIC) {
 export default defineConfig({
   testDir: process.env.FLOW_CODEX_TEST
     ? "tests/clients"
-    : process.env.FLOW_WEBSITE_TEST
-      ? "tests/website"
-      : process.env.FLOW_CMS_TEST
-        ? "tests/collections"
-        : process.env.RACE
-          ? "tests/race"
-          : "tests/browser",
+    : process.env.FLOW_ROLE_TEST
+      ? "tests/roles"
+      : process.env.FLOW_WEBSITE_TEST
+        ? "tests/website"
+        : process.env.FLOW_CMS_TEST
+          ? "tests/collections"
+          : process.env.RACE
+            ? "tests/race"
+            : "tests/browser",
   workers: 1,
   timeout: 60000,
   use: {

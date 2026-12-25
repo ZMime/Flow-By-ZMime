@@ -99,6 +99,7 @@ type Report = {
     failedReleases: number;
   } | null;
   stats: {
+    catalogTables: number;
     versionTables: number;
     sites: number;
     unprotected: number;
@@ -247,8 +248,8 @@ export function Infrastructure() {
               >
                 Public form Turnstile · {data.formProtection}
               </p>
-              {!data.schedules && (
-                <p role="alert">Check database migrations through 0037.</p>
+              {(!data.schedules || data.stats.catalogTables !== 2) && (
+                <p role="alert">Check database migrations through 0039.</p>
               )}
               <p>
                 {data.stats.versionTables === 3

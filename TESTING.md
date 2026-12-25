@@ -3,11 +3,21 @@ Run pnpm check, pnpm test, pnpm build, pnpm dry and pnpm e2e in order. The brows
 
 For a fresh remote trial, first select an authorized isolated account and approve any charges. Record initial IDs and host, test denial without the key, install, populate two independent sites, inspect storage prefix isolation, then deploy a compatible upgrade and compare IDs, release bytes and access. Exercise an interrupted migration and rollback. See PRODUCT_REQUIREMENTS.md §40 for the remaining matrix. No simulated pass substitutes for this trial.
 
+## Role delegation, themes and collection history
+
+Node 24 local verification passed 270 tests across the suites below. Formatting, TypeScript, template validation, build and Wrangler dry run also passed. The optional `pnpm check:dependencies` production audit reported no known advisories at the time of testing.
+
+- 203 unit tests cover migration interruption and retry on populated data, administrative host routing, cookie policy, CSRF and response headers among other behavior.
+- 31 update and recovery tests include isolation checks for the new catalog tables and cross-site foreign keys. 12 domain and provider tests use local fixtures.
+- 13 static starter checks passed. These checks do not measure real-device responsiveness or guarantee zero blocking time.
+- One local Codex CLI scenario and ten browser scenarios passed. The new `FLOW_ROLE_TEST=1` suite uses a fresh local Worker. It checks competing administrator grants and draft writes, role denials, review notes, palette editing and record restoration. The main suite exercises competing MCP bulk edits. Counts now use updated record IDs because history triggers add database writes.
+- `pnpm verify:upgrade` checked baseline, signed test upgrade and rollback against local Worker state with simulated external services. The rehearsal starts with 0039 applied. It exercises a separate compatible expansion. Apply 0038 and 0039 manually as documented in [Deployment](DEPLOYMENT.md) for an existing 0037 installation.
+
 ## Website export, hosting, recovery and administration
 
 Node 24 local checks passed with 199 unit tests, 30 recovery and update tests, 12 domain and provider tests, 13 starter output checks, one Codex CLI scenario and nine browser scenarios. Formatting, template validation, TypeScript, production build, Wrangler dry run and the signed local upgrade rehearsal also passed. Use a stable dist directory during the browser tests. Rebuilding in parallel can interrupt local asset requests.
 
-- The last suite in `pnpm e2e` runs a fresh local Worker with an isolated fault harness. It tests interrupted installation, two concurrent exports and a draft save, viewer denial, private inbox opt-in, ZIP integrity and reimport to a private site without prior releases or backups. It checks an invited viewer cannot read eleven resource endpoints on the copied site.
+- The `FLOW_WEBSITE_TEST=1` suite in `pnpm e2e` runs a fresh local Worker with an isolated fault harness. It tests interrupted installation, two concurrent exports and a draft save, viewer denial, private inbox opt-in, ZIP integrity and reimport to a private site without prior releases or backups. It checks an invited viewer cannot read eleven resource endpoints on the copied site.
 - File and database failures retain previously served bytes. Lost database and pointer acknowledgements, competing activations, rollback and owner diagnostics use local bindings. A regression that mapped duplicate schedules to 503 was corrected. The main scenario checks the 409 conflict. Real quota failures remain a provider test.
 - The same browser test validates manager-only hosting proposals and downloads, competing design writes, a component rename with a stable identifier, language settings and template selection. Separate SQLite tests exercise the migration chain with identical object IDs in independent workspaces and rejected foreign references.
 - A 601-row upgrade fixture interrupts a fill after 250 rows, retains a concurrent edit and resumes. The signed drill ran 1.0.0 → 1.0.1 → 1.0.0 with local Worker state checks at every step. No repository migration was applied remotely.

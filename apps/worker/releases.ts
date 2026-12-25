@@ -453,7 +453,7 @@ export async function runScheduled(env: Bindings) {
           `SELECT i.origin FROM sites s CROSS JOIN installations i
  LEFT JOIN workspace_members w ON w.workspace=s.workspace AND w.user=?
  LEFT JOIN site_members m ON m.site=s.id AND m.user=?
- WHERE s.id=? AND s.archived=0 AND (w.role IN ('owner','admin') OR m.role='publisher')`,
+ WHERE s.id=? AND s.archived=0 AND (w.role IN ('owner','admin') OR m.role='publisher' OR EXISTS(SELECT 1 FROM collaborator_roles r WHERE r.site=m.site AND r.user=m.user AND r.role='site_admin'))`,
         )
         .bind(actor, actor, site)
         .first<{ origin: string }>();

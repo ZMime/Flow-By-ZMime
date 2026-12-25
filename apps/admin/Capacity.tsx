@@ -8,12 +8,15 @@ import {
 import { api, Modal, useTask } from "./ui";
 export function SiteCapacity({ site }: { site: string }) {
   const [open, show] = useState(false),
-    [data, set] = useState<Capacity>();
+    [data, set] = useState<Capacity>(),
+    [catalog, counts] = useState<Record<string, number>>();
   const { busy, error, run } = useTask();
   const refresh = () =>
     run(async () => {
       set(undefined);
+      counts(undefined);
       set(await api<Capacity>("sites/" + site + "/capacity"));
+      counts(await api("sites/" + site + "/catalog"));
     });
   const rows = data ? capacityRows(data) : [];
   return (
@@ -38,6 +41,23 @@ export function SiteCapacity({ site }: { site: string }) {
           {data && (
             <>
               <h3>Recorded storage</h3>
+              {catalog && (
+                <details>
+                  <summary>Content and history counts</summary>
+                  <p>
+                    Includes archived drafts, recorded folders and languages,
+                    and stored revisions.
+                  </p>
+                  <dl>
+                    {Object.entries(catalog).map(([name, count]) => (
+                      <div key={name} className="spread">
+                        <dt>{name.replaceAll("_", " ")}</dt>
+                        <dd>{count}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
               <dl>
                 {(
                   [
